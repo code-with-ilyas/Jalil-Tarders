@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+  <defs>
+    <linearGradient id="bgHero" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#061729"/>
+      <stop offset="55%" stop-color="#0A2540"/>
+      <stop offset="100%" stop-color="#123A62"/>
+    </linearGradient>
+    <linearGradient id="greenBar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#00C460"/>
+      <stop offset="100%" stop-color="#008C44"/>
+    </linearGradient>
+    <linearGradient id="redBar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FF3B4E"/>
+      <stop offset="100%" stop-color="#C81020"/>
+    </linearGradient>
+    <filter id="cardShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#020B14" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <rect width="800" height="500" rx="28" fill="url(#bgHero)"/>
+  <circle cx="680" cy="70" r="140" fill="#E11D2E" opacity="0.16"/>
+  <circle cx="110" cy="430" r="150" fill="#00A651" opacity="0.16"/>
+
+  <!-- Subtle Grid Lines -->
+  <g stroke="#ffffff" stroke-opacity="0.06" stroke-width="1">
+    <line x1="0" y1="100" x2="800" y2="100"/>
+    <line x1="0" y1="200" x2="800" y2="200"/>
+    <line x1="0" y1="300" x2="800" y2="300"/>
+    <line x1="0" y1="400" x2="800" y2="400"/>
+    <line x1="160" y1="0" x2="160" y2="500"/>
+    <line x1="320" y1="0" x2="320" y2="500"/>
+    <line x1="480" y1="0" x2="480" y2="500"/>
+    <line x1="640" y1="0" x2="640" y2="500"/>
+  </g>
+
+  <!-- Main ERP Window -->
+  <g filter="url(#cardShadow)">
+    <rect x="64" y="54" width="560" height="360" rx="22" fill="#FFFFFF"/>
+    <rect x="64" y="54" width="560" height="52" rx="22" fill="#0A2540"/>
+    <rect x="64" y="84" width="560" height="22" fill="#0A2540"/>
+    <!-- Window Dots -->
+    <circle cx="94" cy="80" r="6" fill="#E11D2E"/>
+    <circle cx="116" cy="80" r="6" fill="#F59E0B"/>
+    <circle cx="138" cy="80" r="6" fill="#00A651"/>
+    <!-- Header Search Pill -->
+    <rect x="210" y="68" width="240" height="24" rx="12" fill="#123A62"/>
+    <rect x="520" y="68" width="84" height="24" rx="12" fill="#00A651"/>
+    <text x="562" y="84" font-family="Arial, sans-serif" font-size="11" font-weight="900" fill="#FFFFFF" text-anchor="middle">LIVE SYNC</text>
+
+    <!-- Left Sidebar Strip inside UI -->
+    <rect x="64" y="106" width="112" height="308" fill="#F1F5F9"/>
+    <rect x="78" y="124" width="84" height="26" rx="8" fill="#E11D2E"/>
+    <rect x="78" y="160" width="84" height="20" rx="6" fill="#CBD5E1"/>
+    <rect x="78" y="190" width="84" height="20" rx="6" fill="#CBD5E1"/>
+    <rect x="78" y="220" width="84" height="20" rx="6" fill="#CBD5E1"/>
+    <rect x="78" y="250" width="84" height="20" rx="6" fill="#CBD5E1"/>
+    <rect x="78" y="346" width="84" height="50" rx="10" fill="#0A2540"/>
+    <circle cx="96" cy="371" r="10" fill="#00A651"/>
+    <rect x="112" y="363" width="40" height="6" rx="3" fill="#FFFFFF"/>
+    <rect x="112" y="375" width="30" height="5" rx="2.5" fill="#93C5FD"/>
+
+    <!-- Top 3 KPI Cards -->
+    <rect x="196" y="122" width="128" height="72" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5"/>
+    <rect x="196" y="122" width="128" height="5" rx="2.5" fill="#0A2540"/>
+    <text x="210" y="146" font-family="Arial, sans-serif" font-size="10" font-weight="800" fill="#64748B">TOTAL SALES</text>
+    <text x="210" y="176" font-family="Arial, sans-serif" font-size="20" font-weight="900" fill="#0A2540">Rs. 485K</text>
+
+    <rect x="336" y="122" width="128" height="72" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5"/>
+    <rect x="336" y="122" width="128" height="5" rx="2.5" fill="#00A651"/>
+    <text x="350" y="146" font-family="Arial, sans-serif" font-size="10" font-weight="800" fill="#64748B">COLLECTION</text>
+    <text x="350" y="176" font-family="Arial, sans-serif" font-size="20" font-weight="900" fill="#00A651">Rs. 392K</text>
+
+    <rect x="476" y="122" width="128" height="72" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5"/>
+    <rect x="476" y="122" width="128" height="5" rx="2.5" fill="#E11D2E"/>
+    <text x="490" y="146" font-family="Arial, sans-serif" font-size="10" font-weight="800" fill="#64748B">DISPATCHED</text>
+    <text x="490" y="176" font-family="Arial, sans-serif" font-size="20" font-weight="900" fill="#E11D2E">128 Trips</text>
+
+    <!-- Chart Area -->
+    <rect x="196" y="210" width="408" height="184" rx="14" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5"/>
+    <text x="214" y="236" font-family="Arial, sans-serif" font-size="12" font-weight="900" fill="#0A2540">REVENUE &amp; STOCK VELOCITY</text>
+    <rect x="518" y="222" width="70" height="20" rx="10" fill="#DCFCE7"/>
+    <text x="553" y="236" font-family="Arial, sans-serif" font-size="10" font-weight="900" fill="#00A651" text-anchor="middle">+24.8%</text>
+
+    <!-- Bar Graph -->
+    <rect x="220" y="314" width="26" height="60" rx="6" fill="#CBD5E1"/>
+    <rect x="260" y="286" width="26" height="88" rx="6" fill="#0A2540"/>
+    <rect x="300" y="302" width="26" height="72" rx="6" fill="#CBD5E1"/>
+    <rect x="340" y="264" width="26" height="110" rx="6" fill="url(#greenBar)"/>
+    <rect x="380" y="294" width="26" height="80" rx="6" fill="#0A2540"/>
+    <rect x="420" y="256" width="26" height="118" rx="6" fill="url(#greenBar)"/>
+    <rect x="460" y="276" width="26" height="98" rx="6" fill="url(#redBar)"/>
+    <rect x="500" y="248" width="26" height="126" rx="6" fill="#0A2540"/>
+    <rect x="540" y="242" width="26" height="132" rx="6" fill="url(#greenBar)"/>
+  </g>
+
+  <!-- Floating Driver POS Mobile Card (Bottom Right) -->
+  <g filter="url(#cardShadow)">
+    <rect x="552" y="194" width="194" height="256" rx="24" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2"/>
+    <rect x="566" y="210" width="166" height="44" rx="12" fill="#0A2540"/>
+    <text x="649" y="230" font-family="Arial, sans-serif" font-size="11" font-weight="900" fill="#FFFFFF" text-anchor="middle">DRIVER MOBILE POS</text>
+    <text x="649" y="245" font-family="Arial, sans-serif" font-size="9" font-weight="700" fill="#6EE7B7" text-anchor="middle">80MM INSTANT PRINT</text>
+
+    <rect x="568" y="268" width="162" height="32" rx="8" fill="#F1F5F9"/>
+    <circle cx="584" cy="284" r="6" fill="#00A651"/>
+    <rect x="598" y="278" width="84" height="5" rx="2.5" fill="#0A2540"/>
+    <rect x="598" y="287" width="54" height="4" rx="2" fill="#64748B"/>
+
+    <rect x="568" y="308" width="162" height="32" rx="8" fill="#F1F5F9"/>
+    <circle cx="584" cy="324" r="6" fill="#E11D2E"/>
+    <rect x="598" y="318" width="96" height="5" rx="2.5" fill="#0A2540"/>
+    <rect x="598" y="327" width="60" height="4" rx="2" fill="#64748B"/>
+
+    <rect x="568" y="352" width="162" height="38" rx="10" fill="#DCFCE7"/>
+    <text x="649" y="376" font-family="Arial, sans-serif" font-size="13" font-weight="900" fill="#00A651" text-anchor="middle">BILL PAID · PRINTED</text>
+
+    <rect x="568" y="400" width="162" height="34" rx="10" fill="#E11D2E"/>
+    <text x="649" y="421" font-family="Arial, sans-serif" font-size="11" font-weight="900" fill="#FFFFFF" text-anchor="middle">SYNC LEDGER</text>
+  </g>
+</svg>

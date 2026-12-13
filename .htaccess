@@ -1,0 +1,22 @@
+Options -Indexes
+ServerSignature Off
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Block direct HTTP access to protected application directories
+    RewriteRule ^(app|bootstrap|config|database|resources|routes|storage|tests|vendor|node_modules|\.git|\.github|\.vscode|\.idea)(/|$) - [F,L,NC]
+
+    # Block direct HTTP access to sensitive root files
+    RewriteRule ^(\.env.*|\.gitignore|\.gitattributes|\.editorconfig|artisan|composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|vite\.config\.(js|ts)|README\.md|AGENTS\.md)$ - [F,L,NC]
+</IfModule>
+
+<FilesMatch "(^\.env|\.sql$|\.log$|\.bak$|\.old$|\.sh$|\.yml$|\.yaml$|\.md$|\.lock$|\.dist$|\.ini$)">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>

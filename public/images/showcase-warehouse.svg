@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+  <defs>
+    <linearGradient id="whBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#061729"/>
+      <stop offset="100%" stop-color="#123A62"/>
+    </linearGradient>
+    <filter id="whShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#020B14" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <rect width="800" height="500" fill="url(#whBg)"/>
+  <circle cx="700" cy="420" r="170" fill="#00A651" opacity="0.16"/>
+  <circle cx="110" cy="80" r="130" fill="#E11D2E" opacity="0.14"/>
+
+  <!-- Warehouse Racks Background -->
+  <g stroke="#38BDF8" stroke-opacity="0.22" stroke-width="4" fill="none">
+    <rect x="70" y="90" width="210" height="330" rx="10"/>
+    <line x1="70" y1="195" x2="280" y2="195"/>
+    <line x1="70" y1="305" x2="280" y2="305"/>
+    <rect x="520" y="90" width="210" height="330" rx="10"/>
+    <line x1="520" y1="195" x2="730" y2="195"/>
+    <line x1="520" y1="305" x2="730" y2="305"/>
+  </g>
+
+  <!-- Cartons on Shelves -->
+  <g>
+    <rect x="92" y="128" width="76" height="62" rx="8" fill="#F59E0B" opacity="0.92"/>
+    <rect x="182" y="138" width="76" height="52" rx="8" fill="#FBBF24" opacity="0.88"/>
+    <rect x="92" y="236" width="84" height="64" rx="8" fill="#34D399" opacity="0.85"/>
+    <rect x="190" y="246" width="68" height="54" rx="8" fill="#F59E0B" opacity="0.90"/>
+
+    <rect x="542" y="132" width="82" height="58" rx="8" fill="#34D399" opacity="0.88"/>
+    <rect x="636" y="126" width="72" height="64" rx="8" fill="#F59E0B" opacity="0.92"/>
+    <rect x="542" y="242" width="72" height="58" rx="8" fill="#FBBF24" opacity="0.9"/>
+    <rect x="628" y="234" width="80" height="66" rx="8" fill="#34D399" opacity="0.85"/>
+  </g>
+
+  <!-- Central Stock Transfer Card -->
+  <g filter="url(#whShadow)">
+    <rect x="210" y="76" width="380" height="348" rx="24" fill="#FFFFFF"/>
+    <rect x="210" y="76" width="380" height="56" rx="24" fill="#0A2540"/>
+    <rect x="210" y="108" width="380" height="24" fill="#0A2540"/>
+    <circle cx="244" cy="104" r="14" fill="#00A651"/>
+    <path d="M238 104 L242 108 L250 100" stroke="#FFFFFF" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="272" y="102" font-family="Arial, sans-serif" font-size="14" font-weight="900" fill="#FFFFFF">MULTI-WAREHOUSE INVENTORY</text>
+    <text x="272" y="118" font-family="Arial, sans-serif" font-size="10" font-weight="700" fill="#6EE7B7">REAL-TIME SHELF &amp; SHOP ALLOCATION</text>
+
+    <!-- Location Rows -->
+    <rect x="234" y="152" width="332" height="58" rx="14" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1.5"/>
+    <rect x="250" y="166" width="30" height="30" rx="8" fill="#0A2540"/>
+    <text x="265" y="185" font-family="Arial, sans-serif" font-size="12" font-weight="900" fill="#FFFFFF" text-anchor="middle">W1</text>
+    <text x="292" y="178" font-family="Arial, sans-serif" font-size="13" font-weight="900" fill="#0A2540">Main Central Depot</text>
+    <text x="292" y="195" font-family="Arial, sans-serif" font-size="10" font-weight="700" fill="#64748B">4,820 Units in Stock</text>
+    <rect x="478" y="168" width="72" height="24" rx="12" fill="#DCFCE7"/>
+    <text x="514" y="184" font-family="Arial, sans-serif" font-size="10" font-weight="900" fill="#00A651" text-anchor="middle">IN STOCK</text>
+
+    <rect x="234" y="224" width="332" height="58" rx="14" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1.5"/>
+    <rect x="250" y="238" width="30" height="30" rx="8" fill="#00A651"/>
+    <text x="265" y="257" font-family="Arial, sans-serif" font-size="12" font-weight="900" fill="#FFFFFF" text-anchor="middle">S1</text>
+    <text x="292" y="250" font-family="Arial, sans-serif" font-size="13" font-weight="900" fill="#0A2540">Retail Counter Shop</text>
+    <text x="292" y="267" font-family="Arial, sans-serif" font-size="10" font-weight="700" fill="#64748B">Live POS Auto-Deduct</text>
+    <rect x="478" y="240" width="72" height="24" rx="12" fill="#DBEAFE"/>
+    <text x="514" y="256" font-family="Arial, sans-serif" font-size="10" font-weight="900" fill="#0A2540" text-anchor="middle">SYNCED</text>
+
+    <rect x="234" y="296" width="332" height="58" rx="14" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1.5"/>
+    <rect x="250" y="310" width="30" height="30" rx="8" fill="#E11D2E"/>
+    <text x="265" y="329" font-family="Arial, sans-serif" font-size="12" font-weight="900" fill="#FFFFFF" text-anchor="middle">B2</text>
+    <text x="292" y="322" font-family="Arial, sans-serif" font-size="13" font-weight="900" fill="#0A2540">Low Stock Alert Guard</text>
+    <text x="292" y="339" font-family="Arial, sans-serif" font-size="10" font-weight="700" fill="#64748B">Auto Threshold Monitoring</text>
+    <rect x="478" y="312" width="72" height="24" rx="12" fill="#FEE2E2"/>
+    <text x="514" y="328" font-family="Arial, sans-serif" font-size="10" font-weight="900" fill="#E11D2E" text-anchor="middle">ACTIVE</text>
+
+    <rect x="234" y="368" width="332" height="36" rx="10" fill="#0A2540"/>
+    <text x="400" y="390" font-family="Arial, sans-serif" font-size="11" font-weight="900" fill="#FFFFFF" text-anchor="middle">INSTANT WAREHOUSE → SHOP → VEHICLE TRANSFER</text>
+  </g>
+</svg>

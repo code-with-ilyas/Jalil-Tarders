@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Branch extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'tenant_id',
+        'name',
+        'code',
+        'address',
+        'phone',
+        'enabled_modules',
+        'is_primary',
+        'is_active',
+    ];
+
+    protected $casts = [
+        'enabled_modules' => 'array',
+        'is_primary'      => 'boolean',
+        'is_active'       => 'boolean',
+    ];
+
+    public function tenant(): BelongsTo
+    {
+        return $this->belongsTo(Tenant::class);
+    }
+
+    public function users(): HasMany
+    {
+        return $this->hasMany(User::class);
+    }
+
+    public function hasModule(string $module): bool
+    {
+        if ($this->tenant && !$this->tenant->hasModule($module)) {
+            return false;
+        }
+
+        $modules = $this->enabled_modules;
+        if (is_array($modules)) {
+            return in_array($module, $modules, true);
+        }
+
+        return $this->tenant ? $this->tenant->hasModule($module) : true;
+    }
+}

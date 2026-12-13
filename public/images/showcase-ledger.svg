@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+  <defs>
+    <linearGradient id="ledBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#061729"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <filter id="ledShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#020B14" flood-opacity="0.38"/>
+    </filter>
+  </defs>
+
+  <rect width="800" height="500" fill="url(#ledBg)"/>
+  <circle cx="670" cy="390" r="160" fill="#00A651" opacity="0.16"/>
+  <circle cx="130" cy="100" r="140" fill="#E11D2E" opacity="0.18"/>
+
+  <!-- Customer Khata & P&L Card -->
+  <g filter="url(#ledShadow)">
+    <rect x="86" y="64" width="628" height="372" rx="26" fill="#FFFFFF"/>
+    <rect x="86" y="64" width="628" height="62" rx="26" fill="#0A2540"/>
+    <rect x="86" y="102" width="628" height="24" fill="#0A2540"/>
+    <text x="118" y="96" font-family="Arial, sans-serif" font-size="16" font-weight="900" fill="#FFFFFF">CUSTOMER KHATA, BAQAYA &amp; P&amp;L REPORTS</text>
+    <text x="118" y="114" font-family="Arial, sans-serif" font-size="10" font-weight="700" fill="#6EE7B7">WHATSAPP URDU LEDGER SLIPS &amp; DAILY ACCOUNTS</text>
+    <rect x="572" y="80" width="118" height="30" rx="15" fill="#00A651"/>
+    <text x="631" y="99" font-family="Arial, sans-serif" font-size="11" font-weight="900" fill="#FFFFFF" text-anchor="middle">WHATSAPP SLIP</text>
+
+    <!-- Left Table Preview -->
+    <rect x="114" y="148" width="356" height="258" rx="16" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5"/>
+    <rect x="114" y="148" width="356" height="36" rx="16" fill="#123A62"/>
+    <rect x="114" y="168" width="356" height="16" fill="#123A62"/>
+    <text x="134" y="171" font-family="Arial, sans-serif" font-size="11" font-weight="900" fill="#FFFFFF">CUSTOMER LEDGER</text>
+    <text x="340" y="171" font-family="Arial, sans-serif" font-size="11" font-weight="900" fill="#6EE7B7">PAID</text>
+    <text x="412" y="171" font-family="Arial, sans-serif" font-size="11" font-weight="900" fill="#FCA5A5">BAQAYA</text>
+
+    <!-- Rows -->
+    <rect x="130" y="198" width="324" height="40" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text x="144" y="222" font-family="Arial, sans-serif" font-size="12" font-weight="800" fill="#0A2540">Al-Madina Mart</text>
+    <text x="328" y="222" font-family="Arial, sans-serif" font-size="12" font-weight="800" fill="#00A651">45,000</text>
+    <text x="406" y="222" font-family="Arial, sans-serif" font-size="12" font-weight="900" fill="#E11D2E">12,500</text>
+
+    <rect x="130" y="248" width="324" height="40" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text x="144" y="272" font-family="Arial, sans-serif" font-size="12" font-weight="800" fill="#0A2540">Bismillah Super</text>
+    <text x="328" y="272" font-family="Arial, sans-serif" font-size="12" font-weight="800" fill="#00A651">82,000</text>
+    <text x="406" y="272" font-family="Arial, sans-serif" font-size="12" font-weight="900" fill="#00A651">Nil ✓</text>
+
+    <rect x="130" y="298" width="324" height="40" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text x="144" y="322" font-family="Arial, sans-serif" font-size="12" font-weight="800" fill="#0A2540">Rehman Cash Carry</text>
+    <text x="328" y="322" font-family="Arial, sans-serif" font-size="12" font-weight="800" fill="#00A651">60,000</text>
+    <text x="406" y="322" font-family="Arial, sans-serif" font-size="12" font-weight="900" fill="#E11D2E">8,400</text>
+
+    <rect x="130" y="348" width="324" height="42" rx="10" fill="#0A2540"/>
+    <text x="144" y="373" font-family="Arial, sans-serif" font-size="11" font-weight="900" fill="#FFFFFF">INSTANT PDF &amp; A4 STATEMENT</text>
+    <rect x="372" y="357" width="68" height="24" rx="8" fill="#E11D2E"/>
+    <text x="406" y="373" font-family="Arial, sans-serif" font-size="10" font-weight="900" fill="#FFFFFF" text-anchor="middle">EXPORT</text>
+
+    <!-- Right Profit Meter -->
+    <rect x="490" y="148" width="196" height="122" rx="16" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1.5"/>
+    <text x="508" y="176" font-family="Arial, sans-serif" font-size="11" font-weight="900" fill="#065F46">NET PROFIT</text>
+    <text x="508" y="212" font-family="Arial, sans-serif" font-size="26" font-weight="900" fill="#00A651">+18.4%</text>
+    <rect x="508" y="232" width="160" height="10" rx="5" fill="#D1FAE5"/>
+    <rect x="508" y="232" width="128" height="10" rx="5" fill="#00A651"/>
+
+    <rect x="490" y="284" width="196" height="122" rx="16" fill="#FEF2F2" stroke="#FECACA" stroke-width="1.5"/>
+    <text x="508" y="312" font-family="Arial, sans-serif" font-size="11" font-weight="900" fill="#991B1B">RECOVERY RATE</text>
+    <text x="508" y="348" font-family="Arial, sans-serif" font-size="26" font-weight="900" fill="#E11D2E">92.6%</text>
+    <rect x="508" y="368" width="160" height="10" rx="5" fill="#FEE2E2"/>
+    <rect x="508" y="368" width="144" height="10" rx="5" fill="#E11D2E"/>
+  </g>
+</svg>

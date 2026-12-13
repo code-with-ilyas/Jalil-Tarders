@@ -1,0 +1,135 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Category;
+use App\Models\Product;
+use App\Models\Unit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class ProductController extends Controller
+{
+    public function index()
+    {
+        $products = Product::with(['prices', 'stocks.location'])->latest()->paginate(10);
+        return view('products.index', compact('products'));
+    }
+
+    public function create()
+    {
+        $units = Unit::forProductDropdown();
+        $categories = Category::forProductDropdown();
+        return view('products.create', [
+            'retailUnits'    => $units['retail'],
+            'wholesaleUnits' => $units['wholesale'],
+            'categories'     => $categories,
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        $tenantId = auth()->user()?->tenant_id;
+
+        $request->validate([
+            'name' => 'required|string|max:255',
+            'sku' => ['nullable', 'string', 'max:255', \Illuminate\Validation\Rule::unique('products', 'sku')->where('tenant_id', $tenantId)],
+            'unit' => 'required|string|max:50',
+            'wholesale_unit' => 'required|string|max:50',
+            'unit_size' => 'nullable|numeric|min:0',
+            'category' => 'nullable|string|max:255',
+            'retail_price' => 'required|numeric|min:0',
+            'wholesale_price' => 'required|numeric|min:0',
+        ]);
+
+        DB::transaction(function () use ($request) {
+            // 1. Product create karein
+            $product = Product::create([
+                'name' => $request->name,
+                'sku' => $request->sku,
+                'unit' => $request->unit,
+                'wholesale_unit' => $request->wholesale_unit,
+                'unit_size' => $request->unit_size,
+                'category' => $request->category,
+                'is_active' => true,
+            ]);
+
+            // 2. Retail Price save karein
+            $product->prices()->create([
+                'type' => 'retail',
+                'price' => $request->retail_price,
+            ]);
+
+            // 3. Wholesale Price save karein
+            $product->prices()->create([
+                'type' => 'wholesale',
+                'price' => $request->wholesale_price,
+            ]);
+        });
+
+        return redirect()->route('products.index')->with('success', 'Product created successfully!');
+    }
+
+    public function edit(Product $product)
+    {
+        $product->load('prices');
+        $units = Unit::forProductDropdown();
+        $categories = Category::forProductDropdown();
+        return view('products.edit', [
+            'product'        => $product,
+            'retailUnits'    => $units['retail'],
+            'wholesaleUnits' => $units['wholesale'],
+            'categories'     => $categories,
+        ]);
+    }
+
+    public function update(Request $request, Product $product)
+    {
+        $tenantId = auth()->user()?->tenant_id;
+
+        $request->validate([
+            'name' => 'required|string|max:255',
+            'sku' => ['nullable', 'string', 'max:255', \Illuminate\Validation\Rule::unique('products', 'sku')->where('tenant_id', $tenantId)->ignore($product->id)],
+            'unit' => 'required|string|max:50',
+            'wholesale_unit' => 'required|string|max:50',
+            'unit_size' => 'nullable|numeric|min:0',
+            'category' => 'nullable|string|max:255',
+            'retail_price' => 'required|numeric|min:0',
+            'wholesale_price' => 'required|numeric|min:0',
+            'is_active' => 'boolean',
+        ]);
+
+        DB::transaction(function () use ($request, $product) {
+            // 1. Product update karein
+            $product->update([
+                'name' => $request->name,
+                'sku' => $request->sku,
+                'unit' => $request->unit,
+                'wholesale_unit' => $request->wholesale_unit,
+                'unit_size' => $request->unit_size,
+                'category' => $request->category,
+                'is_active' => $request->has('is_active'),
+            ]);
+
+            // 2. Retail Price update ya create karein
+            $product->prices()->updateOrCreate(
+                ['type' => 'retail'],
+                ['price' => $request->retail_price]
+            );
+
+            // 3. Wholesale Price update ya create karein
+            $product->prices()->updateOrCreate(
+                ['type' => 'wholesale'],
+                ['price' => $request->wholesale_price]
+            );
+        });
+
+        return redirect()->route('products.index')->with('success', 'Product updated successfully!');
+    }
+
+    public function destroy(Product $product)
+    {
+        $product->delete();
+        return redirect()->route('products.index')->with('success', 'Product deleted successfully!');
+    }
+}

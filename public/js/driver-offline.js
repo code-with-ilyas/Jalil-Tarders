@@ -1,0 +1,564 @@
+(function () {
+    'use strict';
+
+    if (window.JTDriverOffline) return;
+
+    const DB_NAME = 'jt_driver_offline_v1';
+    const DB_VERSION = 1;
+    const STORE_SNAP = 'snapshot';
+    const STORE_QUEUE = 'queue';
+
+    let dbPromise = null;
+    let isSyncing = false;
+    let sessionExpired = false;
+    let deferredInstallPrompt = null;
+    let installDismissed = false;
+
+    try {
+        installDismissed = sessionStorage.getItem('jt_pwa_dismissed') === '1';
+    } catch (_) {}
+
+    function openDb() {
+        if (dbPromise) return dbPromise;
+        dbPromise = new Promise((resolve, reject) => {
+            if (!('indexedDB' in window)) {
+                reject(new Error('IndexedDB unavailable'));
+                return;
+            }
+            const req = indexedDB.open(DB_NAME, DB_VERSION);
+            req.onupgradeneeded = (e) => {
+                const db = e.target.result;
+                if (!db.objectStoreNames.contains(STORE_SNAP)) {
+                    db.createObjectStore(STORE_SNAP, { keyPath: 'key' });
+                }
+                if (!db.objectStoreNames.contains(STORE_QUEUE)) {
+                    db.createObjectStore(STORE_QUEUE, { keyPath: 'client_ref' });
+                }
+            };
+            req.onsuccess = (e) => resolve(e.target.result);
+            req.onerror = (e) => reject(e.target.error || new Error('IDB error'));
+        });
+        return dbPromise;
+    }
+
+    async function idbGet(storeName, key) {
+        const db = await openDb();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(storeName, 'readonly');
+            const req = tx.objectStore(storeName).get(key);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    async function idbPut(storeName, val) {
+        const db = await openDb();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(storeName, 'readwrite');
+            tx.objectStore(storeName).put(val);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => reject(tx.error);
+        });
+    }
+
+    async function idbDelete(storeName, key) {
+        const db = await openDb();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(storeName, 'readwrite');
+            tx.objectStore(storeName).delete(key);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => reject(tx.error);
+        });
+    }
+
+    async function idbGetAll(storeName) {
+        const db = await openDb();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(storeName, 'readonly');
+            const req = tx.objectStore(storeName).getAll();
+            req.onsuccess = () => resolve(req.result || []);
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    function genRef(prefix) {
+        const ts = Date.now().toString(36).toUpperCase();
+        const rnd = Math.random().toString(36).slice(2, 6).toUpperCase();
+        return `${prefix || 'OFF'}-${ts}-${rnd}`;
+    }
+
+    function getCsrfToken() {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        return meta ? meta.getAttribute('content') || '' : '';
+    }
+
+    function setCsrfToken(token) {
+        if (!token) return;
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        if (meta) meta.setAttribute('content', token);
+        document.querySelectorAll('input[name="_token"]').forEach((el) => {
+            el.value = token;
+        });
+    }
+
+    function notify(type, msg) {
+        if (window.toastr && typeof window.toastr[type] === 'function') {
+            window.toastr[type](msg);
+        }
+    }
+
+    async function getPending() {
+        try {
+            const rows = await idbGetAll(STORE_QUEUE);
+            return rows.sort((a, b) => (a.created_at || 0) - (b.created_at || 0));
+        } catch (_) {
+            return [];
+        }
+    }
+
+    async function getSnapshot() {
+        try {
+            return await idbGet(STORE_SNAP, 'active');
+        } catch (_) {
+            return null;
+        }
+    }
+
+    async function saveBootstrap(data) {
+        if (!data || typeof data !== 'object') return;
+        if (data.csrf_token) setCsrfToken(data.csrf_token);
+        const pending = await getPending();
+        const products = Array.isArray(data.products) ? data.products.map((p) => ({ ...p })) : [];
+        const customers = Array.isArray(data.customers) ? data.customers.map((c) => ({ ...c })) : [];
+
+        // Adjust stock locally for any still-pending offline sales so counts remain accurate
+        pending.forEach((op) => {
+            if (op.kind === 'sale' && Array.isArray(op.payload?.items)) {
+                op.payload.items.forEach((it) => {
+                    const prod = products.find((p) => Number(p.id) === Number(it.product_id));
+                    if (prod) {
+                        prod.available_stock = Math.max(0, Number(prod.available_stock || 0) - Number(it.quantity || 0));
+                    }
+                });
+            } else if (op.kind === 'customer' && op.payload) {
+                customers.unshift({
+                    id: null,
+                    temp_id: op.payload.temp_id,
+                    name: op.payload.name,
+                    phone: op.payload.phone || '',
+                    email: '',
+                    type: op.payload.type || 'retail',
+                    due: 0,
+                    is_offline: true
+                });
+            }
+        });
+
+        await idbPut(STORE_SNAP, {
+            key: 'active',
+            driver: data.driver || null,
+            vehicle: data.vehicle || null,
+            products,
+            customers,
+            server_time: data.server_time || new Date().toISOString(),
+            updated_at: Date.now()
+        });
+        window.dispatchEvent(new CustomEvent('jt-bootstrap-updated', { detail: { products, customers } }));
+    }
+
+    async function applyLocalSaleDeduction(items) {
+        const snap = await getSnapshot();
+        if (!snap || !Array.isArray(snap.products) || !Array.isArray(items)) return;
+        items.forEach((it) => {
+            const prod = snap.products.find((p) => Number(p.id) === Number(it.product_id));
+            if (prod) {
+                prod.available_stock = Math.max(0, Number(prod.available_stock || 0) - Number(it.quantity || 0));
+            }
+        });
+        await idbPut(STORE_SNAP, snap);
+    }
+
+    async function enqueue(kind, payload, summary, customRef) {
+        const clientRef = customRef || genRef(kind === 'sale' ? 'OFF' : kind === 'payment' ? 'OFFPAY' : 'OFFCUST');
+        const entry = {
+            client_ref: clientRef,
+            kind,
+            payload,
+            summary: summary || {},
+            created_at: Date.now(),
+            status: 'pending',
+            last_error: null
+        };
+        await idbPut(STORE_QUEUE, entry);
+        if (kind === 'sale' && Array.isArray(payload?.items)) {
+            await applyLocalSaleDeduction(payload.items);
+        }
+        await updateBar();
+        window.dispatchEvent(new CustomEvent('jt-offline-queue-changed', { detail: entry }));
+        return entry;
+    }
+
+    const BOOTSTRAP_COOLDOWN_MS = 60 * 1000;
+    const WARM_COOLDOWN_MS = 15 * 60 * 1000;
+    let bootFetchPromise = null;
+
+    function readTs(key) {
+        try { return Number(localStorage.getItem(key) || 0) || 0; } catch (_) { return 0; }
+    }
+    function writeTs(key) {
+        try { localStorage.setItem(key, String(Date.now())); } catch (_) {}
+    }
+
+    async function refreshBootstrap(force = false) {
+        if (!navigator.onLine) return null;
+        if (!force && (Date.now() - readTs('jt_offline_boot_at')) < BOOTSTRAP_COOLDOWN_MS) {
+            const existing = await getSnapshot();
+            if (existing) return existing;
+        }
+        if (bootFetchPromise) return bootFetchPromise;
+        bootFetchPromise = (async () => {
+            try {
+                const res = await fetch('/driver/offline-bootstrap', {
+                    credentials: 'same-origin',
+                    headers: { 'Accept': 'application/json' }
+                });
+                if (res.status === 401 || (res.redirected && res.url.includes('/login'))) {
+                    sessionExpired = true;
+                    await updateBar();
+                    return null;
+                }
+                if (!res.ok) return null;
+                const data = await res.json();
+                sessionExpired = false;
+                await saveBootstrap(data);
+                writeTs('jt_offline_boot_at');
+                return data;
+            } catch (_) {
+                return null;
+            } finally {
+                bootFetchPromise = null;
+            }
+        })();
+        return bootFetchPromise;
+    }
+
+    async function syncNow(silent) {
+        if (isSyncing) return { syncing: true };
+        const pending = await getPending();
+        if (pending.length === 0) {
+            await updateBar();
+            return { synced: 0 };
+        }
+        if (!navigator.onLine) {
+            if (!silent) notify('warning', 'Internet band hai — Net ON karte hi data khud upload hoga.');
+            await updateBar();
+            return { offline: true };
+        }
+
+        isSyncing = true;
+        await updateBar();
+
+        try {
+            // 1. Verify active session & obtain fresh CSRF token
+            const bootRes = await fetch('/driver/offline-bootstrap', {
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json' }
+            });
+
+            if (bootRes.status === 401 || (bootRes.redirected && bootRes.url.includes('/login'))) {
+                sessionExpired = true;
+                if (!silent) notify('warning', 'Session expire ho gaya hai — Sync ke liye dobara login karein (offline data mehfooz hai).');
+                await updateBar();
+                return { sessionExpired: true };
+            }
+
+            if (bootRes.ok) {
+                const bootData = await bootRes.json();
+                sessionExpired = false;
+                if (bootData.csrf_token) setCsrfToken(bootData.csrf_token);
+            }
+
+            // 2. Upload queued operations in chronological order
+            const operations = pending.map((op) => ({
+                client_ref: op.client_ref,
+                kind: op.kind,
+                payload: op.payload
+            }));
+
+            const syncRes = await fetch('/driver/offline-sync', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': getCsrfToken()
+                },
+                body: JSON.stringify({ operations })
+            });
+
+            if (syncRes.status === 401 || syncRes.status === 419 || (syncRes.redirected && syncRes.url.includes('/login'))) {
+                sessionExpired = true;
+                if (!silent) notify('warning', 'Sync ke liye page refresh / login karein — aapka offline data mehfooz hai.');
+                await updateBar();
+                return { sessionExpired: true };
+            }
+
+            const data = await syncRes.json();
+            if (!syncRes.ok || !data.success) {
+                if (!silent) notify('error', data.message || 'Sync failed. Dobara try karein.');
+                await updateBar();
+                return { error: data.message || 'Sync error' };
+            }
+
+            let uploadedCount = 0;
+            const tempMap = {};
+
+            for (const r of (data.results || [])) {
+                if (r.status === 'synced' || r.status === 'duplicate') {
+                    uploadedCount++;
+                    if (r.kind === 'customer' && r.temp_id && r.server_id) {
+                        tempMap[r.temp_id] = r.server_id;
+                    }
+                    await idbDelete(STORE_QUEUE, r.client_ref);
+                } else {
+                    const row = pending.find((p) => p.client_ref === r.client_ref);
+                    if (row) {
+                        row.status = 'error';
+                        row.last_error = r.message || 'Error';
+                        await idbPut(STORE_QUEUE, row);
+                    }
+                }
+            }
+
+            // Rewrite any remaining un-synced items that pointed to resolved temp customer IDs
+            if (Object.keys(tempMap).length > 0) {
+                const remaining = await getPending();
+                for (const item of remaining) {
+                    const tid = item.payload?.temp_customer_id;
+                    if (tid && tempMap[tid]) {
+                        item.payload.customer_id = tempMap[tid];
+                        await idbPut(STORE_QUEUE, item);
+                    }
+                }
+            }
+
+            if (data.bootstrap) {
+                await saveBootstrap(data.bootstrap);
+                writeTs('jt_offline_boot_at');
+            }
+
+            if (uploadedCount > 0) {
+                notify('success', `✓ ${uploadedCount} offline record(s) server par upload ho gaye!`);
+                window.dispatchEvent(new CustomEvent('jt-driver-synced', { detail: { count: uploadedCount, data } }));
+            } else if (!silent) {
+                const failed = (data.results || []).find((r) => r.status === 'error');
+                if (failed) notify('error', 'Sync issue: ' + failed.message);
+            }
+
+            await updateBar();
+            return { synced: uploadedCount };
+        } catch (err) {
+            if (!silent) notify('warning', 'Internet connection unstable hai — net aate hi phir sync hoga.');
+            await updateBar();
+            return { error: err?.message || 'Network error' };
+        } finally {
+            isSyncing = false;
+            await updateBar();
+        }
+    }
+
+    function ensureBarContainer() {
+        let bar = document.getElementById('jt-offline-bar');
+        if (bar) return bar;
+        const slot = document.getElementById('drv-offline-slot');
+        bar = document.createElement('div');
+        bar.id = 'jt-offline-bar';
+        if (slot) {
+            slot.appendChild(bar);
+        } else {
+            bar.style.cssText = 'position:sticky;top:0;z-index:42;';
+            document.body.insertBefore(bar, document.body.firstChild);
+        }
+        return bar;
+    }
+
+    async function triggerInstall() {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice?.outcome === 'accepted') {
+            notify('success', 'Jalil Traders Driver App install ho rahi hai!');
+        }
+        deferredInstallPrompt = null;
+        await updateBar();
+    }
+
+    function dismissInstall() {
+        installDismissed = true;
+        try { sessionStorage.setItem('jt_pwa_dismissed', '1'); } catch (_) {}
+        updateBar();
+    }
+
+    async function updateBar() {
+        const bar = ensureBarContainer();
+        if (!bar) return;
+        const pending = await getPending();
+        const online = navigator.onLine;
+        const count = pending.length;
+        const canInstall = Boolean(deferredInstallPrompt) && !installDismissed;
+
+        if (online && count === 0 && !canInstall && !sessionExpired && !isSyncing) {
+            bar.style.display = 'none';
+            bar.innerHTML = '';
+            return;
+        }
+
+        bar.style.display = 'block';
+
+        let bg = '#0A2540';
+        let border = '#123A62';
+        let dotColor = '#00A651';
+        let title = 'Online';
+        let sub = '';
+
+        if (!online) {
+            bg = '#0A2540';
+            border = '#E11D2E';
+            dotColor = '#E11D2E';
+            title = 'OFFLINE MODE';
+            sub = count > 0
+                ? `${count} bill/payment upload baqi`
+                : 'Bills phone me save hongi';
+        } else if (sessionExpired) {
+            bg = '#7C2D12';
+            border = '#EA580C';
+            dotColor = '#FACC15';
+            title = 'Login Zaroori Hai';
+            sub = `${count} offline item(s) mehfooz hain`;
+        } else if (isSyncing) {
+            bg = '#0A2540';
+            border = '#00A651';
+            dotColor = '#FACC15';
+            title = 'Uploading...';
+            sub = `${count} item(s) server par ja rahe hain`;
+        } else if (count > 0) {
+            bg = '#0A2540';
+            border = '#F59E0B';
+            dotColor = '#F59E0B';
+            title = `${count} Pending Upload`;
+            sub = 'Net ON hai — Upload karein';
+        } else if (canInstall) {
+            bg = '#0A2540';
+            border = '#00A651';
+            dotColor = '#00A651';
+            title = 'Jalil Traders Driver App';
+            sub = 'Offline use ke liye install karein';
+        }
+
+        const actionBtn = sessionExpired
+            ? `<a href="/login" style="background:#ffffff;color:#0A2540;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:900;text-decoration:none;white-space:nowrap;">Login Karein</a>`
+            : (online && count > 0 && !isSyncing)
+                ? `<button type="button" onclick="window.JTDriverOffline.syncNow(false)" style="background:#00A651;color:#fff;border:0;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:900;cursor:pointer;white-space:nowrap;">↑ Sync Now (${count})</button>`
+                : '';
+
+        const installBtn = canInstall
+            ? `<div style="display:flex;align-items:center;gap:6px;">
+                    <button type="button" onclick="window.JTDriverOffline.installApp()" style="background:#E11D2E;color:#fff;border:0;padding:5px 11px;border-radius:999px;font-size:11px;font-weight:900;cursor:pointer;white-space:nowrap;">+ Install App</button>
+                    <button type="button" onclick="window.JTDriverOffline.dismissInstall()" style="background:rgba(255,255,255,.14);color:#fff;border:0;width:22px;height:22px;border-radius:999px;font-size:11px;font-weight:900;cursor:pointer;">×</button>
+               </div>`
+            : '';
+
+        bar.innerHTML = `
+            <div style="background:${bg};color:#fff;border-bottom:2px solid ${border};padding:7px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:Figtree,sans-serif;">
+                <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                    <span style="width:9px;height:9px;border-radius:999px;background:${dotColor};flex-shrink:0;display:inline-block;"></span>
+                    <div style="min-width:0;line-height:1.2;">
+                        <div style="font-size:12px;font-weight:900;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${title}</div>
+                        ${sub ? `<div style="font-size:10.5px;color:#CBD5E1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${sub}</div>` : ''}
+                    </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                    ${actionBtn}
+                    ${installBtn}
+                </div>
+            </div>
+        `;
+    }
+
+    function registerServiceWorker() {
+        if (!('serviceWorker' in navigator)) return;
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('/driver-sw.js', { scope: '/' })
+                .then((reg) => {
+                    const warm = () => {
+                        if (!navigator.onLine) return;
+                        if ((Date.now() - readTs('jt_sw_warm_at')) < WARM_COOLDOWN_MS) return;
+                        const target = reg.active || navigator.serviceWorker.controller;
+                        if (target) {
+                            writeTs('jt_sw_warm_at');
+                            setTimeout(() => {
+                                target.postMessage({
+                                    type: 'WARM_PAGES',
+                                    urls: ['/driver/dashboard', '/driver/pos', '/driver/sales', '/driver/stock']
+                                });
+                            }, 2500);
+                        }
+                    };
+                    if (reg.active) warm();
+                    reg.addEventListener('updatefound', () => {
+                        const nw = reg.installing;
+                        if (nw) nw.addEventListener('statechange', () => { if (nw.state === 'activated') warm(); });
+                    });
+                })
+                .catch(() => {});
+        });
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        updateBar();
+    });
+
+    window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        notify('success', '✓ Jalil Traders Driver App install ho gayi!');
+        updateBar();
+    });
+
+    window.addEventListener('online', () => {
+        updateBar();
+        setTimeout(() => {
+            syncNow(false);
+        }, 900);
+    });
+
+    window.addEventListener('offline', () => {
+        updateBar();
+    });
+
+    registerServiceWorker();
+
+    window.addEventListener('DOMContentLoaded', async () => {
+        await updateBar();
+        if (navigator.onLine) {
+            await syncNow(true);
+            await refreshBootstrap();
+        }
+    });
+
+    window.JTDriverOffline = {
+        ready: openDb().catch(() => null),
+        genRef,
+        enqueue,
+        getPending,
+        getSnapshot,
+        saveBootstrap,
+        refreshBootstrap,
+        syncNow,
+        updateBar,
+        installApp: triggerInstall,
+        dismissInstall,
+        isOnline: () => navigator.onLine
+    };
+})();

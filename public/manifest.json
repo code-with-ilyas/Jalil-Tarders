@@ -1,0 +1,32 @@
+{
+    "id": "/driver/dashboard",
+    "name": "Jalil Traders Driver App",
+    "short_name": "JT Driver",
+    "description": "Offline-First Driver Sales, Vehicle Stock & Payment Collection App for Jalil Traders.",
+    "start_url": "/driver/dashboard",
+    "scope": "/",
+    "display": "standalone",
+    "orientation": "portrait",
+    "background_color": "#F1F5F9",
+    "theme_color": "#0A2540",
+    "icons": [
+        {
+            "src": "/images/pwa-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "/images/pwa-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "/images/pwa-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}

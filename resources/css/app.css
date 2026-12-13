@@ -1,0 +1,10 @@
+@import 'tailwindcss';
+
+@theme {
+    --color-coke-red: #E41E26;
+    --color-coke-dark: #B8121B;
+    --color-coke-deep: #8A0E15;
+    --color-coke-black: #0A0A0A;
+    --color-coke-cream: #FFF8F0;
+    --color-coke-gold: #D4A017;
+}

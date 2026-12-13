@@ -1,0 +1,283 @@
+<?php
+
+use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\SiteSettingController as AdminSiteSettingController;
+use App\Http\Controllers\Admin\SystemTaskSettingController;
+use App\Http\Controllers\Admin\TenantController as AdminTenantController;
+use App\Http\Controllers\BackupController;
+use App\Http\Controllers\BaqayaController;
+use App\Http\Controllers\BranchController;
+use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\DailyReportController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DriverController;
+use App\Http\Controllers\DriverMonitorController;
+use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\HomeController;
+use App\Http\Controllers\ImpersonateController;
+use App\Http\Controllers\LocationController;
+use App\Http\Controllers\MonthlyStockReportController;
+use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ProductPriceController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ProfitReportController;
+use App\Http\Controllers\PurchaseController;
+use App\Http\Controllers\PurchasePaymentController;
+use App\Http\Controllers\RoleController;
+use App\Http\Controllers\SaleController;
+use App\Http\Controllers\SaleReturnController;
+use App\Http\Controllers\SalesReportController;
+use App\Http\Controllers\StockAssignmentController;
+use App\Http\Controllers\StockController;
+use App\Http\Controllers\SupplierController;
+use App\Http\Controllers\UnitController;
+use App\Http\Controllers\UserController;
+use App\Http\Controllers\VehicleController;
+use App\Http\Controllers\WarehouseController;
+use App\Http\Controllers\WhatsAppController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', [HomeController::class, 'index'])->name('home');
+
+// ==========================================
+// SUPER ADMIN SAAS PLATFORM ROUTES
+// ==========================================
+Route::middleware(['auth', 'role:Super Admin'])
+    ->prefix('admin')
+    ->name('admin.')
+    ->group(function () {
+        Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
+        Route::post('/toggle-offline-pwa', [AdminDashboardController::class, 'toggleOfflinePwa'])->name('toggle-offline-pwa');
+        Route::get('/backup', [AdminDashboardController::class, 'downloadBackup'])->name('backup');
+
+        Route::get('/tenants', [AdminTenantController::class, 'index'])->name('tenants.index');
+        Route::post('/tenants', [AdminTenantController::class, 'store'])->name('tenants.store');
+        Route::post('/tenants/{tenant}/limit', [AdminTenantController::class, 'updateLimit'])->name('tenants.limit');
+        Route::post('/tenants/{tenant}/modules', [AdminTenantController::class, 'updateModules'])->name('tenants.modules');
+        Route::post('/tenants/{tenant}/renew', [AdminTenantController::class, 'renew'])->name('tenants.renew');
+        Route::post('/tenants/{tenant}/toggle', [AdminTenantController::class, 'toggle'])->name('tenants.toggle');
+
+        Route::get('/settings', [AdminSiteSettingController::class, 'index'])->name('settings.index');
+        Route::post('/settings', [AdminSiteSettingController::class, 'update'])->name('settings.update');
+    });
+
+// ==========================================
+// PROFILE (Super Admin & All Authenticated Users)
+// ==========================================
+Route::middleware(['auth'])->group(function () {
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+
+    Route::post('save-fcm-token', function (\Illuminate\Http\Request $request) {
+        $request->validate(['token' => 'required|string']);
+        auth()->user()->update(['fcm_token' => $request->token]);
+        return response()->json(['success' => true]);
+    })->name('save.fcm.token');
+});
+
+// ==========================================
+// DASHBOARD — Role-Aware Redirect
+// ==========================================
+Route::get('/dashboard', function () {
+    $user = auth()->user();
+
+    if ($user->hasRole('Super Admin')) {
+        return redirect()->route('admin.dashboard');
+    }
+    if (session()->has('impersonate') || $user->hasRole('Driver')) {
+        return redirect()->route('driver.dashboard');
+    }
+    return app(DashboardController::class)->index();
+})->middleware(['auth', 'tenant.active'])->name('dashboard');
+
+// ==========================================
+// MULTI-TENANT CLIENT ERP ROUTES
+// ==========================================
+Route::middleware(['auth', 'tenant.active', 'station.access'])->group(function () {
+
+    Route::get('/dashboard/search', [DashboardController::class, 'search'])->name('dashboard.search');
+
+    // MULTI-BRANCH MANAGEMENT (403 blocked in Single mode)
+    Route::middleware(['station.access:multi', 'permission:manage branches'])->group(function () {
+        Route::resource('branches', BranchController::class)->except(['show']);
+    });
+
+    // IMPERSONATION ROUTES (Within Tenant for Client Admin only)
+    Route::get('impersonate/leave', [ImpersonateController::class, 'leave'])->name('impersonate.leave');
+    Route::get('impersonate/{user}', [ImpersonateController::class, 'loginAs'])
+        ->middleware('role:Admin')
+        ->name('impersonate');
+
+    // WHATSAPP SESSION CLEAR
+    Route::post('sales/clear-whatsapp-session', function () {
+        session()->forget(['whatsapp_phone', 'whatsapp_sale_id']);
+        return response()->json(['success' => true]);
+    })->name('sales.clear.whatsapp.session');
+
+    // INVENTORY & CATALOG
+    Route::middleware(['role_or_permission:Admin|view warehouses', 'station.access:module,inventory'])->group(function () {
+        Route::resource('warehouses', WarehouseController::class);
+        Route::resource('locations', LocationController::class);
+    });
+
+    Route::middleware(['role_or_permission:Admin|view products', 'station.access:module,inventory'])->group(function () {
+        Route::resource('units', UnitController::class)->except(['show']);
+        Route::resource('categories', CategoryController::class)->except(['show']);
+        Route::resource('products', ProductController::class);
+        Route::get('prices', [ProductPriceController::class, 'index'])->name('prices.index');
+        Route::get('prices/{product}/edit', [ProductPriceController::class, 'edit'])->name('prices.edit');
+        Route::put('prices/{product}', [ProductPriceController::class, 'update'])->name('prices.update');
+    });
+
+    Route::middleware(['role_or_permission:Admin|view stock', 'station.access:module,inventory'])->group(function () {
+        Route::resource('stocks', StockController::class)->except(['show', 'destroy']);
+    });
+
+    // FLEET & DISPATCH
+    Route::middleware(['role_or_permission:Admin|view vehicles', 'station.access:module,fleet'])->group(function () {
+        Route::resource('vehicles', VehicleController::class);
+    });
+
+    Route::middleware(['role_or_permission:Admin|view assign-stock', 'station.access:module,fleet'])->group(function () {
+        Route::resource('stock-assignments', StockAssignmentController::class);
+        Route::get('stock-assignments/{stockAssignment}/return', [StockAssignmentController::class, 'returnForm'])->name('stock-assignments.return.form');
+        Route::post('stock-assignments/{stockAssignment}/return', [StockAssignmentController::class, 'processReturn'])->name('stock-assignments.return');
+        Route::post('stock-assignments/{stockAssignment}/full-return', [StockAssignmentController::class, 'fullReturn'])->name('stock-assignments.full-return');
+    });
+
+    // POS & SALES
+    Route::middleware(['role_or_permission:Admin|view sales', 'station.access:module,pos'])->group(function () {
+        Route::resource('sales', SaleController::class)->except(['edit', 'update']);
+        Route::post('sales-store-and-print', [SaleController::class, 'storeAndPrint'])->name('sales.storeAndPrint');
+        Route::get('sales-get-stock', [SaleController::class, 'getStock'])->name('sales.getStock');
+        Route::get('sales/{sale}/print', [SaleController::class, 'print'])->name('sales.print');
+        Route::get('sales/{sale}/invoice-print', [SaleController::class, 'printInvoice'])->name('sales.invoicePrint');
+        Route::post('sales-store-and-print-a4', [SaleController::class, 'storeAndPrintA4'])->name('sales.storeAndPrintA4');
+        Route::post('sales/{sale}/resend-email', [SaleController::class, 'resendEmail'])->name('sales.resendEmail');
+    });
+
+    // SALE RETURNS
+    Route::middleware(['role_or_permission:Admin|view sale returns', 'station.access:module,returns'])->group(function () {
+        Route::resource('sale-returns', SaleReturnController::class)->only(['index', 'create', 'store', 'show']);
+        Route::get('sale-returns/{saleReturn}/print', [SaleReturnController::class, 'print'])->name('sale-returns.print');
+    });
+
+    // CUSTOMERS, BAQAYA & PAYMENTS
+    Route::middleware(['role_or_permission:Admin|view baqaya', 'station.access:module,baqaya'])->group(function () {
+        Route::get('payments', [PaymentController::class, 'index'])->name('payments.index');
+        Route::get('payments/create', [PaymentController::class, 'create'])->name('payments.create');
+        Route::post('payments', [PaymentController::class, 'store'])->name('payments.store');
+        Route::get('payments/{payment}/print', [PaymentController::class, 'print'])->name('payments.print');
+        Route::delete('payments/{payment}', [PaymentController::class, 'destroy'])->name('payments.destroy');
+
+        Route::prefix('baqaya')->name('baqaya.')->group(function () {
+            Route::get('/', [BaqayaController::class, 'index'])->name('index');
+            Route::get('/{customer}', [BaqayaController::class, 'show'])->name('show');
+            Route::get('/{customer}/whatsapp', [BaqayaController::class, 'whatsappSlip'])->name('whatsapp');
+            Route::get('/{customer}/whatsapp-send', [BaqayaController::class, 'whatsappDirect'])->name('whatsapp.send');
+            Route::get('/{customer}/whatsapp-link', [BaqayaController::class, 'whatsappLink'])->name('whatsapp.link');
+        });
+    });
+
+    Route::middleware(['role_or_permission:Admin|view customers|view shops|view baqaya', 'station.access:module,baqaya'])->group(function () {
+        Route::resource('customers', CustomerController::class);
+        Route::get('customers-ledger', [CustomerController::class, 'ledgerIndex'])->name('customers.ledger.index');
+        Route::get('customers/{customer}/ledger', [CustomerController::class, 'ledger'])->name('customers.ledger');
+        Route::post('customers/quick-store', [CustomerController::class, 'quickStore'])->name('customers.quickStore');
+        Route::post('customers/{customer}/send-whatsapp', [WhatsAppController::class, 'sendReminder'])->name('customers.sendWhatsapp');
+    });
+
+    // SUPPLIERS & PURCHASES
+    Route::middleware(['role_or_permission:Admin|view purchases', 'station.access:module,purchases'])->group(function () {
+        Route::resource('suppliers', SupplierController::class);
+        Route::resource('purchases', PurchaseController::class);
+        Route::post('purchases/{purchase}/payments', [PurchasePaymentController::class, 'store'])->name('purchases.payments.store');
+        Route::delete('purchase-payments/{payment}', [PurchasePaymentController::class, 'destroy'])->name('purchases.payments.destroy');
+    });
+
+    // EXPENSES
+    Route::middleware(['role_or_permission:Admin|view expenses', 'station.access:module,expenses'])->group(function () {
+        Route::resource('expenses', ExpenseController::class);
+    });
+
+    // REPORTS
+    Route::middleware(['role_or_permission:Admin|view reports', 'station.access:module,reports'])->group(function () {
+        Route::prefix('reports/daily')->name('reports.daily.')->group(function () {
+            Route::get('/', [DailyReportController::class, 'index'])->name('index');
+            Route::get('/pdf', [DailyReportController::class, 'pdf'])->name('pdf');
+            Route::get('/print', [DailyReportController::class, 'print'])->name('print');
+        });
+
+        Route::prefix('reports/stock')->name('reports.stock.')->group(function () {
+            Route::get('/', [MonthlyStockReportController::class, 'index'])->name('index');
+            Route::get('/{month}', [MonthlyStockReportController::class, 'show'])->name('show');
+            Route::get('/{month}/{lens}', [MonthlyStockReportController::class, 'show'])->name('show.lens');
+            Route::get('/{month}/{lens}/pdf', [MonthlyStockReportController::class, 'pdf'])->name('pdf');
+        });
+
+        Route::prefix('reports/sales')->name('reports.sales.')->group(function () {
+            Route::get('/', [SalesReportController::class, 'index'])->name('index');
+            Route::get('/pdf', [SalesReportController::class, 'pdf'])->name('pdf');
+            Route::get('/print', [SalesReportController::class, 'print'])->name('print');
+        });
+
+        Route::get('reports/profit', [ProfitReportController::class, 'index'])
+            ->name('reports.profit.index')
+            ->middleware('role_or_permission:Admin|view profit reports');
+    });
+
+    // USERS & ACCESS
+    Route::middleware(['role_or_permission:Admin|view users', 'station.access:module,users'])->group(function () {
+        Route::resource('users', UserController::class);
+    });
+    Route::middleware(['role_or_permission:Admin|view roles', 'station.access:module,users'])->group(function () {
+        Route::resource('roles', RoleController::class);
+    });
+
+    // DRIVERS MONITORING
+    Route::middleware(['role_or_permission:Admin|view drivers', 'station.access:module,drivers'])->group(function () {
+        Route::get('drivers', [DriverMonitorController::class, 'index'])->name('drivers.index');
+        Route::get('drivers/ledger', [DriverMonitorController::class, 'ledger'])->name('drivers.ledger');
+        Route::get('drivers/{user}', [DriverMonitorController::class, 'show'])->name('drivers.show');
+    });
+
+    // SYSTEM TASK SETTINGS & BACKUPS
+    Route::middleware(['role_or_permission:Admin|view backups', 'station.access:module,backups'])->group(function () {
+        Route::post('system-task-settings/portal-security', [SystemTaskSettingController::class, 'updatePortalSecurity'])
+            ->name('admin.system-task-settings.portal-security');
+        Route::resource('system-task-settings', SystemTaskSettingController::class)
+            ->names('admin.system-task-settings');
+
+        Route::prefix('backups')->name('backups.')->group(function () {
+            Route::get('/', [BackupController::class, 'index'])->name('index');
+            Route::get('/{id}/view', [BackupController::class, 'show'])->name('show');
+            Route::get('/download/{id}', [BackupController::class, 'download'])->name('download');
+            Route::post('/restore/{id}', [BackupController::class, 'restore'])->name('restore');
+            Route::delete('/{id}', [BackupController::class, 'destroy'])->name('destroy');
+            Route::post('/run-now', [BackupController::class, 'runNow'])->name('runNow');
+        });
+    });
+
+    // DRIVER PORTAL ROUTES
+    Route::middleware(['driver'])->prefix('driver')->name('driver.')->group(function () {
+        Route::get('/dashboard', [DriverController::class, 'dashboard'])->name('dashboard');
+        Route::get('/offline-bootstrap', [DriverController::class, 'offlineBootstrap'])->name('offline.bootstrap');
+        Route::post('/offline-sync', [DriverController::class, 'offlineSync'])->name('offline.sync');
+        Route::get('/sales', [DriverController::class, 'sales'])->name('sales');
+        Route::get('/sales/{sale}', [DriverController::class, 'showSale'])->name('sale.show');
+
+        Route::get('/pos', [DriverController::class, 'pos'])->name('pos');
+        Route::post('/pos', [DriverController::class, 'storeSale'])->name('pos.store');
+
+        Route::get('/stock', [DriverController::class, 'returns'])->name('stock.index');
+        Route::get('/stock/{stockAssignment}', [DriverController::class, 'showAssignment'])->name('stock.show');
+        Route::get('/stock/{stockAssignment}/return', [DriverController::class, 'returnForm'])->name('stock.return.form');
+        Route::post('/stock/{stockAssignment}/return', [DriverController::class, 'processReturn'])->name('stock.return');
+        Route::post('/stock/{stockAssignment}/fullReturn', [DriverController::class, 'fullReturn'])->name('stock.full-return');
+    });
+});
+
+require __DIR__ . '/auth.php';
