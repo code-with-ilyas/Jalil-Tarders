@@ -207,6 +207,11 @@ Route::middleware(['auth', 'tenant.active', 'station.access'])->group(function (
         Route::resource('purchases', PurchaseController::class);
         Route::post('purchases/{purchase}/payments', [PurchasePaymentController::class, 'store'])->name('purchases.payments.store');
         Route::delete('purchase-payments/{payment}', [PurchasePaymentController::class, 'destroy'])->name('purchases.payments.destroy');
+
+        // PURCHASE RETURNS (supplier ko maal wapas)
+        Route::middleware(['role_or_permission:Admin|view purchase returns'])->group(function () {
+            Route::resource('purchase-returns', \App\Http\Controllers\PurchaseReturnController::class);
+        });
     });
 
     // EXPENSES

@@ -25,7 +25,14 @@
         </div>
 
         {{-- Prices + Stock Stats --}}
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white rounded-xl border border-slate-200 p-5 border-t-[3px] border-t-amber-500 shadow-sm">
+                <div class="text-[10px] font-black text-amber-600 uppercase tracking-widest mb-1">Cost Price (Khareed)</div>
+                <div class="text-2xl font-black text-amber-600 tabular-nums">{{ $product->cost_price !== null ? 'Rs. ' . number_format($product->cost_price, 0) : 'Not set' }}</div>
+                @if($product->retailMarginPercent() !== null)
+                    <div class="text-xs font-bold text-slate-500 mt-1">Retail margin {{ number_format($product->retailMarginPercent(), 1) }}% · Wholesale margin {{ number_format($product->wholesaleMarginPercent() ?? 0, 1) }}%</div>
+                @endif
+            </div>
             <div class="bg-white rounded-xl border border-slate-200 p-5 border-t-[3px] border-t-[#0A2540] shadow-sm">
                 <div class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Retail Price</div>
                 <div class="text-2xl font-black text-[#0A2540] tabular-nums">Rs. {{ number_format($product->retailPrice(), 0) }}</div>

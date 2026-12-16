@@ -85,7 +85,17 @@
                         ])
 
                         {{-- Pricing Section --}}
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border-2 border-slate-200">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-xl border-2 border-slate-200">
+                            <div>
+                                <label class="block text-sm font-bold text-amber-600 mb-1.5 flex items-center gap-1.5">
+                                    <span class="w-2 h-2 bg-amber-500 rounded-full"></span>
+                                    Cost Price (Khareed Qeemat)
+                                </label>
+                                <input type="number" step="0.01" min="0" name="cost_price" value="{{ old('cost_price', $product->cost_price) }}"
+                                       placeholder="e.g. 100"
+                                       class="w-full px-4 py-3 rounded-xl border-2 border-amber-200 focus:border-amber-500 focus:ring-4 focus:ring-amber-200 outline-none transition bg-white text-gray-900 font-bold text-sm">
+                                <p class="text-[10px] text-slate-400 font-semibold mt-1">Profit asal cost par nikalne ke liye</p>
+                            </div>
                             <div>
                                 <label class="block text-sm font-bold text-[#00A651] mb-1.5 flex items-center gap-1.5">
                                     <span class="w-2 h-2 bg-[#00A651] rounded-full"></span>

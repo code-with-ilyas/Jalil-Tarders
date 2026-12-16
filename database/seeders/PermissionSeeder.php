@@ -18,6 +18,7 @@ class PermissionSeeder extends Seeder
             'view shops',
             'view baqaya',
             'view purchases',
+            'view purchase returns',
             'view expenses',
             'view products',
             'view warehouses',
@@ -87,6 +88,7 @@ class PermissionSeeder extends Seeder
             'view baqaya',
             'view sale returns',
             'view purchases',
+            'view purchase returns',
             'view reports',
             'view profit reports',
         ]);

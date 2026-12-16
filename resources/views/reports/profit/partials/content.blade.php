@@ -39,7 +39,7 @@
 
         {{-- Box 2: COGS + Expenses (RED) --}}
         <div class="bg-[#E11D2E] rounded-2xl p-4 sm:p-5 shadow-lg shadow-red-200 text-center flex flex-col items-center justify-center">
-            <div class="text-xs font-semibold text-red-100 tracking-wide">Purchases + Expenses</div>
+            <div class="text-xs font-semibold text-red-100 tracking-wide">COGS + Expenses</div>
             <div class="text-xl sm:text-2xl font-black text-white tabular-nums mt-1">
                 PKR {{ number_format($cogs + $opex, 0) }}
             </div>
@@ -99,7 +99,7 @@
                 </div>
 
                 <div class="flex items-center justify-between py-2 border-b border-slate-100">
-                    <span class="text-sm font-semibold text-slate-600 pl-3">− Cost of Goods (Purchases)</span>
+                    <span class="text-sm font-semibold text-slate-600 pl-3">− Cost of Goods Sold (Sold Items Cost)</span>
                     <div class="text-right">
                         <div class="text-sm font-black text-[#E11D2E] tabular-nums">PKR {{ number_format($cogs, 0) }}</div>
                         <div class="text-[10px] text-slate-400">{{ number_format($cogsRatio, 1) }}% of net sales</div>
@@ -251,8 +251,8 @@
             <svg class="w-5 h-5 text-[#0A2540] shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
             <div class="text-xs text-slate-600 leading-relaxed">
                 <strong class="text-[#0A2540]">Calculation Formula:</strong>
-                Net Revenue = Gross Sales − Sale Returns · COGS = Purchases in range (cash basis) · Operating Expenses = Expenses in range.
-                All numbers automatically reconcile with Sales, Returns, Purchases, and Expenses modules.
+                Net Revenue = Gross Sales − Sale Returns · COGS = sold items ki cost (Cost Price, warna purchase average) · Operating Expenses = Expenses in range.
+                All numbers automatically reconcile with Sales, Returns, Products Cost Price, Purchases, and Expenses modules.
             </div>
         </div>
     </div>

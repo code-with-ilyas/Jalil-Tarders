@@ -43,4 +43,10 @@ class Supplier extends Model
     {
         return (float) $this->purchases()->sum('due_amount');
     }
+
+    /** Supplier ko wapas kiye gaye maal ki kul qeemat (tamam purchases). */
+    public function totalReturned()
+    {
+        return (float) PurchaseReturn::where('supplier_id', $this->id)->sum('total_amount');
+    }
 }

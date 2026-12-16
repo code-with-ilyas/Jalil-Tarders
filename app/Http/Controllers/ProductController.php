@@ -38,6 +38,7 @@ class ProductController extends Controller
             'wholesale_unit' => 'required|string|max:50',
             'unit_size' => 'nullable|numeric|min:0',
             'category' => 'nullable|string|max:255',
+            'cost_price' => 'nullable|numeric|min:0',
             'retail_price' => 'required|numeric|min:0',
             'wholesale_price' => 'required|numeric|min:0',
         ]);
@@ -51,6 +52,7 @@ class ProductController extends Controller
                 'wholesale_unit' => $request->wholesale_unit,
                 'unit_size' => $request->unit_size,
                 'category' => $request->category,
+                'cost_price' => $request->cost_price,
                 'is_active' => true,
             ]);
 
@@ -101,6 +103,7 @@ class ProductController extends Controller
             'wholesale_unit' => 'required|string|max:50',
             'unit_size' => 'nullable|numeric|min:0',
             'category' => 'nullable|string|max:255',
+            'cost_price' => 'nullable|numeric|min:0',
             'retail_price' => 'required|numeric|min:0',
             'wholesale_price' => 'required|numeric|min:0',
             'is_active' => 'boolean',
@@ -115,6 +118,7 @@ class ProductController extends Controller
                 'wholesale_unit' => $request->wholesale_unit,
                 'unit_size' => $request->unit_size,
                 'category' => $request->category,
+                'cost_price' => $request->cost_price,
                 'is_active' => $request->has('is_active'),
             ]);
 

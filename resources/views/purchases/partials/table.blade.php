@@ -40,6 +40,7 @@
                         @php $badge = match($p->status) {
                             'paid' => 'bg-green-100 text-green-700 border-green-200',
                             'partial' => 'bg-orange-100 text-orange-700 border-orange-200',
+                            'returned' => 'bg-blue-100 text-blue-700 border-blue-200',
                             default => 'bg-red-100 text-red-700 border-red-200',
                         }; @endphp
                         <span class="inline-flex px-2 py-0.5 rounded-full text-[9px] font-black uppercase border {{ $badge }}">{{ $p->status }}</span>

@@ -80,6 +80,7 @@
                             <th class="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest">Product Name</th>
                             <th class="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest">SKU / Category</th>
                             <th class="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest">Current Stock</th>
+                            <th class="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest">Cost Price</th>
                             <th class="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest">Retail Price</th>
                             <th class="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest">Wholesale Price</th>
                             <th class="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest">Status</th>
@@ -117,6 +118,15 @@
                                             <div>{{ $st->location->name }}: <strong>{{ rtrim(rtrim(number_format($st->quantity, 2, '.', ''), '0'), '.') }}</strong></div>
                                         @endforeach
                                     </div>
+                                @endif
+                            </td>
+                            <td class="px-4 py-4">
+                                @if($product->cost_price !== null)
+                                    <span class="inline-flex items-center gap-1 bg-amber-50 text-amber-700 text-sm font-black px-2 py-1 rounded-md border border-amber-200 tabular-nums">
+                                        Rs. {{ number_format($product->cost_price, 2) }}
+                                    </span>
+                                @else
+                                    <span class="text-xs font-bold text-gray-400">Not set</span>
                                 @endif
                             </td>
                             <td class="px-4 py-4">
@@ -175,7 +185,7 @@
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="8" class="px-6 py-16 text-center">
+                            <td colspan="9" class="px-6 py-16 text-center">
                                 <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-slate-100 flex items-center justify-center">
                                     <span class="text-3xl">📦</span>
                                 </div>

@@ -152,7 +152,7 @@
                     <td class="num">Rs. {{ number_format($revenue, 2) }}</td>
                 </tr>
                 <tr>
-                    <td>Less: Cost of Goods Sold (Purchases)</td>
+                    <td>Less: Cost of Goods Sold (Sold Items Cost)</td>
                     <td class="num red">− Rs. {{ number_format($cogs, 2) }}</td>
                 </tr>
                 <tr class="subtotal">

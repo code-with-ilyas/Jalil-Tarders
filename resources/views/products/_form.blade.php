@@ -75,6 +75,16 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div>
+                <label for="cost_price" class="{{ $label }}">Cost Price (Khareed Qeemat)</label>
+                <div class="relative">
+                    <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-sm font-semibold text-gray-500">Rs.</span>
+                    <input id="cost_price" type="number" step="0.01" min="0" name="cost_price"
+                           value="{{ old('cost_price', $p->cost_price ?? '') }}"
+                           placeholder="0.00" class="{{ $input }} pl-12 font-semibold tabular-nums">
+                </div>
+                <p class="{{ $hint }}">Profit report asal cost par nikalne ke liye. Purchase par ye khud latest khareed qeemat se update ho jati hai.</p>
+            </div>
+            <div>
                 <label for="retail_price" class="{{ $label }}">Retail Price <span class="text-red-500">*</span></label>
                 <div class="relative">
                     <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-sm font-semibold text-gray-500">Rs.</span>
