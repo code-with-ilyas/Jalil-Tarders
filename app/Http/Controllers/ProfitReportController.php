@@ -7,12 +7,45 @@ use App\Models\Purchase;
 use App\Models\PurchaseItem;
 use App\Models\Sale;
 use App\Models\SaleReturn;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class ProfitReportController extends Controller
 {
     public function index()
+    {
+        $payload = $this->computeData();
+
+        if (request()->ajax() || request()->wantsJson() || request()->has('ajax')) {
+            return response()
+                ->view('reports.profit.partials.content', $payload)
+                ->header('Content-Type', 'text/html; charset=utf-8')
+                ->header('Cache-Control', 'no-cache, no-store, must-revalidate');
+        }
+
+        return view('reports.profit.index', $payload);
+    }
+
+    public function pdf()
+    {
+        $data = $this->computeData();
+        $filename = 'profit-report-' . $data['from']->format('Y-m-d') . '-to-' . $data['to']->format('Y-m-d') . '.pdf';
+
+        $pdf = Pdf::loadView('reports.profit.pdf', $data)->setPaper('a4', 'portrait');
+        return $pdf->download($filename);
+    }
+
+    public function print()
+    {
+        $data = $this->computeData();
+        return view('reports.profit.print', $data);
+    }
+
+    /**
+     * Screen, PDF aur print — teeno ke liye aik hi calculation.
+     */
+    private function computeData(): array
     {
         // ── Date filter (same pattern as DashboardController) ──
         $from   = Carbon::today()->startOfDay();
@@ -229,13 +262,6 @@ class ProfitReportController extends Controller
             'topProducts'
         );
 
-        if (request()->ajax() || request()->wantsJson() || request()->has('ajax')) {
-            return response()
-                ->view('reports.profit.partials.content', $payload)
-                ->header('Content-Type', 'text/html; charset=utf-8')
-                ->header('Cache-Control', 'no-cache, no-store, must-revalidate');
-        }
-
-        return view('reports.profit.index', $payload);
+        return $payload;
     }
 }

@@ -4,11 +4,13 @@ use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\SiteSettingController as AdminSiteSettingController;
 use App\Http\Controllers\Admin\SystemTaskSettingController;
 use App\Http\Controllers\Admin\TenantController as AdminTenantController;
+use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\BaqayaController;
 use App\Http\Controllers\BranchController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\CustomerStatementController;
 use App\Http\Controllers\DailyReportController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DriverController;
@@ -161,7 +163,7 @@ Route::middleware(['auth', 'tenant.active', 'station.access'])->group(function (
 
     // SALE RETURNS
     Route::middleware(['role_or_permission:Admin|view sale returns', 'station.access:module,returns'])->group(function () {
-        Route::resource('sale-returns', SaleReturnController::class)->only(['index', 'create', 'store', 'show']);
+        Route::resource('sale-returns', SaleReturnController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update', 'destroy']);
         Route::get('sale-returns/{saleReturn}/print', [SaleReturnController::class, 'print'])->name('sale-returns.print');
     });
 
@@ -171,6 +173,8 @@ Route::middleware(['auth', 'tenant.active', 'station.access'])->group(function (
         Route::get('payments/create', [PaymentController::class, 'create'])->name('payments.create');
         Route::post('payments', [PaymentController::class, 'store'])->name('payments.store');
         Route::get('payments/{payment}/print', [PaymentController::class, 'print'])->name('payments.print');
+        Route::get('payments/{payment}/edit', [PaymentController::class, 'edit'])->name('payments.edit');
+        Route::put('payments/{payment}', [PaymentController::class, 'update'])->name('payments.update');
         Route::delete('payments/{payment}', [PaymentController::class, 'destroy'])->name('payments.destroy');
 
         Route::prefix('baqaya')->name('baqaya.')->group(function () {
@@ -188,6 +192,13 @@ Route::middleware(['auth', 'tenant.active', 'station.access'])->group(function (
         Route::get('customers/{customer}/ledger', [CustomerController::class, 'ledger'])->name('customers.ledger');
         Route::post('customers/quick-store', [CustomerController::class, 'quickStore'])->name('customers.quickStore');
         Route::post('customers/{customer}/send-whatsapp', [WhatsAppController::class, 'sendReminder'])->name('customers.sendWhatsapp');
+
+        // CUSTOMER STATEMENTS
+        Route::get('customers/{customer}/statements', [CustomerStatementController::class, 'index'])->name('customers.statements.index');
+        Route::post('customers/{customer}/statements', [CustomerStatementController::class, 'store'])->name('customers.statements.store');
+        Route::get('customer-statements/{statement}', [CustomerStatementController::class, 'show'])->name('customer-statements.show');
+        Route::get('customer-statements/{statement}/pdf', [CustomerStatementController::class, 'pdf'])->name('customer-statements.pdf');
+        Route::get('customer-statements/{statement}/print', [CustomerStatementController::class, 'print'])->name('customer-statements.print');
     });
 
     // SUPPLIERS & PURCHASES
@@ -227,11 +238,21 @@ Route::middleware(['auth', 'tenant.active', 'station.access'])->group(function (
         Route::get('reports/profit', [ProfitReportController::class, 'index'])
             ->name('reports.profit.index')
             ->middleware('role_or_permission:Admin|view profit reports');
+        Route::get('reports/profit/pdf', [ProfitReportController::class, 'pdf'])
+            ->name('reports.profit.pdf')
+            ->middleware('role_or_permission:Admin|view profit reports');
+        Route::get('reports/profit/print', [ProfitReportController::class, 'print'])
+            ->name('reports.profit.print')
+            ->middleware('role_or_permission:Admin|view profit reports');
     });
 
     // USERS & ACCESS
     Route::middleware(['role_or_permission:Admin|view users', 'station.access:module,users'])->group(function () {
         Route::resource('users', UserController::class);
+
+        // ACTIVITY LOG — 'view activity logs' permission mojood nahi,
+        // is liye admin oversight ke qareeb tareen 'view users' se gate kiya gaya hai
+        Route::get('activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
     });
     Route::middleware(['role_or_permission:Admin|view roles', 'station.access:module,users'])->group(function () {
         Route::resource('roles', RoleController::class)->except(['show']);

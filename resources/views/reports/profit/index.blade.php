@@ -44,6 +44,15 @@
                     </button>
                 @endforeach
 
+                <a :href="exportUrl('pdf')"
+                   class="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#E11D2E] hover:bg-[#B80A1A] text-white rounded-full font-bold text-xs transition shadow-sm">
+                    PDF
+                </a>
+                <a :href="exportUrl('print')" target="_blank"
+                   class="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#00A651] hover:bg-[#007A3D] text-white rounded-full font-bold text-xs transition shadow-sm">
+                    Print
+                </a>
+
                 <span x-show="loading" style="display: none;" class="inline-flex items-center gap-1 text-xs font-black text-[#E11D2E]">
                     <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -71,6 +80,18 @@
                 timer: null,
 
                 init() {},
+
+                exportUrl(kind) {
+                    const params = new URLSearchParams();
+                    if (this.preset === 'custom') {
+                        if (this.fromDate) params.set('from', this.fromDate);
+                        if (this.toDate) params.set('to', this.toDate);
+                    } else {
+                        params.set('range', this.preset);
+                    }
+                    const base = kind === 'pdf' ? '{{ route('reports.profit.pdf') }}' : '{{ route('reports.profit.print') }}';
+                    return base + '?' + params.toString();
+                },
 
                 selectPreset(key) {
                     this.preset = key;

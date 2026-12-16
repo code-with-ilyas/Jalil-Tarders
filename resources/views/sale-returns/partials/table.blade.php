@@ -84,6 +84,10 @@
                            class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-[#0A2540] font-black text-[11px]">
                             View
                         </a>
+                        <a href="{{ route('sale-returns.edit', $return) }}"
+                           class="px-2.5 py-1.5 rounded-lg bg-[#0A2540] text-white font-black text-[11px]">
+                            Edit
+                        </a>
                     </div>
                 </div>
             </div>
@@ -202,6 +206,20 @@
                                    class="inline-flex items-center gap-1 bg-blue-50 text-[#0A2540] border border-slate-200 hover:bg-[#123A62] hover:text-white px-2.5 py-1 rounded-lg font-black text-[10px] transition">
                                     View
                                 </a>
+                                <a href="{{ route('sale-returns.edit', $return) }}"
+                                   class="inline-flex items-center gap-1 bg-slate-50 text-[#0A2540] border border-slate-300 hover:bg-[#0A2540] hover:text-white px-2.5 py-1 rounded-lg font-black text-[10px] transition">
+                                    Edit
+                                </a>
+                                <form method="POST" action="{{ route('sale-returns.destroy', $return) }}"
+                                      onsubmit="return confirm('Ye return delete karne se stock aur baqaya wapas pehle jaisa ho jayega. Pakka delete karein?')"
+                                      class="inline">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit"
+                                            class="inline-flex items-center gap-1 bg-red-50 text-red-600 border border-red-200 hover:bg-red-600 hover:text-white px-2.5 py-1 rounded-lg font-black text-[10px] transition">
+                                        Delete
+                                    </button>
+                                </form>
                             </div>
                         </td>
                     </tr>

@@ -264,7 +264,204 @@ class SaleReturnController extends Controller
         return redirect()->route('sale-returns.index')->with('success', 'Sale return successfully process ho gaya!');
     }
 
-    // 4. Show return details
+    // 4. Edit form
+    public function edit(SaleReturn $saleReturn)
+    {
+        $this->authorizeReturnAccess($saleReturn);
+
+        $saleReturn->load('items', 'sale.items.product', 'customer');
+
+        $sale = $saleReturn->sale;
+
+        // Har sale item ke liye max returnable = sold qty − doosri returns ki qty
+        $returnedByOthers = [];
+        foreach ($sale->items as $saleItem) {
+            $returnedByOthers[$saleItem->id] = (float) SaleReturnItem::where('sale_item_id', $saleItem->id)
+                ->where('sale_return_id', '!=', $saleReturn->id)
+                ->sum('quantity');
+        }
+
+        $currentQty = $saleReturn->items->pluck('quantity', 'sale_item_id')->toArray();
+
+        return view('sale-returns.edit', compact('saleReturn', 'sale', 'returnedByOthers', 'currentQty'));
+    }
+
+    // 5. Update return — purani effects reverse, nayi apply
+    public function update(Request $request, SaleReturn $saleReturn)
+    {
+        $this->authorizeReturnAccess($saleReturn);
+
+        $request->validate([
+            'items' => 'required|array|min:1',
+            'items.*.sale_item_id' => 'required|exists:sale_items,id',
+            'items.*.quantity' => 'nullable|numeric|min:0',
+            'refund_method' => 'required|in:cash,bank,udhaar',
+            'notes' => 'nullable|string',
+        ]);
+
+        DB::transaction(function () use ($request, $saleReturn) {
+            $sale = Sale::with('items')->lockForUpdate()->findOrFail($saleReturn->sale_id);
+            $saleReturn->load('items');
+
+            // Nayi quantities pehle validate karein (is return ko exclude karke)
+            $newItems = [];
+            $newTotal = 0;
+
+            foreach ($request->items as $itemData) {
+                $qty = (float) ($itemData['quantity'] ?? 0);
+                if ($qty <= 0) continue;
+
+                $saleItem = $sale->items->find($itemData['sale_item_id']);
+                if (!$saleItem) continue;
+
+                $returnedByOthers = (float) SaleReturnItem::where('sale_item_id', $saleItem->id)
+                    ->where('sale_return_id', '!=', $saleReturn->id)
+                    ->sum('quantity');
+                $allowedToReturn = (float) $saleItem->quantity - $returnedByOthers;
+
+                if ($qty > $allowedToReturn) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'items' => "Product {$saleItem->product->name} ki return quantity zyada hai. Sirf {$allowedToReturn} return ho sakti hai."
+                    ]);
+                }
+
+                $newItems[] = ['saleItem' => $saleItem, 'qty' => $qty];
+                $newTotal += $qty * (float) $saleItem->unit_price;
+            }
+
+            if ($newTotal <= 0) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'items' => 'Koi valid item select nahi kiya gaya. Return khatam karna hai to Delete istemal karein.'
+                ]);
+            }
+
+            // Purani return ka stock wapas nikalein (reverse)
+            $this->reverseReturnStock($saleReturn, $sale);
+
+            // Purani items hata kar nayi lagayein
+            $saleReturn->items()->delete();
+
+            foreach ($newItems as $entry) {
+                $saleItem = $entry['saleItem'];
+                $qty = $entry['qty'];
+                $lineTotal = $qty * (float) $saleItem->unit_price;
+
+                SaleReturnItem::create([
+                    'sale_return_id' => $saleReturn->id,
+                    'sale_item_id' => $saleItem->id,
+                    'product_id' => $saleItem->product_id,
+                    'quantity' => $qty,
+                    'unit_price' => $saleItem->unit_price,
+                    'total' => $lineTotal,
+                ]);
+
+                $stock = Stock::firstOrCreate(
+                    ['location_id' => $sale->location_id, 'product_id' => $saleItem->product_id],
+                    ['quantity' => 0]
+                );
+                $stock = Stock::where('id', $stock->id)->lockForUpdate()->first();
+                $stock->increment('quantity', $qty);
+
+                StockMovement::create([
+                    'to_location_id' => $sale->location_id,
+                    'product_id' => $saleItem->product_id,
+                    'quantity' => $qty,
+                    'type' => 'return',
+                    'reference_type' => SaleReturn::class,
+                    'reference_id' => $saleReturn->id,
+                    'created_by' => auth()->id(),
+                    'notes' => 'Sale Return (edited) against ' . $sale->invoice_no,
+                ]);
+            }
+
+            $saleReturn->update([
+                'total_return_amount' => $newTotal,
+                'refund_method' => $request->refund_method,
+                'notes' => $request->notes,
+            ]);
+
+            $this->recalculateSaleDue($sale);
+        });
+
+        return redirect()->route('sale-returns.show', $saleReturn)
+            ->with('success', 'Sale return update ho gaya!');
+    }
+
+    // 6. Delete return — stock + baqaya mukammal reverse
+    public function destroy(SaleReturn $saleReturn)
+    {
+        $this->authorizeReturnAccess($saleReturn);
+
+        DB::transaction(function () use ($saleReturn) {
+            $sale = Sale::lockForUpdate()->findOrFail($saleReturn->sale_id);
+            $saleReturn->load('items');
+
+            $this->reverseReturnStock($saleReturn, $sale);
+
+            $saleReturn->items()->delete();
+            $saleReturn->delete();
+
+            $this->recalculateSaleDue($sale);
+        });
+
+        return redirect()->route('sale-returns.index')
+            ->with('success', 'Sale return delete ho gaya — stock aur baqaya wapas pehle jaisa kar diya gaya hai.');
+    }
+
+    /**
+     * Return ke zariye stock mein aya maal wapas nikalein.
+     * Agar maal dobara bik chuka ho to stock negative nahi hoga —
+     * jitna mojood hai utna hi niklega (movement mein asal qty likhi jayegi).
+     */
+    private function reverseReturnStock(SaleReturn $saleReturn, Sale $sale): void
+    {
+        foreach ($saleReturn->items as $item) {
+            $qty = (float) $item->quantity;
+            if ($qty <= 0) continue;
+
+            $stock = Stock::where('location_id', $sale->location_id)
+                ->where('product_id', $item->product_id)
+                ->lockForUpdate()
+                ->first();
+
+            $removed = 0.0;
+            if ($stock) {
+                $removed = min((float) $stock->quantity, $qty);
+                if ($removed > 0) {
+                    $stock->decrement('quantity', $removed);
+                }
+            }
+
+            if ($removed > 0) {
+                StockMovement::create([
+                    'from_location_id' => $sale->location_id,
+                    'product_id' => $item->product_id,
+                    'quantity' => $removed,
+                    'type' => 'reversal',
+                    'reference_type' => SaleReturn::class,
+                    'reference_id' => $saleReturn->id,
+                    'created_by' => auth()->id(),
+                    'notes' => 'Sale Return reversal against ' . $sale->invoice_no,
+                ]);
+            }
+        }
+    }
+
+    /**
+     * Sale ki due dobara calculate karein: total − paid − tamam returns.
+     * store() bhi due ko isi tarah kam karta hai, is liye ye formula
+     * sequential flooring ke barabar result deta hai.
+     */
+    private function recalculateSaleDue(Sale $sale): void
+    {
+        $returnsTotal = (float) SaleReturn::where('sale_id', $sale->id)->sum('total_return_amount');
+
+        $sale->update([
+            'due_amount' => max(0, (float) $sale->total_amount - (float) $sale->paid_amount - $returnsTotal),
+        ]);
+    }
+
+    // 7. Show return details
     public function show(SaleReturn $saleReturn)
     {
         $this->authorizeReturnAccess($saleReturn);

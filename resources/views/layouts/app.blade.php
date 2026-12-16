@@ -974,6 +974,18 @@
                 </a>
                 @endif
 
+                @if($canPerm('view users') && $canModule('users'))
+                <a href="{{ route('activity-logs.index') }}"
+                    class="nav-link {{ request()->routeIs('activity-logs.*') ? 'active' : '' }}">
+                    <span class="nav-link-icon-wrap">
+                        <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </span>
+                    <span>Activity Log</span>
+                </a>
+                @endif
+
                 @if($canPerm('view backups') && $canModule('backups'))
                 <a href="{{ route('backups.index') }}"
                     class="nav-link {{ request()->routeIs('backups.*') ? 'active' : '' }}">

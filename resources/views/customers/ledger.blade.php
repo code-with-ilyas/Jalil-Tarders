@@ -11,6 +11,11 @@
                     Back
                 </a>
 
+                <a href="{{ route('customers.statements.index', $customer) }}"
+                   class="inline-flex items-center gap-1.5 bg-[#0A2540] text-white hover:bg-[#123A62] px-4 py-2 rounded-xl font-black transition text-sm">
+                    Statement
+                </a>
+
                 <a href="{{ route('baqaya.whatsapp', $customer) }}"
                    class="inline-flex items-center gap-1.5 bg-green-50 text-[#00A651] border-2 border-green-200 hover:bg-[#00A651] hover:text-white px-4 py-2 rounded-xl font-black transition text-sm">
                     💬 WhatsApp Slip
