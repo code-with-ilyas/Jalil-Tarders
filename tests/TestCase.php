@@ -16,13 +16,19 @@ abstract class TestCase extends BaseTestCase
 
     /**
      * Guest auth pages Portal Security code ke peeche hain (routes/auth.php).
-     * Tests mein session ko verified mark karke gate pass karein.
+     * Koi default code nahi hai — test code DB mein configure karke session
+     * ko verified mark karein.
      */
     protected function passPortalSecurity(): static
     {
+        if (\Illuminate\Support\Facades\Schema::hasTable('site_settings')
+            && !\App\Models\SiteSetting::isPortalSecurityConfigured()) {
+            \App\Models\SiteSetting::setPortalSecurityCode('test-portal-code');
+        }
+
         return $this->withSession([
             'portal_security_verified' => true,
-            'portal_security_hash' => hash('sha256', \App\Models\SiteSetting::portalSecurityCode()),
+            'portal_security_hash' => \App\Models\SiteSetting::portalSecuritySessionToken(),
         ]);
     }
 

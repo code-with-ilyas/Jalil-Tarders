@@ -215,7 +215,10 @@
             @endif
         </div>
 
-        {{-- PORTAL SECURITY CODE CARD --}}
+        @role('Super Admin')
+
+
+        {{-- PORTAL SECURITY CODE CARD (Super Admin only) --}}
         <div class="bg-white shadow-lg rounded-2xl border border-slate-200 overflow-hidden">
             <div class="px-6 py-4 bg-[#0A2540] text-white border-b-2 border-[#E11D2E] flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -247,8 +250,7 @@
                             <input :type="showCode ? 'text' : 'password'"
                                    id="sys_portal_code"
                                    name="portal_security_code"
-                                   value="{{ old('portal_security_code', \App\Models\SiteSetting::portalSecurityCode()) }}"
-                                   required
+                                   value="" placeholder="Naya code likhen — khali chhoda to purana code rahega"
                                    minlength="4"
                                    class="w-full pr-16 px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-[#E11D2E] outline-none bg-slate-50 focus:bg-white text-sm font-bold text-[#0A2540]">
                             <button type="button" @click="showCode = !showCode"
@@ -267,6 +269,9 @@
                 </div>
             </form>
         </div>
+
+        @endrole
+
 
         {{-- CRON DEPLOYMENT REFERENCE STRIP --}}
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">

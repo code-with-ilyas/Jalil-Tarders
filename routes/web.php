@@ -272,7 +272,9 @@ Route::middleware(['auth', 'tenant.active', 'station.access'])->group(function (
 
     // SYSTEM TASK SETTINGS & BACKUPS
     Route::middleware(['role_or_permission:Admin|view backups', 'station.access:module,backups'])->group(function () {
+        // Portal code change sirf Super Admin — 'view backups' is ke liye kafi nahi (audit S-11)
         Route::post('system-task-settings/portal-security', [SystemTaskSettingController::class, 'updatePortalSecurity'])
+            ->middleware('role:Super Admin')
             ->name('admin.system-task-settings.portal-security');
         Route::resource('system-task-settings', SystemTaskSettingController::class)
             ->except(['show'])

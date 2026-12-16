@@ -11,6 +11,8 @@ use Illuminate\View\View;
 
 class PortalSecurityController extends Controller
 {
+    private const NOT_CONFIGURED_MESSAGE = 'Access Denied — Portal security code is not configured. Please contact the administrator.';
+
     public function show(Request $request): View|RedirectResponse
     {
         $clientParam = $request->filled('client') ? ['client' => $request->query('client')] : [];
@@ -19,15 +21,21 @@ class PortalSecurityController extends Controller
             return redirect()->route('login', $clientParam);
         }
 
-        $expectedHash = hash('sha256', SiteSetting::portalSecurityCode());
-        $sessionHash  = (string) $request->session()->get('portal_security_hash', '');
+        $expectedToken = SiteSetting::portalSecuritySessionToken();
+        $sessionHash   = (string) $request->session()->get('portal_security_hash', '');
 
         if (
-            $request->session()->get('portal_security_verified') === true
+            $expectedToken !== null
+            && $request->session()->get('portal_security_verified') === true
             && $sessionHash !== ''
-            && hash_equals($expectedHash, $sessionHash)
+            && hash_equals($expectedToken, $sessionHash)
         ) {
             return redirect()->route('login', $clientParam);
+        }
+
+        // Fail-closed: enabled but no code configured => entry stays denied.
+        if (!SiteSetting::isPortalSecurityConfigured()) {
+            $request->session()->flash('access_denied', self::NOT_CONFIGURED_MESSAGE);
         }
 
         return view('auth.portal-security');
@@ -50,10 +58,16 @@ class PortalSecurityController extends Controller
             'security_code' => ['required', 'string', 'max:100'],
         ]);
 
-        $expectedCode  = SiteSetting::portalSecurityCode();
+        // Fail-closed: no configured code => no submission is accepted.
+        if (!SiteSetting::isPortalSecurityConfigured()) {
+            return redirect()
+                ->route('portal.security', $clientParam)
+                ->with('access_denied', self::NOT_CONFIGURED_MESSAGE);
+        }
+
         $submittedCode = trim((string) $request->input('security_code', ''));
 
-        if (!hash_equals($expectedCode, $submittedCode)) {
+        if (!SiteSetting::verifyPortalSecurityCode($submittedCode)) {
             RateLimiter::hit($throttleKey, 60);
 
             return redirect()
@@ -65,7 +79,8 @@ class PortalSecurityController extends Controller
 
         $request->session()->put([
             'portal_security_verified' => true,
-            'portal_security_hash'     => hash('sha256', $expectedCode),
+            // Fresh token: verify may have upgraded a legacy plaintext row.
+            'portal_security_hash'     => SiteSetting::portalSecuritySessionToken(),
         ]);
 
         return redirect()->route('login', $clientParam);

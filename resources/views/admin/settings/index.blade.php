@@ -988,7 +988,7 @@
                             <p class="text-xs text-blue-200 mt-0.5">Is code ke baghair koi bhi user Login page access nahi kar sakega</p>
                         </div>
                         <span class="px-3 py-1 rounded-full bg-white/10 border border-white/20 text-[11px] font-black text-emerald-300">
-                            Default: jalilkhan123@
+                            {{ \App\Models\SiteSetting::isPortalSecurityConfigured() ? 'Code Set Hai' : 'Code Set Nahi — Entry Band Hai' }}
                         </span>
                     </div>
 
@@ -1019,9 +1019,9 @@
                                     <input :type="showCode ? 'text' : 'password'"
                                            id="portal_security_code_input"
                                            name="portal_security_code"
-                                           value="{{ old('portal_security_code', \App\Models\SiteSetting::portalSecurityCode()) }}"
+                                           value=""
                                            minlength="4"
-                                           placeholder="e.g. jalilkhan123@"
+                                           placeholder="Naya code likhen — khali chhoda to purana code rahega"
                                            class="w-full pr-16 px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-[#E11D2E] outline-none bg-slate-50 focus:bg-white text-sm font-bold text-[#0A2540]">
                                     <button type="button"
                                             @click="showCode = !showCode"
@@ -1029,7 +1029,7 @@
                                         <span x-text="showCode ? 'Hide' : 'Show'"></span>
                                     </button>
                                 </div>
-                                <p class="text-[11px] text-slate-500 mt-1">Code change karne par purane unlocked sessions khud expire ho jayenge.</p>
+                                <p class="text-[11px] text-slate-500 mt-1">Code mehfooz (hashed) save hota hai aur dobara nahi dikhaya jata. Khali chhoda to purana code rahega. Code change karne par purane unlocked sessions khud expire ho jayenge.</p>
                             </div>
                         </div>
                     </div>

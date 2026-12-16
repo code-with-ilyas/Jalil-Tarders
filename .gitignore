@@ -25,3 +25,8 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Database dumps/backups kabhi commit na karen (in mein password hashes ho sakte hain)
+database/*.sql
+/database/dumps/
+*.sql.gz

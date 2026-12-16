@@ -137,9 +137,11 @@ class SiteSettingController extends Controller
 
             if ($request->has('portal_security_present')) {
                 $platformPayload['portal_security_enabled'] = $request->boolean('portal_security_enabled') ? '1' : '0';
+                // Code is stored hashed via setPortalSecurityCode(); blank
+                // means "keep existing" (the form never shows the code back).
                 $secCode = trim((string) $request->input('portal_security_code', ''));
                 if ($secCode !== '') {
-                    $platformPayload['portal_security_code'] = $secCode;
+                    SiteSetting::setPortalSecurityCode($secCode);
                 }
             }
 

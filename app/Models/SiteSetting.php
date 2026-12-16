@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 
 class SiteSetting extends Model
@@ -116,7 +117,7 @@ class SiteSetting extends Model
 
         // 7. Portal Pre-Login Security Code Gate
         'portal_security_enabled' => '1',
-        'portal_security_code'    => 'jalilkhan123@',
+        'portal_security_code'    => '', // No default code — set via Super Admin settings or PORTAL_SECURITY_CODE seed
     ];
 
     public function tenant(): BelongsTo
@@ -401,20 +402,80 @@ class SiteSetting extends Model
         return in_array((string) $val, ['1', 'true', 'on', 'yes'], true);
     }
 
-    public static function portalSecurityCode(): string
+    /**
+     * Stored portal code value (bcrypt hash, or a legacy plaintext row from
+     * before hashing was introduced). Null when no code is configured.
+     */
+    public static function portalSecurityStoredValue(): ?string
     {
-        $default = self::DEFAULT_SETTINGS['portal_security_code'] ?? 'jalilkhan123@';
-
         if (!Schema::hasTable('site_settings')) {
-            return $default;
+            return null;
         }
 
         $val = static::whereNull('tenant_id')
             ->where('key', 'portal_security_code')
             ->value('value');
 
-        $trimmed = trim((string) ($val ?? ''));
+        $val = trim((string) ($val ?? ''));
 
-        return $trimmed !== '' ? $trimmed : $default;
+        return $val !== '' ? $val : null;
+    }
+
+    public static function isPortalSecurityConfigured(): bool
+    {
+        return static::portalSecurityStoredValue() !== null;
+    }
+
+    /** Store a new portal code (always hashed). */
+    public static function setPortalSecurityCode(string $plainCode): void
+    {
+        static::setForTenant(null, [
+            'portal_security_code' => Hash::make(trim($plainCode)),
+        ]);
+    }
+
+    /**
+     * Verify a submitted portal code. Fail-closed: when no code is
+     * configured, nothing is accepted — there is no default code.
+     * A legacy plaintext row is accepted once and transparently upgraded
+     * to a bcrypt hash.
+     */
+    public static function verifyPortalSecurityCode(string $submitted): bool
+    {
+        $stored = static::portalSecurityStoredValue();
+
+        if ($stored === null) {
+            return false;
+        }
+
+        $submitted = trim($submitted);
+
+        if ($submitted === '') {
+            return false;
+        }
+
+        if (!empty(Hash::info($stored)['algo'])) {
+            return Hash::check($submitted, $stored);
+        }
+
+        // Legacy plaintext row: constant-time compare, then upgrade to hash.
+        if (!hash_equals($stored, $submitted)) {
+            return false;
+        }
+
+        static::setPortalSecurityCode($submitted);
+
+        return true;
+    }
+
+    /**
+     * Opaque token binding a verified session to the currently stored code.
+     * Changes whenever the code changes, so old sessions expire on rotation.
+     */
+    public static function portalSecuritySessionToken(): ?string
+    {
+        $stored = static::portalSecurityStoredValue();
+
+        return $stored === null ? null : hash('sha256', $stored);
     }
 }

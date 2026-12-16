@@ -138,13 +138,27 @@ class SystemTaskSettingController extends Controller
     {
         $data = $request->validate([
             'portal_security_enabled' => ['nullable', 'boolean'],
-            'portal_security_code'    => ['required', 'string', 'min:4', 'max:100'],
+            // Blank = keep the existing code (the stored code is hashed and
+            // is never shown back in the form).
+            'portal_security_code'    => ['nullable', 'string', 'min:4', 'max:100'],
         ]);
 
+        $enabled = $request->boolean('portal_security_enabled');
+        $code    = trim((string) ($data['portal_security_code'] ?? ''));
+
+        if ($enabled && $code === '' && !SiteSetting::isPortalSecurityConfigured()) {
+            return redirect()
+                ->route('admin.system-task-settings.index')
+                ->with('error', 'Portal security on karne se pehle security code set karen — baghair code ke entry band rahegi.');
+        }
+
         SiteSetting::setForTenant(null, [
-            'portal_security_enabled' => $request->boolean('portal_security_enabled') ? '1' : '0',
-            'portal_security_code'    => trim($data['portal_security_code']),
+            'portal_security_enabled' => $enabled ? '1' : '0',
         ]);
+
+        if ($code !== '') {
+            SiteSetting::setPortalSecurityCode($code);
+        }
 
         return redirect()
             ->route('admin.system-task-settings.index')

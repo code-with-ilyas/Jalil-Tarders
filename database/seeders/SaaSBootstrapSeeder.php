@@ -8,31 +8,56 @@ use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use RuntimeException;
 
+/**
+ * Bootstrap accounts (Super Admin, client Admin, drivers) + default tenant.
+ *
+ * SECURITY — passwords come from the environment (config/saas.php), never
+ * from code:
+ *  - New account: password = its env var. In local/testing only, a clearly
+ *    labelled dev default is used when the env var is missing; in any other
+ *    environment a missing env var throws instead of creating an account
+ *    with a known password.
+ *  - Existing account: the password is changed ONLY when its env var is
+ *    explicitly set (that is the rotation path). Re-running this seeder
+ *    with no env vars set never resets an existing password.
+ */
 class SaaSBootstrapSeeder extends Seeder
 {
     public function run(): void
     {
         DB::transaction(function () {
             // 1. Seed Default Super Admin account
-            $superAdmin = User::updateOrCreate(
-                ['email' => 'net3ilyas@gmail.com'],
-                [
-                    'name'      => 'Super Admin',
-                    'password'  => Hash::make('Faizan123@!'),
+            $superAdmin = $this->seedUser(
+                email: (string) config('saas.super_admin.email'),
+                attributes: [
+                    'name'      => (string) config('saas.super_admin.name', 'Super Admin'),
                     'tenant_id' => null,
                     'branch_id' => null,
                     'is_active' => true,
                     'is_driver' => false,
-                ]
+                ],
+                passwordConfigKey: 'saas.super_admin.password',
+                envVar: 'SUPER_ADMIN_PASSWORD',
+                label: 'Super Admin',
             );
             $superAdmin->syncRoles(['Super Admin']);
 
             // 2. Seed Global Default Site Settings (tenant_id = null) if empty
             if (Schema::hasTable('site_settings') && SiteSetting::whereNull('tenant_id')->count() === 0) {
                 SiteSetting::setForTenant(null, SiteSetting::DEFAULT_SETTINGS);
+            }
+
+            // 2b. Initial portal security code from env — only when provided
+            //     AND no code is configured yet, so re-running the seeder
+            //     never silently rotates the live code.
+            $portalCode = config('saas.portal_security_code');
+            if (is_string($portalCode) && trim($portalCode) !== ''
+                && Schema::hasTable('site_settings')
+                && !SiteSetting::isPortalSecurityConfigured()) {
+                SiteSetting::setPortalSecurityCode(trim($portalCode));
             }
 
             // 3. Create Default Client Tenant for existing Jalil Traders data
@@ -67,16 +92,18 @@ class SaaSBootstrapSeeder extends Seeder
                 );
 
                 // Seed Default Client Admin account for Jalil Traders
-                $clientAdmin = User::updateOrCreate(
-                    ['email' => 'admin@jaliltraders.com'],
-                    [
-                        'name'      => 'Jalil Traders Admin',
-                        'password'  => Hash::make('jalil123'),
+                $clientAdmin = $this->seedUser(
+                    email: (string) config('saas.client_admin.email'),
+                    attributes: [
+                        'name'      => (string) config('saas.client_admin.name', 'Jalil Traders Admin'),
                         'tenant_id' => $defaultTenant->id,
                         'branch_id' => $primaryBranch->id,
                         'is_active' => true,
                         'is_driver' => false,
-                    ]
+                    ],
+                    passwordConfigKey: 'saas.client_admin.password',
+                    envVar: 'CLIENT_ADMIN_PASSWORD',
+                    label: 'Client Admin',
                 );
                 $clientAdmin->syncRoles(['Admin']);
 
@@ -86,28 +113,32 @@ class SaaSBootstrapSeeder extends Seeder
                         'name'     => 'Azmat Ullah',
                         'email'    => 'azmat@jaliltraders.com',
                         'phone'    => '03449878802',
-                        'password' => 'Azmat@1234',
+                        'passwordConfigKey' => 'saas.drivers.azmat.password',
+                        'envVar'   => 'DRIVER_AZMAT_PASSWORD',
                     ],
                     [
                         'name'     => 'Shahid',
                         'email'    => 'shahid@jaliltraders.com',
                         'phone'    => '03463294729',
-                        'password' => 'Shahid@1234',
+                        'passwordConfigKey' => 'saas.drivers.shahid.password',
+                        'envVar'   => 'DRIVER_SHAHID_PASSWORD',
                     ],
                 ];
 
                 foreach ($drivers as $driverData) {
-                    $driver = User::updateOrCreate(
-                        ['email' => $driverData['email']],
-                        [
+                    $driver = $this->seedUser(
+                        email: $driverData['email'],
+                        attributes: [
                             'name'      => $driverData['name'],
                             'phone'     => $driverData['phone'],
-                            'password'  => Hash::make($driverData['password']),
                             'tenant_id' => $defaultTenant->id,
                             'branch_id' => $primaryBranch->id,
                             'is_active' => true,
                             'is_driver' => true,
-                        ]
+                        ],
+                        passwordConfigKey: $driverData['passwordConfigKey'],
+                        envVar: $driverData['envVar'],
+                        label: 'Driver ' . $driverData['name'],
                     );
                     $driver->syncRoles(['Driver']);
                 }
@@ -141,5 +172,47 @@ class SaaSBootstrapSeeder extends Seeder
                 }
             }
         });
+    }
+
+    /**
+     * Create or update a bootstrap user without ever falling back to a
+     * known password outside local/testing. See class docblock for the
+     * re-run semantics.
+     */
+    private function seedUser(string $email, array $attributes, string $passwordConfigKey, string $envVar, string $label): User
+    {
+        $user  = User::firstOrNew(['email' => $email]);
+        $isNew = !$user->exists;
+
+        $user->fill($attributes);
+
+        $envPassword = config($passwordConfigKey);
+        $envPassword = is_string($envPassword) && trim($envPassword) !== '' ? trim($envPassword) : null;
+
+        if ($isNew) {
+            $user->password = $envPassword ?? $this->devPasswordOrFail($envVar, $label);
+        } elseif ($envPassword !== null) {
+            // Explicit rotation: env var set => apply it.
+            $user->password = $envPassword;
+        }
+        // Existing account + no env password: password left untouched.
+
+        $user->save();
+
+        return $user;
+    }
+
+    private function devPasswordOrFail(string $envVar, string $label): string
+    {
+        if (app()->environment(['local', 'testing'])) {
+            // DEV ONLY default so local setups and tests work out of the box.
+            // Never used outside local/testing.
+            return 'password';
+        }
+
+        throw new RuntimeException(
+            "SaaSBootstrapSeeder: {$label} account ke liye {$envVar} .env mein set karna zaroori hai. "
+            . 'Baghair env password ke production mein account nahi banaya jayega (known password ka risk).'
+        );
     }
 }
