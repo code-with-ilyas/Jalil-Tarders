@@ -6,7 +6,10 @@
                 <p class="text-sm text-slate-500">{{ $purchase->supplier->name ?? '—' }} · {{ $purchase->purchase_date->format('d M, Y') }}</p>
             </div>
             <div class="flex gap-2">
-                @if($purchase->payments()->count() === 0)
+                @can('view purchase returns')
+                    <a href="{{ route('purchase-returns.create', ['purchase_id' => $purchase->id]) }}" class="px-4 py-2 bg-[#E11D2E] hover:bg-[#B80A1A] text-white rounded-lg font-bold text-sm transition">Return Items</a>
+                @endcan
+                @if($purchase->payments()->count() === 0 && $purchase->returns()->count() === 0)
                     <a href="{{ route('purchases.edit', $purchase) }}" class="px-4 py-2 bg-[#0A2540] hover:bg-[#123A62] text-white rounded-lg font-bold text-sm transition">Edit</a>
                 @endif
                 <a href="{{ route('purchases.index') }}" class="px-4 py-2 bg-white border-2 border-slate-200 text-[#0A2540] hover:bg-gray-50 rounded-lg font-bold text-sm transition">Back</a>
@@ -25,10 +28,14 @@
 
         {{-- Purchase Summary --}}
         <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-lg">
-            <div class="grid grid-cols-3 gap-4 mb-4">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4">
                 <div>
                     <div class="text-[10px] font-black text-slate-500 uppercase tracking-widest">Total</div>
                     <div class="text-2xl font-black text-[#0A2540] tabular-nums">Rs. {{ number_format($purchase->total_amount, 2) }}</div>
+                </div>
+                <div>
+                    <div class="text-[10px] font-black text-orange-600 uppercase tracking-widest">Returned</div>
+                    <div class="text-2xl font-black text-orange-600 tabular-nums">Rs. {{ number_format($purchase->returnedAmount(), 2) }}</div>
                 </div>
                 <div>
                     <div class="text-[10px] font-black text-[#00A651] uppercase tracking-widest">Paid</div>
@@ -92,6 +99,7 @@
                 @php $badge = match($purchase->status) {
                     'paid' => 'bg-green-100 text-green-700 border-green-200',
                     'partial' => 'bg-orange-100 text-orange-700 border-orange-200',
+                    'returned' => 'bg-blue-100 text-blue-700 border-blue-200',
                     default => 'bg-red-100 text-red-700 border-red-200',
                 }; @endphp
                 <span class="inline-flex px-3 py-1 rounded-full text-[10px] font-black uppercase border {{ $badge }}">{{ $purchase->status }}</span>
@@ -104,6 +112,43 @@
                 @endif
             </div>
         </div>
+
+        {{-- Purchase Returns --}}
+        @if($purchase->returns->isNotEmpty())
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-lg overflow-hidden">
+            <div class="h-1 bg-gradient-to-r from-[#0A2540] via-[#123A62] to-[#E11D2E]"></div>
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+                <h3 class="font-black text-[#0A2540] text-sm uppercase tracking-widest">Purchase Returns</h3>
+                <span class="text-xs text-slate-500 font-bold">{{ $purchase->returns->count() }} return(s) · Rs. {{ number_format($purchase->returnedAmount(), 0) }}</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs">
+                    <thead>
+                        <tr class="bg-[#0A2540] text-white border-b-2 border-[#E11D2E]">
+                            <th class="px-4 py-2.5 text-left text-[10px] font-black uppercase">Return #</th>
+                            <th class="px-4 py-2.5 text-left text-[10px] font-black uppercase">Date</th>
+                            <th class="px-4 py-2.5 text-left text-[10px] font-black uppercase">Items</th>
+                            <th class="px-4 py-2.5 text-right text-[10px] font-black uppercase">Amount</th>
+                            <th class="px-4 py-2.5 text-right text-[10px] font-black uppercase">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach($purchase->returns as $ret)
+                        <tr class="hover:bg-slate-50">
+                            <td class="px-4 py-2.5 font-mono font-bold text-[#0A2540]">{{ $ret->return_no }}</td>
+                            <td class="px-4 py-2.5 font-semibold text-gray-600">{{ $ret->return_date->format('d M, Y') }}</td>
+                            <td class="px-4 py-2.5 text-gray-700">{{ \Illuminate\Support\Str::limit($ret->items->pluck('product_name')->implode(', '), 50) }}</td>
+                            <td class="px-4 py-2.5 text-right font-black text-[#E11D2E] tabular-nums">Rs. {{ number_format($ret->total_amount, 0) }}</td>
+                            <td class="px-4 py-2.5 text-right">
+                                <a href="{{ route('purchase-returns.show', $ret) }}" class="inline-flex items-center bg-blue-50 text-[#0A2540] border border-slate-200 hover:bg-[#123A62] hover:text-white px-2.5 py-1 rounded-lg font-black text-[10px] transition">View</a>
+                            </td>
+                        </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        @endif
 
         {{-- Payment History --}}
         <div class="bg-white rounded-2xl border border-slate-200 shadow-lg overflow-hidden">

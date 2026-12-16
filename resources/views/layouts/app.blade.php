@@ -728,6 +728,18 @@
                     <span>Purchases</span>
                 </a>
 
+                @if($canPerm('view purchase returns'))
+                <a href="{{ route('purchase-returns.index') }}"
+                    class="nav-link {{ request()->routeIs('purchase-returns.*') ? 'active' : '' }}">
+                    <span class="nav-link-icon-wrap">
+                        <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+                        </svg>
+                    </span>
+                    <span>Purchase Returns</span>
+                </a>
+                @endif
+
                 <a href="{{ route('suppliers.index') }}"
                     class="nav-link {{ request()->routeIs('suppliers.*') ? 'active' : '' }}">
                     <span class="nav-link-icon-wrap">

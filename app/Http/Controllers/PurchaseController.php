@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\PurchaseItem;
 use App\Models\Supplier;
@@ -104,6 +105,8 @@ class PurchaseController extends Controller
                     'total'        => $item['quantity'] * $item['unit_price'],
                 ]);
             }
+
+            $this->syncProductCostPrices($request->items);
         });
 
         return redirect()->route('purchases.index')
@@ -112,7 +115,7 @@ class PurchaseController extends Controller
 
     public function show(Purchase $purchase)
     {
-        $purchase->load(['supplier', 'items', 'payments.createdBy', 'createdBy']);
+        $purchase->load(['supplier', 'items', 'payments.createdBy', 'createdBy', 'returns.items', 'returns.createdBy']);
 
         return view('purchases.show', compact('purchase'));
     }
@@ -121,6 +124,10 @@ class PurchaseController extends Controller
     {
         if ($purchase->payments()->count() > 0) {
             return back()->with('error', 'Purchase edit nahi ho sakta — payments ho chuki hain.');
+        }
+
+        if ($purchase->returns()->count() > 0) {
+            return back()->with('error', 'Purchase edit nahi ho sakta — is par purchase returns ho chuke hain. Pehle returns delete karein.');
         }
 
         $suppliers = Supplier::where('is_active', true)->orderBy('name')->get();
@@ -136,6 +143,10 @@ class PurchaseController extends Controller
     {
         if ($purchase->payments()->count() > 0) {
             return back()->with('error', 'Purchase edit nahi ho sakta — payments ho chuki hain.');
+        }
+
+        if ($purchase->returns()->count() > 0) {
+            return back()->with('error', 'Purchase edit nahi ho sakta — is par purchase returns ho chuke hain. Pehle returns delete karein.');
         }
 
         $request->validate([
@@ -182,6 +193,8 @@ class PurchaseController extends Controller
                     'total'        => $item['quantity'] * $item['unit_price'],
                 ]);
             }
+
+            $this->syncProductCostPrices($request->items);
         });
 
         return redirect()->route('purchases.index')->with('success', 'Purchase update ho gaya!');
@@ -193,8 +206,27 @@ class PurchaseController extends Controller
             return back()->with('error', 'Purchase delete nahi ho sakta — payments ho chuki hain.');
         }
 
+        if ($purchase->returns()->count() > 0) {
+            return back()->with('error', 'Purchase delete nahi ho sakta — is par purchase returns ho chuke hain. Pehle returns delete karein.');
+        }
+
         $purchase->delete();
 
         return redirect()->route('purchases.index')->with('success', 'Purchase delete ho gaya!');
+    }
+
+    /**
+     * Purchase ki latest khareed qeemat product ki Cost Price bana dein
+     * (naam match ho to) — taake profit report asal cost par chale.
+     * Purchases ka koi alag receive step nahi hai, is liye hook store/update par hai.
+     */
+    private function syncProductCostPrices(array $items): void
+    {
+        foreach ($items as $item) {
+            $product = Product::findByPurchaseName($item['product_name'] ?? null);
+            if ($product) {
+                $product->update(['cost_price' => $item['unit_price']]);
+            }
+        }
     }
 }

@@ -33,10 +33,14 @@
         </div>
 
         {{-- Stats --}}
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div class="bg-white rounded-xl border border-slate-200 p-5 border-t-[3px] border-t-[#0A2540] shadow-sm">
                 <div class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Total Purchased</div>
                 <div class="text-2xl font-black text-[#0A2540] tabular-nums">Rs. {{ number_format($supplier->totalPurchased(), 0) }}</div>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-5 border-t-[3px] border-t-orange-500 shadow-sm">
+                <div class="text-[10px] font-black text-orange-600 uppercase tracking-widest mb-1">Total Returned</div>
+                <div class="text-2xl font-black text-orange-600 tabular-nums">Rs. {{ number_format($supplier->totalReturned(), 0) }}</div>
             </div>
             <div class="bg-white rounded-xl border border-slate-200 p-5 border-t-[3px] border-t-[#00A651] shadow-sm">
                 <div class="text-[10px] font-black text-[#00A651] uppercase tracking-widest mb-1">Total Paid</div>

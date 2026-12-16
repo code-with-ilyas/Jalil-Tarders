@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Expense;
 use App\Models\Purchase;
-use App\Models\PurchaseItem;
 use App\Models\Sale;
 use App\Models\SaleReturn;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -90,11 +89,31 @@ class ProfitReportController extends Controller
         $saleCount   = Sale::whereBetween('created_at', [$from, $to])->count();
         $returnCount = SaleReturn::whereBetween('created_at', [$from, $to])->count();
 
-        // ── COGS (cash-basis: what you purchased in the range) ──
-        $cogs = (float) Purchase::whereBetween('purchase_date', [
-            $from->toDateString(),
-            $to->toDateString(),
-        ])->sum('total_amount');
+        // ── COGS (sold-items cost basis) ──
+        // Har product ki unit cost: pehle product ki Cost Price, warna
+        // purchases se weighted-average khareed qeemat (naam match), warna 0.
+        // COGS = (sold qty − returned qty) × unit cost.
+        $unitCosts = $this->unitCostsByProduct($from, $to);
+
+        $soldByProduct = Sale::whereBetween('sales.created_at', [$from, $to])
+            ->join('sale_items', 'sale_items.sale_id', '=', 'sales.id')
+            ->select('sale_items.product_id', DB::raw('SUM(sale_items.quantity) as qty'), DB::raw('SUM(sale_items.total) as revenue'))
+            ->groupBy('sale_items.product_id')
+            ->get()->keyBy('product_id');
+
+        $returnedByProduct = SaleReturn::whereBetween('sale_returns.created_at', [$from, $to])
+            ->join('sale_return_items', 'sale_return_items.sale_return_id', '=', 'sale_returns.id')
+            ->select('sale_return_items.product_id', DB::raw('SUM(sale_return_items.quantity) as qty'))
+            ->groupBy('sale_return_items.product_id')
+            ->get()->keyBy('product_id');
+
+        $netQtyByProduct = [];
+        $cogs = 0.0;
+        foreach ($soldByProduct as $productId => $row) {
+            $netQty = (float) $row->qty - (float) ($returnedByProduct[$productId]->qty ?? 0);
+            $netQtyByProduct[$productId] = $netQty;
+            $cogs += $netQty * ($unitCosts[$productId] ?? 0.0);
+        }
 
         // ── Operating expenses ──
         $opex = (float) Expense::whereBetween('expense_date', [
@@ -145,12 +164,26 @@ class ProfitReportController extends Controller
             ->selectRaw('DATE(created_at) as d, SUM(total_return_amount) as v')
             ->groupBy('d')->get()->keyBy('d');
 
-        $purchaseDaily = Purchase::whereBetween('purchase_date', [
-            $chartStart->toDateString(),
-            $chartEnd->toDateString(),
-        ])
-            ->selectRaw('DATE(purchase_date) as d, SUM(total_amount) as v')
-            ->groupBy('d')->get()->keyBy('d');
+        // Daily COGS bhi sold-cost basis par: roz ki net sold qty × unit cost
+        $soldDaily = Sale::whereBetween('sales.created_at', [$chartStart, $chartEnd])
+            ->join('sale_items', 'sale_items.sale_id', '=', 'sales.id')
+            ->selectRaw('DATE(sales.created_at) as d, sale_items.product_id, SUM(sale_items.quantity) as qty')
+            ->groupBy('d', 'sale_items.product_id')
+            ->get();
+
+        $returnedDaily = SaleReturn::whereBetween('sale_returns.created_at', [$chartStart, $chartEnd])
+            ->join('sale_return_items', 'sale_return_items.sale_return_id', '=', 'sale_returns.id')
+            ->selectRaw('DATE(sale_returns.created_at) as d, sale_return_items.product_id, SUM(sale_return_items.quantity) as qty')
+            ->groupBy('d', 'sale_return_items.product_id')
+            ->get();
+
+        $cogsDaily = [];
+        foreach ($soldDaily as $row) {
+            $cogsDaily[$row->d] = ($cogsDaily[$row->d] ?? 0) + (float) $row->qty * ($unitCosts[$row->product_id] ?? 0.0);
+        }
+        foreach ($returnedDaily as $row) {
+            $cogsDaily[$row->d] = ($cogsDaily[$row->d] ?? 0) - (float) $row->qty * ($unitCosts[$row->product_id] ?? 0.0);
+        }
 
         $expenseDaily = Expense::whereBetween('expense_date', [
             $chartStart->toDateString(),
@@ -166,7 +199,7 @@ class ProfitReportController extends Controller
             $grossDay = (float) ($salesDaily[$key]->v ?? 0);
             $retDay   = (float) ($returnsDaily[$key]->v ?? 0);
             $r   = $grossDay - $retDay;
-            $c   = (float) ($purchaseDaily[$key]->v ?? 0);
+            $c   = (float) ($cogsDaily[$key] ?? 0);
             $e   = (float) ($expenseDaily[$key]->v  ?? 0);
 
             $trend[] = [
@@ -187,46 +220,15 @@ class ProfitReportController extends Controller
             abs(min(array_column($trend, 'net') ?: [0]))
         ) ?: 1;
 
-        // ── Top profitable products (case-insensitive normalized name matching) ──
-        $revenueByProduct = Sale::whereBetween('sales.created_at', [$from, $to])
-            ->join('sale_items', 'sale_items.sale_id', '=', 'sales.id')
-            ->join('products', 'products.id', '=', 'sale_items.product_id')
-            ->select('products.name as product_name', DB::raw('SUM(sale_items.total) as revenue'))
-            ->groupBy('products.name')
-            ->get();
+        // ── Top profitable products (cost = net sold qty × unit cost) ──
+        $productNames = \App\Models\Product::whereIn('id', array_keys($netQtyByProduct))
+            ->pluck('name', 'id');
 
-        $costByProduct = PurchaseItem::whereBetween('purchases.purchase_date', [
-            $from->toDateString(),
-            $to->toDateString(),
-        ])
-            ->join('purchases', 'purchases.id', '=', 'purchase_items.purchase_id')
-            ->select('purchase_items.product_name', DB::raw('SUM(purchase_items.total) as cost'))
-            ->groupBy('purchase_items.product_name')
-            ->get();
-
-        $mergedProducts = [];
-        foreach ($revenueByProduct as $row) {
-            $normKey = mb_strtolower(trim((string) $row->product_name));
-            if ($normKey === '') continue;
-            if (!isset($mergedProducts[$normKey])) {
-                $mergedProducts[$normKey] = ['name' => trim((string) $row->product_name), 'revenue' => 0.0, 'cost' => 0.0];
-            }
-            $mergedProducts[$normKey]['revenue'] += (float) $row->revenue;
-        }
-        foreach ($costByProduct as $row) {
-            $normKey = mb_strtolower(trim((string) $row->product_name));
-            if ($normKey === '') continue;
-            if (!isset($mergedProducts[$normKey])) {
-                $mergedProducts[$normKey] = ['name' => trim((string) $row->product_name), 'revenue' => 0.0, 'cost' => 0.0];
-            }
-            $mergedProducts[$normKey]['cost'] += (float) $row->cost;
-        }
-
-        $topProducts = collect($mergedProducts)->map(function ($p) {
-            $rev  = $p['revenue'];
-            $cost = $p['cost'];
+        $topProducts = collect($netQtyByProduct)->map(function ($netQty, $productId) use ($soldByProduct, $unitCosts, $productNames) {
+            $rev  = (float) ($soldByProduct[$productId]->revenue ?? 0);
+            $cost = $netQty * ($unitCosts[$productId] ?? 0.0);
             return [
-                'name'    => $p['name'],
+                'name'    => $productNames[$productId] ?? 'Product #' . $productId,
                 'revenue' => $rev,
                 'cost'    => $cost,
                 'profit'  => $rev - $cost,
@@ -263,5 +265,47 @@ class ProfitReportController extends Controller
         );
 
         return $payload;
+    }
+
+    /**
+     * Har product ki unit cost: pehle Cost Price, warna range ki purchases
+     * se weighted-average, warna tamam purchases se average, warna 0.
+     * Purchase items free-text naam hain — match normalized naam par hota hai.
+     * Purchase query se shuru karte hain taake tenant scope lage.
+     */
+    private function unitCostsByProduct(Carbon $from, Carbon $to): array
+    {
+        $avgByName = function ($query) {
+            return $query
+                ->select('purchase_items.product_name', DB::raw('SUM(purchase_items.total) as total'), DB::raw('SUM(purchase_items.quantity) as qty'))
+                ->groupBy('purchase_items.product_name')
+                ->get()
+                ->mapWithKeys(function ($row) {
+                    $key = mb_strtolower(trim((string) $row->product_name));
+                    $avg = (float) $row->qty > 0 ? (float) $row->total / (float) $row->qty : 0.0;
+                    return [$key => $avg];
+                })
+                ->all();
+        };
+
+        $rangeAvg = $avgByName(
+            Purchase::whereBetween('purchases.purchase_date', [$from->toDateString(), $to->toDateString()])
+                ->join('purchase_items', 'purchase_items.purchase_id', '=', 'purchases.id')
+        );
+        $allTimeAvg = $avgByName(
+            Purchase::join('purchase_items', 'purchase_items.purchase_id', '=', 'purchases.id')
+        );
+
+        $costs = [];
+        foreach (\App\Models\Product::all(['id', 'name', 'cost_price']) as $product) {
+            if ($product->cost_price !== null) {
+                $costs[$product->id] = (float) $product->cost_price;
+                continue;
+            }
+            $key = mb_strtolower(trim((string) $product->name));
+            $costs[$product->id] = $rangeAvg[$key] ?? $allTimeAvg[$key] ?? 0.0;
+        }
+
+        return $costs;
     }
 }

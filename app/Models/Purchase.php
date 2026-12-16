@@ -50,22 +50,47 @@ class Purchase extends Model
         return $this->hasMany(PurchasePayment::class)->orderByDesc('paid_at');
     }
 
+    public function returns(): HasMany
+    {
+        return $this->hasMany(PurchaseReturn::class)->latest();
+    }
+
+    /** Supplier ko wapas kiye gaye maal ki kul qeemat. */
+    public function returnedAmount(): float
+    {
+        return (float) $this->returns()->sum('total_amount');
+    }
+
+    /** Kisi purchase item ki kul returned quantity. */
+    public function getReturnedQuantity(int $purchaseItemId): float
+    {
+        return PurchaseReturn::returnedQuantityForItem($purchaseItemId);
+    }
+
     public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
     }
 
-    // Recalculate paid/due/status based on payments
+    // Recalculate paid/due/status based on payments and purchase returns.
+    // Supplier due har jagah purchases.due_amount se banta hai, is liye
+    // returns yahin minus hote hain taake supplier list/show, dashboard
+    // aur reports sab jagah due sahi rahe.
     public function recalculate(): void
     {
-        $paid = (float) $this->payments()->sum('amount');
-        $due  = max(0, (float) $this->total_amount - $paid);
+        $paid     = (float) $this->payments()->sum('amount');
+        $returned = $this->returnedAmount();
+        $total    = (float) $this->total_amount;
+        $due      = max(0, $total - $returned - $paid);
 
-        $status = 'unpaid';
-        if ($paid > 0 && $due > 0) {
-            $status = 'partial';
+        if ($total > 0 && $returned >= $total) {
+            $status = 'returned';
         } elseif ($due <= 0 && $paid > 0) {
             $status = 'paid';
+        } elseif ($paid > 0 || $returned > 0) {
+            $status = 'partial';
+        } else {
+            $status = 'unpaid';
         }
 
         $this->update([
