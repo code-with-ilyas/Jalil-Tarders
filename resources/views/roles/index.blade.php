@@ -52,6 +52,9 @@
                                             {{ strtoupper(substr($role->name, 0, 1)) }}
                                         </div>
                                         <span class="font-bold text-[#0A2540]">{{ $role->name }}</span>
+                                        @if($role->tenant_id === null)
+                                            <span class="inline-flex px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-slate-100 text-slate-500 border border-slate-200">System</span>
+                                        @endif
                                     </div>
                                 </td>
                                 <td class="px-6 py-4">
@@ -60,6 +63,8 @@
                                     </span>
                                 </td>
                                 <td class="px-6 py-4">
+                                    @php $canManageRole = auth()->user()->isSuperAdmin() || ($role->tenant_id !== null && (int) $role->tenant_id === (int) auth()->user()->tenant_id); @endphp
+                                    @if($canManageRole)
                                     <div class="flex items-center justify-end gap-2">
                                         <a href="{{ route('roles.edit', $role) }}"
                                            class="inline-flex items-center gap-1.5 bg-blue-50 text-[#0A2540] border border-slate-200 hover:bg-[#123A62] hover:text-white px-3 py-1.5 rounded-lg font-black text-xs transition">
@@ -75,6 +80,11 @@
                                         </form>
                                         @endif
                                     </div>
+                                    @else
+                                    <div class="flex items-center justify-end">
+                                        <span class="text-xs font-bold text-slate-400">Sirf Super Admin badal sakta hai</span>
+                                    </div>
+                                    @endif
                                 </td>
                             </tr>
                             @empty

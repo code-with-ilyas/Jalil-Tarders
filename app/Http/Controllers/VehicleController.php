@@ -64,6 +64,18 @@ class VehicleController extends Controller
         return redirect()->route('vehicles.index')->with('success', 'Vehicle created successfully!');
     }
 
+    public function show(Vehicle $vehicle)
+    {
+        $vehicle->load(['location', 'driver']);
+
+        $assignments = \App\Models\StockAssignment::where('vehicle_id', $vehicle->id)
+            ->with(['fromLocation', 'toLocation'])
+            ->latest()
+            ->paginate(10);
+
+        return view('vehicles.show', compact('vehicle', 'assignments'));
+    }
+
     public function edit(Vehicle $vehicle)
     {
         $auth = auth()->user();

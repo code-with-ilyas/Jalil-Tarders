@@ -23,7 +23,12 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // Release DB connections immediately when each request finishes so shared MySQL slots are freed promptly.
+        // Tests mein disconnect na karein — RefreshDatabase ka transaction wrap toot jata hai.
         $this->app->terminating(function () {
+            if ($this->app->runningUnitTests()) {
+                return;
+            }
+
             try {
                 DB::disconnect();
             } catch (Throwable) {

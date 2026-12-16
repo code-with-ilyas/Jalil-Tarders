@@ -10,9 +10,16 @@ class AuthenticationTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_login_screen_can_be_rendered(): void
+    public function test_login_screen_redirects_to_portal_security_without_code(): void
     {
         $response = $this->get('/login');
+
+        $response->assertRedirect(route('portal.security'));
+    }
+
+    public function test_login_screen_can_be_rendered_after_portal_security(): void
+    {
+        $response = $this->passPortalSecurity()->get('/login');
 
         $response->assertStatus(200);
     }
@@ -21,7 +28,7 @@ class AuthenticationTest extends TestCase
     {
         $user = User::factory()->create();
 
-        $response = $this->post('/login', [
+        $response = $this->passPortalSecurity()->post('/login', [
             'email' => $user->email,
             'password' => 'password',
         ]);
@@ -34,7 +41,7 @@ class AuthenticationTest extends TestCase
     {
         $user = User::factory()->create();
 
-        $this->post('/login', [
+        $this->passPortalSecurity()->post('/login', [
             'email' => $user->email,
             'password' => 'wrong-password',
         ]);

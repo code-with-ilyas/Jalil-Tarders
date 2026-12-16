@@ -49,6 +49,13 @@ class WarehouseController extends Controller
         return redirect()->route('warehouses.index')->with('success', 'Warehouse created successfully!');
     }
 
+    public function show(Warehouse $warehouse)
+    {
+        $warehouse->load(['location.stocks.product']);
+
+        return view('warehouses.show', compact('warehouse'));
+    }
+
     public function edit(Warehouse $warehouse)
     {
         return view('warehouses.edit', compact('warehouse'));
@@ -82,7 +89,24 @@ class WarehouseController extends Controller
 
     public function destroy(Warehouse $warehouse)
     {
-        // Warehouse delete karne se pehle check karein ke usme stock hai ya nahi (baad mein add karenge)
+        // Warehouse delete karne se pehle stock check karein — stock maujood ho
+        // ya driver ke paas is warehouse ka stock gaya ho to delete nahi hoga
+        $location = $warehouse->location;
+
+        if ($location) {
+            $hasStock = $location->stocks()
+                ->where(fn ($q) => $q->where('quantity', '>', 0)->orWhere('reserved_quantity', '>', 0))
+                ->exists();
+
+            $hasOpenAssignments = \App\Models\StockAssignment::where('from_location_id', $location->id)
+                ->whereIn('status', ['pending', 'partial_returned'])
+                ->exists();
+
+            if ($hasStock || $hasOpenAssignments) {
+                return back()->with('error', 'Is warehouse mein abhi stock maujood hai ya driver ke paas stock gaya hua hai — pehle stock khatam/transfer karein, phir delete karein!');
+            }
+        }
+
         $warehouse->delete(); // Location cascade se delete ho jayegi
         return redirect()->route('warehouses.index')->with('success', 'Warehouse deleted successfully!');
     }

@@ -8,9 +8,41 @@ use Spatie\Permission\Models\Role;
 
 class RoleController extends Controller
 {
+    /**
+     * Tenant Admin ko sirf system roles (tenant_id null) aur apne tenant ke
+     * roles nazar aate hain. Super Admin sab roles manage karta hai.
+     */
+    private function visibleRolesQuery()
+    {
+        $auth = auth()->user();
+
+        return Role::where('name', '!=', 'Super Admin')
+            ->when(!$auth->isSuperAdmin(), fn ($q) => $q->where(
+                fn ($sub) => $sub->whereNull('tenant_id')->orWhere('tenant_id', $auth->tenant_id)
+            ));
+    }
+
+    /**
+     * Role badalne/delete karne ki ijazat: Super Admin sab kar sakta hai.
+     * Tenant Admin sirf apne tenant ke roles badal sakta hai — system roles
+     * aur dusre tenant ke roles par 403.
+     */
+    private function authorizeRoleAccess(Role $role): void
+    {
+        $auth = auth()->user();
+
+        if ($role->name === 'Super Admin') {
+            abort(403);
+        }
+
+        if (!$auth->isSuperAdmin() && (int) $role->tenant_id !== (int) $auth->tenant_id) {
+            abort(403, 'Ye role aap ke account ka nahi hai.');
+        }
+    }
+
     public function index()
     {
-        $roles = Role::where('name', '!=', 'Super Admin')->withCount('permissions')->latest()->paginate(15);
+        $roles = $this->visibleRolesQuery()->withCount('permissions')->latest()->paginate(15);
         return view('roles.index', compact('roles'));
     }
 
@@ -28,7 +60,11 @@ class RoleController extends Controller
             'permissions.*' => 'exists:permissions,name',
         ]);
 
-        $role = Role::create(['name' => $request->name]);
+        // Tenant Admin ka role usi tenant ka hoga; Super Admin ka role system role (tenant_id null)
+        $role = Role::create([
+            'name' => $request->name,
+            'tenant_id' => auth()->user()->tenant_id,
+        ]);
         $role->syncPermissions($request->permissions ?? []);
 
         return redirect()->route('roles.index')->with('success', 'Role ban gaya!');
@@ -36,9 +72,7 @@ class RoleController extends Controller
 
     public function edit(Role $role)
     {
-        if ($role->name === 'Super Admin') {
-            abort(403);
-        }
+        $this->authorizeRoleAccess($role);
 
         $permissions = Permission::whereNotIn('name', ['manage tenants', 'manage site settings'])->get();
         $rolePermissions = $role->permissions->pluck('name')->toArray();
@@ -47,9 +81,7 @@ class RoleController extends Controller
 
     public function update(Request $request, Role $role)
     {
-        if ($role->name === 'Super Admin') {
-            abort(403);
-        }
+        $this->authorizeRoleAccess($role);
 
         $request->validate([
             'name' => ['required', 'string', 'max:255', 'unique:roles,name,' . $role->id, \Illuminate\Validation\Rule::notIn(['Super Admin'])],
@@ -65,6 +97,8 @@ class RoleController extends Controller
 
     public function destroy(Role $role)
     {
+        $this->authorizeRoleAccess($role);
+
         if (in_array($role->name, ['Super Admin', 'Admin', 'Warehouse Manager', 'Driver', 'Shopkeeper'])) {
             return back()->with('error', 'Default role delete nahi kar sakte!');
         }
