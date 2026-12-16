@@ -21,6 +21,11 @@
                        class="bg-[#E11D2E] hover:bg-[#B80A1A] text-white px-4 py-2 rounded-xl font-black text-sm shadow-lg shadow-red-200 transition">
                         Partial Return
                     </a>
+
+                    <a href="{{ route('stock-assignments.edit', $stockAssignment) }}"
+                       class="bg-[#0A2540] hover:bg-[#123A62] text-white px-4 py-2 rounded-xl font-black text-sm shadow-lg transition">
+                        Edit
+                    </a>
                 @else
                     <span class="px-4 py-2 bg-green-50 text-[#00A651] border border-green-200 rounded-xl font-black text-sm">✓ Fully Returned</span>
                 @endif

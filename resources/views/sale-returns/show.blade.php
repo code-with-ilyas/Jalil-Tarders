@@ -37,12 +37,28 @@
                     <p class="text-sm text-slate-500 mt-0.5">{{ $saleReturn->return_no }}</p>
                 </div>
             </div>
-            <button type="button"
-                    onclick='window.JTThermalPrinter.directPrintUrl(@json(route("sale-returns.print", $saleReturn)), @json($btReturnShowPayload))'
-                    class="px-4 py-2 bg-[#E11D2E] hover:bg-[#B80A1A] text-white rounded-lg font-black text-sm transition inline-flex items-center gap-1.5 shadow-sm">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-                Print
-            </button>
+            <div class="flex items-center gap-2">
+                <a href="{{ route('sale-returns.edit', $saleReturn) }}"
+                   class="px-4 py-2 bg-[#0A2540] hover:bg-[#123A62] text-white rounded-lg font-black text-sm transition inline-flex items-center gap-1.5 shadow-sm">
+                    Edit
+                </a>
+                <form method="POST" action="{{ route('sale-returns.destroy', $saleReturn) }}"
+                      onsubmit="return confirm('Ye return delete karne se stock aur baqaya wapas pehle jaisa ho jayega. Pakka delete karein?')"
+                      class="inline">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit"
+                            class="px-4 py-2 bg-white border-2 border-red-200 text-red-600 hover:bg-red-600 hover:text-white rounded-lg font-black text-sm transition inline-flex items-center gap-1.5 shadow-sm">
+                        Delete
+                    </button>
+                </form>
+                <button type="button"
+                        onclick='window.JTThermalPrinter.directPrintUrl(@json(route("sale-returns.print", $saleReturn)), @json($btReturnShowPayload))'
+                        class="px-4 py-2 bg-[#E11D2E] hover:bg-[#B80A1A] text-white rounded-lg font-black text-sm transition inline-flex items-center gap-1.5 shadow-sm">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                    Print
+                </button>
+            </div>
         </div>
     </x-slot>
 

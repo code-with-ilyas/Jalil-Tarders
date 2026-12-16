@@ -263,6 +263,100 @@ class PaymentController extends Controller
 }
 
     // ==========================================
+    // Edit Payment — form
+    // ==========================================
+    public function edit(Payment $payment)
+    {
+        $payment->load(['customer', 'receiver', 'creator']);
+
+        $customers = Customer::where('is_active', true)
+            ->withSum('sales', 'due_amount')
+            ->orderBy('name')
+            ->get(['id', 'name', 'phone']);
+
+        $auth = auth()->user();
+        $receivers = User::where('is_active', true)
+            ->when(!$auth->isSuperAdmin(), fn ($q) => $q->where('tenant_id', $auth->tenant_id))
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        return view('payments.edit', compact('payment', 'customers', 'receivers'));
+    }
+
+    // ==========================================
+    // Edit Payment — save (baqaya dobara calculate)
+    // ==========================================
+    public function update(Request $request, Payment $payment)
+    {
+        $request->validate([
+            'customer_id'         => 'required|exists:customers,id',
+            'amount'              => 'required|numeric|min:0.01',
+            'payment_method'      => 'required|string',
+            'payment_date'        => 'nullable|date',
+            'reference_no'        => 'nullable|string|max:100',
+            'notes'               => 'nullable|string|max:500',
+            'received_by_user_id' => 'nullable|exists:users,id',
+            'received_by_name'    => 'nullable|string|max:100',
+        ]);
+
+        $receivedByUserId = $request->filled('received_by_user_id')
+            ? (int) $request->received_by_user_id
+            : null;
+
+        $receivedByName = $receivedByUserId
+            ? null
+            : ($request->filled('received_by_name') ? $request->received_by_name : null);
+
+        if (!$receivedByUserId && !$receivedByName) {
+            $receivedByUserId = $payment->received_by_user_id ?: auth()->id();
+        }
+
+        DB::transaction(function () use ($request, $payment, $receivedByUserId, $receivedByName) {
+            $ledger = app(\App\Services\CustomerLedgerService::class);
+
+            $oldCustomerId = (int) $payment->customer_id;
+            $newCustomerId = (int) $request->customer_id;
+
+            // Counter payments (paid_at_sale) edit se pehle derive karein —
+            // warna nayi amount derivation ko badal degi
+            $oldCustomer = Customer::findOrFail($oldCustomerId);
+            $oldPaidAtSale = $ledger->derivePaidAtSale($oldCustomer);
+
+            $newPaidAtSale = null;
+            if ($newCustomerId !== $oldCustomerId) {
+                $newCustomer = Customer::findOrFail($newCustomerId);
+                $newPaidAtSale = $ledger->derivePaidAtSale($newCustomer);
+            }
+
+            $payment->update([
+                'customer_id'         => $newCustomerId,
+                'amount'              => $request->amount,
+                'payment_method'      => $request->payment_method,
+                'reference_no'        => $request->reference_no,
+                'notes'               => $request->notes,
+                'received_by_user_id' => $receivedByUserId,
+                'received_by_name'    => $receivedByName,
+            ]);
+
+            // Payment ki date is system mein created_at hi hai
+            if ($request->filled('payment_date')) {
+                $payment->created_at = \Carbon\Carbon::parse($request->payment_date)
+                    ->setTimeFrom($payment->created_at);
+                $payment->save();
+            }
+
+            // Dono customers (agar customer badla ho) ka baqaya dobara calculate karein
+            $ledger->recalculate($oldCustomer, $oldPaidAtSale);
+            if ($newCustomerId !== $oldCustomerId) {
+                $ledger->recalculate($newCustomer, $newPaidAtSale);
+            }
+        });
+
+        return redirect()->route('payments.index')
+            ->with('success', 'Payment update ho gayi — customer ka baqaya dobara calculate kar diya gaya hai.');
+    }
+
+    // ==========================================
     // Print payment receipt
     // ==========================================
     public function print(Payment $payment, Request $request)

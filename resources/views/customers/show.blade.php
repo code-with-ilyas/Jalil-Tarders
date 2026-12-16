@@ -7,6 +7,7 @@
             </div>
             <div class="flex gap-2">
                 <a href="{{ route('customers.ledger', $customer) }}" class="px-4 py-2 bg-[#E11D2E] hover:bg-[#B80A1A] text-white rounded-lg font-black text-sm transition">Ledger</a>
+                <a href="{{ route('customers.statements.index', $customer) }}" class="px-4 py-2 bg-[#00A651] hover:bg-[#007A3D] text-white rounded-lg font-black text-sm transition">Statement</a>
                 <a href="{{ route('customers.edit', $customer) }}" class="px-4 py-2 bg-[#0A2540] hover:bg-[#123A62] text-white rounded-lg font-bold text-sm transition">Edit</a>
                 <a href="{{ route('customers.index') }}" class="px-4 py-2 bg-white border-2 border-slate-200 text-[#0A2540] hover:bg-gray-50 rounded-lg font-bold text-sm transition">Back</a>
             </div>

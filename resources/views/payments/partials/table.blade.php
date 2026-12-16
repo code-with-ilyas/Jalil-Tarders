@@ -63,6 +63,10 @@
                                class="inline-flex items-center gap-1 bg-blue-50 text-[#0A2540] border border-slate-200 hover:bg-[#123A62] hover:text-white px-3 py-1.5 rounded-lg font-black text-xs transition">
                                 Print
                             </a>
+                            <a href="{{ route('payments.edit', $payment) }}"
+                               class="inline-flex items-center gap-1 bg-slate-50 text-[#0A2540] border border-slate-300 hover:bg-[#0A2540] hover:text-white px-3 py-1.5 rounded-lg font-black text-xs transition">
+                                Edit
+                            </a>
                             <form method="POST" action="{{ route('payments.destroy', $payment) }}"
                                   onsubmit="return confirm('Delete this payment? The related sales\' due will NOT be reversed automatically.')"
                                   class="inline">

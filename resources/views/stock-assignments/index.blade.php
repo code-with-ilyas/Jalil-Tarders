@@ -136,6 +136,11 @@
                                     </a>
 
                                     @if($a->status !== 'returned')
+                                        <a href="{{ route('stock-assignments.edit', $a) }}"
+                                           class="bg-slate-50 text-[#0A2540] border border-slate-300 hover:bg-[#0A2540] hover:text-white px-2.5 py-1 rounded-md font-bold text-[10px] transition">
+                                            Edit
+                                        </a>
+
                                         <form method="POST" action="{{ route('stock-assignments.full-return', $a) }}" onsubmit="return confirm('Return ALL remaining stock to warehouse?')" class="inline">
                                             @csrf
                                             <button type="submit"
