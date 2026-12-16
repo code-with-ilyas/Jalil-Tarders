@@ -57,6 +57,13 @@ class ExpenseController extends Controller
             ->with('success', 'Expense added successfully!');
     }
 
+    public function show(Expense $expense)
+    {
+        $expense->load('creator');
+
+        return view('expenses.show', compact('expense'));
+    }
+
     public function edit(Expense $expense)
     {
         return view('expenses.edit', compact('expense'));

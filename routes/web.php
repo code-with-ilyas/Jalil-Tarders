@@ -120,7 +120,7 @@ Route::middleware(['auth', 'tenant.active', 'station.access'])->group(function (
     // INVENTORY & CATALOG
     Route::middleware(['role_or_permission:Admin|view warehouses', 'station.access:module,inventory'])->group(function () {
         Route::resource('warehouses', WarehouseController::class);
-        Route::resource('locations', LocationController::class);
+        Route::resource('locations', LocationController::class)->except(['show']);
     });
 
     Route::middleware(['role_or_permission:Admin|view products', 'station.access:module,inventory'])->group(function () {
@@ -234,7 +234,7 @@ Route::middleware(['auth', 'tenant.active', 'station.access'])->group(function (
         Route::resource('users', UserController::class);
     });
     Route::middleware(['role_or_permission:Admin|view roles', 'station.access:module,users'])->group(function () {
-        Route::resource('roles', RoleController::class);
+        Route::resource('roles', RoleController::class)->except(['show']);
     });
 
     // DRIVERS MONITORING
@@ -249,15 +249,22 @@ Route::middleware(['auth', 'tenant.active', 'station.access'])->group(function (
         Route::post('system-task-settings/portal-security', [SystemTaskSettingController::class, 'updatePortalSecurity'])
             ->name('admin.system-task-settings.portal-security');
         Route::resource('system-task-settings', SystemTaskSettingController::class)
+            ->except(['show'])
             ->names('admin.system-task-settings');
 
         Route::prefix('backups')->name('backups.')->group(function () {
             Route::get('/', [BackupController::class, 'index'])->name('index');
             Route::get('/{id}/view', [BackupController::class, 'show'])->name('show');
-            Route::get('/download/{id}', [BackupController::class, 'download'])->name('download');
-            Route::post('/restore/{id}', [BackupController::class, 'restore'])->name('restore');
-            Route::delete('/{id}', [BackupController::class, 'destroy'])->name('destroy');
-            Route::post('/run-now', [BackupController::class, 'runNow'])->name('runNow');
+            // Backup file download/restore/delete sirf un users ke liye jin ke paas
+            // mutaliqa permission ho — 'view backups' akela kafi nahi
+            Route::get('/download/{id}', [BackupController::class, 'download'])->name('download')
+                ->middleware('permission:create backups|restore backups');
+            Route::post('/restore/{id}', [BackupController::class, 'restore'])->name('restore')
+                ->middleware('permission:restore backups');
+            Route::delete('/{id}', [BackupController::class, 'destroy'])->name('destroy')
+                ->middleware('permission:delete backups');
+            Route::post('/run-now', [BackupController::class, 'runNow'])->name('runNow')
+                ->middleware('permission:create backups');
         });
     });
 

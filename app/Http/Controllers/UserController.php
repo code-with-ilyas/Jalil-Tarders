@@ -20,7 +20,7 @@ class UserController extends Controller
         $search     = $request->filled('search') ? trim((string) $request->search) : '';
         $roleFilter = $request->filled('role') ? trim((string) $request->role) : '';
 
-        $roles = Role::where('name', '!=', 'Super Admin')->orderBy('name')->pluck('name');
+        $roles = $this->visibleRoles($auth)->orderBy('name')->pluck('name');
 
         $users = User::with(['roles', 'permissions', 'branch', 'vehicle'])
             ->whereDoesntHave('roles', fn ($q) => $q->where('name', 'Super Admin'))
@@ -62,7 +62,7 @@ class UserController extends Controller
             'email'               => 'required|email|unique:users,email',
             'phone'               => 'nullable|string|max:30',
             'password'            => 'required|string|min:8|confirmed',
-            'role'                => ['required', 'exists:roles,name', Rule::notIn(['Super Admin'])],
+            'role'                => ['required', $this->visibleRoleRule($auth), Rule::notIn(['Super Admin'])],
             'branch_id'           => [
                 'nullable',
                 Rule::exists('branches', 'id')->where(fn ($q) => $q->where('tenant_id', $auth->tenant_id)),
@@ -108,6 +108,18 @@ class UserController extends Controller
         return redirect()->route('users.index')->with('success', 'Naya account successfully assign ho gaya!');
     }
 
+    public function show(User $user)
+    {
+        $auth = auth()->user();
+        if ($user->isSuperAdmin() || (!$auth->isSuperAdmin() && (int) $user->tenant_id !== (int) $auth->tenant_id)) {
+            abort(403);
+        }
+
+        $user->load(['roles', 'permissions', 'branch', 'vehicle']);
+
+        return view('users.show', compact('user'));
+    }
+
     public function edit(User $user)
     {
         $auth = auth()->user();
@@ -135,7 +147,7 @@ class UserController extends Controller
             'email'               => 'required|email|unique:users,email,' . $user->id,
             'phone'               => 'nullable|string|max:30',
             'password'            => 'nullable|string|min:8|confirmed',
-            'role'                => ['required', 'exists:roles,name', Rule::notIn(['Super Admin'])],
+            'role'                => ['required', $this->visibleRoleRule($auth), Rule::notIn(['Super Admin'])],
             'branch_id'           => [
                 'nullable',
                 Rule::exists('branches', 'id')->where(fn ($q) => $q->where('tenant_id', $auth->tenant_id)),
@@ -198,9 +210,28 @@ class UserController extends Controller
         return redirect()->route('users.index')->with('success', 'User delete ho gaya!');
     }
 
+    /**
+     * Tenant Admin ko sirf system roles aur apne tenant ke roles milte hain.
+     */
+    private function visibleRoles(User $auth)
+    {
+        return Role::where('name', '!=', 'Super Admin')
+            ->when(!$auth->isSuperAdmin(), fn ($q) => $q->where(
+                fn ($sub) => $sub->whereNull('tenant_id')->orWhere('tenant_id', $auth->tenant_id)
+            ));
+    }
+
+    private function visibleRoleRule(User $auth)
+    {
+        return Rule::exists('roles', 'name')->when(
+            !$auth->isSuperAdmin(),
+            fn ($rule) => $rule->where(fn ($q) => $q->whereNull('tenant_id')->orWhere('tenant_id', $auth->tenant_id))
+        );
+    }
+
     private function formOptions(User $auth): array
     {
-        $roles = Role::where('name', '!=', 'Super Admin')
+        $roles = $this->visibleRoles($auth)
             ->with('permissions')
             ->orderBy('name')
             ->get();

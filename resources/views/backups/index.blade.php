@@ -18,6 +18,14 @@
                 <p class="text-sm text-slate-500 mt-1">Automated • Secure • Reliable Database Backups</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+                @can('create backups')
+                <form action="{{ route('backups.runNow') }}" method="POST" class="inline-block" onsubmit="return confirm('Abhi naya backup banana hai?')">
+                    @csrf
+                    <button type="submit" class="inline-flex items-center gap-2 bg-[#E11D2E] hover:bg-[#B80A1A] text-white px-4 py-2.5 rounded-xl font-bold text-sm transition shadow-sm">
+                        Backup Now
+                    </button>
+                </form>
+                @endcan
                 <a href="{{ route('admin.system-task-settings.index') }}"
                    class="inline-flex items-center gap-2 bg-[#0A2540] hover:bg-[#123A62] text-white px-4 py-2.5 rounded-xl font-bold text-sm transition shadow-sm">
                     Schedule Settings
@@ -171,6 +179,7 @@
                                     </a>
 
                                     @if($backup->file_exists ?? false)
+                                        @canany(['create backups', 'restore backups'])
                                         {{-- Download Button --}}
                                         <a href="{{ route('backups.download', $backup->id) }}"
                                             class="inline-flex items-center gap-1 bg-blue-100 text-blue-700 border border-blue-300 hover:bg-blue-600 hover:text-white px-3 py-1.5 rounded-lg font-bold text-xs transition">
@@ -181,7 +190,9 @@
 
                                             Download
                                         </a>
+                                        @endcanany
 
+                                        @can('restore backups')
                                         {{-- Restore Button --}}
                                         <form action="{{ route('backups.restore', $backup->id) }}"
                                             method="POST"
@@ -200,8 +211,10 @@
                                                 Restore
                                             </button>
                                         </form>
+                                        @endcan
                                     @endif
 
+                                    @can('delete backups')
                                     {{-- Delete Button --}}
                                     <form action="{{ route('backups.destroy', $backup->id) }}"
                                         method="POST"
@@ -221,6 +234,7 @@
                                             Delete
                                         </button>
                                     </form>
+                                    @endcan
                                 </div>
                             </td>
 

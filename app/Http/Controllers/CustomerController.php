@@ -49,6 +49,17 @@ class CustomerController extends Controller
         return redirect()->route('customers.index')->with('success', 'Customer created successfully!');
     }
 
+    public function show(Customer $customer)
+    {
+        $sales = $customer->sales()->latest()->paginate(5, ['*'], 'sales_page');
+        $payments = $customer->payments()->latest()->paginate(5, ['*'], 'payments_page');
+
+        $totalBilled = (float) $customer->sales()->sum('total_amount');
+        $totalPaid = (float) $customer->payments()->sum('amount');
+
+        return view('customers.show', compact('customer', 'sales', 'payments', 'totalBilled', 'totalPaid'));
+    }
+
     public function edit(Customer $customer)
     {
         return view('customers.edit', compact('customer'));
