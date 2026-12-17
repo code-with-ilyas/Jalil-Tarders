@@ -44,6 +44,12 @@ class Branch extends Model
             return false;
         }
 
+        // Offline Mode tenant-level opt-in hai — purani branches ki
+        // enabled_modules list (module banne se pehle ki) isay block nahi karti.
+        if (in_array($module, Tenant::OPT_IN_MODULES, true)) {
+            return $this->tenant ? $this->tenant->hasModule($module) : true;
+        }
+
         $modules = $this->enabled_modules;
         if (is_array($modules)) {
             return in_array($module, $modules, true);

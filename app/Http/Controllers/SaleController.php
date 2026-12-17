@@ -248,7 +248,8 @@ class SaleController extends Controller
     }
 
     // ═══════════════════════════════════════════════════════════════
-    // PROCESS SALE — Core logic (unchanged)
+    // PROCESS SALE — Core logic SaleService mein hai (online POS aur
+    // Main Offline sync dono wahi istemal karte hain)
     // ═══════════════════════════════════════════════════════════════
     private function processSale(Request $request)
     {
@@ -267,89 +268,19 @@ class SaleController extends Controller
             'items.*.unit_price' => 'required|numeric|min:0',
         ]);
 
-        $sale = null;
+        $result = app(\App\Services\SaleService::class)->createSale([
+            'customer_id'    => $request->customer_id,
+            'customer_phone' => $request->customer_phone,
+            'customer_email' => $request->customer_email,
+            'location_id'    => $request->location_id,
+            'type'           => $request->type,
+            'paid_amount'    => $request->paid_amount,
+            'discount'       => $request->discount,
+            'notes'          => $request->notes,
+            'items'          => $request->items,
+        ], auth()->user());
 
-        DB::transaction(function () use ($request, &$sale) {
-            $invoiceNo = 'INV-' . strtoupper(uniqid());
-
-            $customerId = $request->customer_id;
-            if (empty($customerId)) {
-                $walkIn = Customer::firstOrCreate(
-                    ['name' => 'Walk-in Customer', 'type' => 'retail'],
-                    ['is_active' => true]
-                );
-                $customerId = $walkIn->id;
-            }
-
-            $subTotal = 0;
-            foreach ($request->items as $item) {
-                $subTotal += ($item['quantity'] * $item['unit_price']);
-            }
-
-            $discount    = min((float) ($request->discount ?? 0), $subTotal);
-            $finalAmount = round($subTotal - $discount, 2);
-
-            $paidAmount  = min((float) $request->paid_amount, $finalAmount);
-            $dueAmount   = round($finalAmount - $paidAmount, 2);
-
-            $paymentType = $dueAmount <= 0 ? 'cash' : 'credit';
-
-            $customer = Customer::find($customerId);
-            $customerPhone = $request->customer_phone ?? $customer->phone ?? null;
-            $customerEmail = $request->customer_email ?? $customer->email ?? null;
-
-            $sale = Sale::create([
-                'invoice_no'      => $invoiceNo,
-                'customer_id'     => $customerId,
-                'customer_phone'  => $customerPhone,
-                'customer_email'  => $customerEmail,
-                'whatsapp_number' => $customerPhone,
-                'location_id'     => $request->location_id,
-                'type'            => $request->type,
-                'sub_total'       => $subTotal,
-                'discount'        => $discount,
-                'total_amount'    => $finalAmount,
-                'paid_amount'     => $paidAmount,
-                'due_amount'      => $dueAmount,
-                'payment_type'    => $paymentType,
-                'notes'           => $request->notes,
-                'sale_date'       => today(),
-                'created_by'      => auth()->id(),
-            ]);
-
-            foreach ($request->items as $item) {
-                $product = Product::find($item['product_id']);
-
-                SaleItem::create([
-                    'sale_id'    => $sale->id,
-                    'product_id' => $item['product_id'],
-                    'quantity'   => $item['quantity'],
-                    'unit'       => $request->type === 'retail' ? $product->unit : $product->wholesale_unit,
-                    'unit_price' => $item['unit_price'],
-                    'total'      => $item['quantity'] * $item['unit_price'],
-                ]);
-
-                $stock = Stock::where('location_id', $request->location_id)
-                    ->where('product_id', $item['product_id'])
-                    ->first();
-
-                if ($stock) {
-                    $stock->decrement('quantity', $item['quantity']);
-                }
-
-                StockMovement::create([
-                    'from_location_id' => $request->location_id,
-                    'product_id'       => $item['product_id'],
-                    'quantity'         => $item['quantity'],
-                    'type'             => 'sale',
-                    'reference_type'   => Sale::class,
-                    'reference_id'     => $sale->id,
-                    'created_by'       => auth()->id(),
-                ]);
-            }
-        });
-
-        return $sale;
+        return $result['sale'];
     }
 
     public function show(Sale $sale)

@@ -37,7 +37,7 @@
                     @foreach($availableModules as $modKey => $modInfo)
                         @if($tenant->hasModule($modKey))
                             <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-[#0A2540]">
-                                <input type="checkbox" name="enabled_modules[]" value="{{ $modKey }}" checked class="rounded border-slate-300 text-[#00A651]">
+                                <input type="checkbox" name="enabled_modules[]" value="{{ $modKey }}" {{ in_array($modKey, \App\Models\Tenant::OPT_IN_MODULES, true) ? '' : 'checked' }} class="rounded border-slate-300 text-[#00A651]">
                                 <span>{{ $modInfo['label'] }}</span>
                             </label>
                         @endif

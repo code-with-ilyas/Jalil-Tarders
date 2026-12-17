@@ -19,7 +19,9 @@ use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ImpersonateController;
 use App\Http\Controllers\LocationController;
+use App\Http\Controllers\MainOfflineController;
 use App\Http\Controllers\MonthlyStockReportController;
+use App\Http\Controllers\OfflineReviewController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductPriceController;
@@ -52,6 +54,7 @@ Route::middleware(['auth', 'role:Super Admin'])
     ->group(function () {
         Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
         Route::post('/toggle-offline-pwa', [AdminDashboardController::class, 'toggleOfflinePwa'])->name('toggle-offline-pwa');
+        Route::post('/toggle-main-offline-pwa', [AdminDashboardController::class, 'toggleMainOfflinePwa'])->name('toggle-main-offline-pwa');
         Route::get('/backup', [AdminDashboardController::class, 'downloadBackup'])->name('backup');
 
         Route::get('/tenants', [AdminTenantController::class, 'index'])->name('tenants.index');
@@ -217,6 +220,19 @@ Route::middleware(['auth', 'tenant.active', 'station.access'])->group(function (
     // EXPENSES
     Route::middleware(['role_or_permission:Admin|view expenses', 'station.access:module,expenses'])->group(function () {
         Route::resource('expenses', ExpenseController::class);
+    });
+
+    // MAIN OFFLINE SYNC (Phase 1) — Super Admin global toggle + tenant 'offline'
+    // module dono ON hon tabhi chalta hai; checks controller mein hain taake
+    // band hone par saaf JSON 403 mile (driver offline pattern jaisa).
+    Route::get('offline/bootstrap', [MainOfflineController::class, 'bootstrap'])->name('offline.bootstrap');
+    Route::post('offline/sync', [MainOfflineController::class, 'sync'])->name('offline.sync');
+
+    // OFFLINE ADMIN REVIEW — stock-short sales ki kami yahan resolve/dismiss hoti hai
+    Route::middleware(['role_or_permission:Admin|view stock', 'station.access:module,offline'])->group(function () {
+        Route::get('offline-reviews', [OfflineReviewController::class, 'index'])->name('offline-reviews.index');
+        Route::post('offline-reviews/{review}/resolve', [OfflineReviewController::class, 'resolve'])->name('offline-reviews.resolve');
+        Route::post('offline-reviews/{review}/dismiss', [OfflineReviewController::class, 'dismiss'])->name('offline-reviews.dismiss');
     });
 
     // REPORTS
