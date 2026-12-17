@@ -54,7 +54,7 @@ use Illuminate\Support\Facades\Mail;
  */
 class MainOfflineController extends Controller
 {
-    public const SNAPSHOT_VERSION = 3;
+    public const SNAPSHOT_VERSION = 4;
 
     public const EXPENSE_CATEGORIES = ['Rent', 'Utilities', 'Salary', 'Transport', 'Food', 'Maintenance', 'Marketing', 'Other'];
 
@@ -76,13 +76,22 @@ class MainOfflineController extends Controller
     // ==========================================
     // GET /offline/bootstrap
     // ==========================================
-    public function bootstrap()
+    public function bootstrap(Request $request)
     {
         $user = auth()->user();
 
         if ($block = $this->offlineBlock($user)) {
             return response()->json($block, 403);
         }
+
+        // Phase 4: device register/update (snapshot ka waqt bhi note hota hai)
+        app(\App\Services\OfflineSyncAuditService::class)->touchDevice(
+            $user,
+            $request->query('device_id'),
+            $request->query('device_label'),
+            \App\Models\OfflineDevice::SOURCE_MAIN,
+            snapshot: true
+        );
 
         return response()->json([
             'success' => true,
@@ -95,6 +104,7 @@ class MainOfflineController extends Controller
     public function sync(Request $request)
     {
         $user = auth()->user();
+        $syncStartedAt = now();
 
         if ($block = $this->offlineBlock($user)) {
             return response()->json($block, 403);
@@ -199,6 +209,20 @@ class MainOfflineController extends Controller
 
             $results[] = $result;
         }
+
+        // Phase 4: sync history/audit — har batch ka record
+        app(\App\Services\OfflineSyncAuditService::class)->recordSync(
+            $user,
+            $request->input('device_id'),
+            $request->input('device_label'),
+            \App\Models\OfflineSyncLog::SOURCE_MAIN,
+            count($ops),
+            $syncedCount,
+            $duplicateCount,
+            $reviewCount,
+            $errorCount,
+            $syncStartedAt
+        );
 
         return response()->json([
             'success'         => true,
@@ -667,6 +691,8 @@ class MainOfflineController extends Controller
                 'email'       => $user->email,
                 'tenant_id'   => $user->tenant_id,
                 'branch_id'   => $user->branch_id,
+                // Phase 4: device PIN verifier (PIN set ho tabhi; plaintext kabhi nahi)
+                'pin'         => $user->offlinePinVerifier(),
                 'roles'       => $user->getRoleNames()->values()->all(),
                 'permissions' => $user->getAllPermissions()->pluck('name')->values()->all(),
                 'can'         => [

@@ -4,7 +4,7 @@
     "short_name": "JT Driver",
     "description": "Offline-First Driver Sales, Vehicle Stock & Payment Collection App for Jalil Traders.",
     "start_url": "/driver/dashboard",
-    "scope": "/",
+    "scope": "/driver/",
     "display": "standalone",
     "orientation": "portrait",
     "background_color": "#F1F5F9",

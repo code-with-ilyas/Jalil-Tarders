@@ -271,6 +271,14 @@
                         @include('profile.partials.update-password-form')
                     </div>
                 </div>
+
+                {{-- Offline Device PIN Card (Phase 4) --}}
+                <div class="jt-profile-card">
+                    <div class="h-1 bg-[#B45309]"></div>
+                    <div class="p-5 sm:p-7">
+                        @include('profile.partials.offline-pin-form')
+                    </div>
+                </div>
             </div>
 
             {{-- RIGHT COLUMN: Account Summary & Danger Zone --}}

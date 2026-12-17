@@ -32,12 +32,14 @@ class OfflineReviewController extends Controller
             $status = OfflineSyncReview::STATUS_PENDING;
         }
 
-        $query = OfflineSyncReview::with(['sale.customer', 'product', 'location', 'resolver'])
-            ->latest();
+        $filters = [
+            'type'      => in_array($request->get('type'), array_keys(OfflineSyncReview::TYPE_LABELS), true) ? $request->get('type') : '',
+            'date_from' => $request->get('date_from'),
+            'date_to'   => $request->get('date_to'),
+            'q'         => trim((string) $request->get('q', '')),
+        ];
 
-        if ($status !== 'all') {
-            $query->where('status', $status);
-        }
+        $query = $this->filteredQuery($status, $filters);
 
         $reviews = $query->paginate(20)->withQueryString();
 
@@ -45,15 +47,115 @@ class OfflineReviewController extends Controller
         $pendingShortfall = (float) OfflineSyncReview::pending()->sum('shortfall_qty');
         $resolvedCount  = OfflineSyncReview::where('status', OfflineSyncReview::STATUS_RESOLVED)->count();
         $dismissedCount = OfflineSyncReview::where('status', OfflineSyncReview::STATUS_DISMISSED)->count();
+        $oldPendingCount = OfflineSyncReview::pending()
+            ->where('created_at', '<', now()->subDays(3))
+            ->count();
 
         return view('offline-reviews.index', compact(
             'reviews',
             'status',
+            'filters',
             'pendingCount',
             'pendingShortfall',
             'resolvedCount',
-            'dismissedCount'
+            'dismissedCount',
+            'oldPendingCount'
         ));
+    }
+
+    /** Status + type/date/search filters ke sath reviews query. */
+    private function filteredQuery(string $status, array $filters)
+    {
+        $query = OfflineSyncReview::with(['sale.customer', 'product', 'location', 'resolver'])
+            ->latest();
+
+        if ($status !== 'all') {
+            $query->where('status', $status);
+        }
+        if (($filters['type'] ?? '') !== '') {
+            $query->where('type', $filters['type']);
+        }
+        if (!empty($filters['date_from'])) {
+            $query->whereDate('created_at', '>=', $filters['date_from']);
+        }
+        if (!empty($filters['date_to'])) {
+            $query->whereDate('created_at', '<=', $filters['date_to']);
+        }
+        if (($filters['q'] ?? '') !== '') {
+            $q = '%' . $filters['q'] . '%';
+            $query->where(function ($sub) use ($q) {
+                $sub->whereHas('product', fn ($p) => $p->where('name', 'like', $q)->orWhere('sku', 'like', $q))
+                    ->orWhereHas('sale', fn ($s) => $s->where('invoice_no', 'like', $q))
+                    ->orWhere('note', 'like', $q);
+            });
+        }
+
+        return $query;
+    }
+
+    /** Bulk dismiss: chune hue pending reviews ek note ke sath band karein. */
+    public function bulkDismiss(Request $request)
+    {
+        $request->validate([
+            'review_ids'   => 'required|array|min:1',
+            'review_ids.*' => 'integer',
+            'note'         => 'required|string|max:500',
+        ]);
+
+        $updated = OfflineSyncReview::pending()
+            ->whereIn('id', $request->input('review_ids'))
+            ->update([
+                'status'      => OfflineSyncReview::STATUS_DISMISSED,
+                'resolved_by' => auth()->id(),
+                'resolved_at' => now(),
+                'note'        => $request->note,
+            ]);
+
+        return back()->with('success', $updated . ' review(s) dismiss kar diye gaye hain.');
+    }
+
+    /** Mojooda filters ke reviews CSV mein download karein. */
+    public function exportCsv(Request $request)
+    {
+        $status = $request->get('status', OfflineSyncReview::STATUS_PENDING);
+        if (!in_array($status, ['pending', 'resolved', 'dismissed', 'all'], true)) {
+            $status = OfflineSyncReview::STATUS_PENDING;
+        }
+
+        $filters = [
+            'type'      => in_array($request->get('type'), array_keys(OfflineSyncReview::TYPE_LABELS), true) ? $request->get('type') : '',
+            'date_from' => $request->get('date_from'),
+            'date_to'   => $request->get('date_to'),
+            'q'         => trim((string) $request->get('q', '')),
+        ];
+
+        $reviews = $this->filteredQuery($status, $filters)->get();
+
+        $filename = 'offline-reviews-' . $status . '-' . now()->format('Ymd-His') . '.csv';
+
+        return response()->streamDownload(function () use ($reviews) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['ID', 'Date', 'Reference', 'Type', 'Product / Record', 'Location', 'Manga Gaya', 'Available Tha', 'Farq (Review Qty)', 'Status', 'Resolved By', 'Note']);
+            foreach ($reviews as $review) {
+                fputcsv($out, [
+                    $review->id,
+                    $review->created_at->format('Y-m-d H:i'),
+                    $review->referenceLabel() ?? '',
+                    $review->typeLabel(),
+                    $review->isMasterConflict()
+                        ? ($review->conflictEntityLabel() ?? 'Master record')
+                        : ($review->product?->name ?? ('Product #' . $review->product_id)),
+                    $review->location?->name ?? '',
+                    $review->isMasterConflict() ? '' : number_format((float) $review->requested_qty, 2, '.', ''),
+                    $review->isMasterConflict() ? '' : number_format((float) $review->available_qty, 2, '.', ''),
+                    $review->isMasterConflict() ? '' : number_format((float) $review->shortfall_qty, 2, '.', ''),
+                    $review->status,
+                    $review->resolver?->name ?? '',
+                    $review->note ?? '',
+                ]);
+            }
+            fclose($out);
+        }, $filename, ['Content-Type' => 'text/csv']);
     }
 
     /**

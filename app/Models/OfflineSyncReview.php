@@ -88,6 +88,12 @@ class OfflineSyncReview extends Model
         return $this->status === self::STATUS_PENDING;
     }
 
+    /** Pending review 3 din se zyada purana hai (Phase 4 age badge). */
+    public function isOldPending(): bool
+    {
+        return $this->isPending() && $this->created_at && $this->created_at->lt(now()->subDays(3));
+    }
+
     public function typeLabel(): string
     {
         return self::TYPE_LABELS[$this->type] ?? 'Stock kami';

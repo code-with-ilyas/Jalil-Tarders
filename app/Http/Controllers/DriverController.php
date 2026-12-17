@@ -472,7 +472,7 @@ class DriverController extends Controller
     // ==========================================
     // OFFLINE-FIRST PWA SYNC ENDPOINTS
     // ==========================================
-    public function offlineBootstrap()
+    public function offlineBootstrap(Request $request)
     {
         if (!\App\Models\SiteSetting::isDriverOfflineEnabled()) {
             return response()->json([
@@ -480,6 +480,15 @@ class DriverController extends Controller
                 'message' => 'Offline Driver Mode is disabled by Super Admin.',
             ], 403);
         }
+
+        // Phase 4: device register/update
+        app(\App\Services\OfflineSyncAuditService::class)->touchDevice(
+            auth()->user(),
+            $request->query('device_id'),
+            $request->query('device_label'),
+            \App\Models\OfflineDevice::SOURCE_DRIVER,
+            snapshot: true
+        );
 
         return response()->json($this->buildBootstrapData(auth()->user()));
     }
@@ -782,6 +791,20 @@ class DriverController extends Controller
             }
         }
 
+        // Phase 4: sync history/audit — har batch ka record
+        $statusCounts = collect($results)->countBy(fn ($r) => $r['status'] ?? 'error');
+        app(\App\Services\OfflineSyncAuditService::class)->recordSync(
+            $user,
+            $request->input('device_id'),
+            $request->input('device_label'),
+            \App\Models\OfflineSyncLog::SOURCE_DRIVER,
+            count($request->input('operations', [])),
+            (int) ($statusCounts['synced'] ?? 0),
+            (int) ($statusCounts['duplicate'] ?? 0),
+            (int) ($statusCounts['review'] ?? 0),
+            (int) ($statusCounts['error'] ?? 0)
+        );
+
         return response()->json([
             'success'      => true,
             'synced_count' => $syncedCount,
@@ -861,7 +884,7 @@ class DriverController extends Controller
         }
 
         return [
-            'driver'      => ['id' => $user->id, 'name' => $user->name],
+            'driver'      => ['id' => $user->id, 'name' => $user->name, 'pin' => $user->offlinePinVerifier()],
             'vehicle'     => $vehicle ? ['id' => $vehicle->id, 'plate_number' => $vehicle->plate_number, 'location_id' => $vehicle->location_id] : null,
             'products'    => $products,
             'customers'   => $customers,

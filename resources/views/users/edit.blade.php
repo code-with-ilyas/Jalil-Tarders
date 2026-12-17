@@ -68,6 +68,21 @@
                         </a>
                     </div>
                 </form>
+
+                {{-- Offline PIN Reset (Phase 4) --}}
+                <div class="mt-6 pt-5 border-t border-slate-100">
+                    <h3 class="font-black text-[#0A2540]">Offline Device PIN</h3>
+                    @if($user->hasOfflinePin())
+                        <p class="text-sm text-slate-500 mt-1">Is user ne shared device ke liye PIN set kiya hua hai. PIN bhool gaya ho to reset kar dein — user profile se naya PIN set kar lega.</p>
+                        <form method="POST" action="{{ route('users.reset-offline-pin', $user) }}" class="mt-3"
+                              onsubmit="return confirm('{{ $user->name }} ka Offline PIN reset kar dein?');">
+                            @csrf
+                            <button type="submit" class="px-5 py-2.5 rounded-xl bg-white border-2 border-[#E11D2E] text-[#E11D2E] hover:bg-red-50 font-black text-sm transition">PIN Reset Karen</button>
+                        </form>
+                    @else
+                        <p class="text-sm text-slate-500 mt-1">Is user ne Offline PIN set nahi kiya. User apni profile se PIN set kar sakta hai.</p>
+                    @endif
+                </div>
             </div>
         </div>
     </div>

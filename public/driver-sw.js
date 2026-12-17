@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v5';
+const CACHE_VERSION = 'v6';
 const PAGES_CACHE = `jt-driver-pages-${CACHE_VERSION}`;
 const ASSETS_CACHE = `jt-driver-assets-${CACHE_VERSION}`;
 let isWarmingPages = false;

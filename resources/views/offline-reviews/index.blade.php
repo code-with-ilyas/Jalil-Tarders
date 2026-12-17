@@ -62,10 +62,61 @@
             </div>
         </div>
 
+        {{-- Filters --}}
+        <form method="GET" action="{{ route('offline-reviews.index') }}" class="bg-white rounded-2xl border border-slate-200 shadow-lg p-4">
+            <input type="hidden" name="status" value="{{ $status }}">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+                <div class="lg:col-span-2">
+                    <label class="text-xs font-black text-[#0A2540] uppercase tracking-wider">Search (Product / Invoice)</label>
+                    <input type="text" name="q" value="{{ $filters['q'] }}" placeholder="e.g. Atta, INV-1234"
+                           class="mt-1 w-full px-3 py-2 rounded-lg border-2 border-slate-200 bg-slate-50 focus:bg-white focus:border-[#0A2540] outline-none text-sm font-medium">
+                </div>
+                <div>
+                    <label class="text-xs font-black text-[#0A2540] uppercase tracking-wider">Type</label>
+                    <select name="type" class="mt-1 w-full px-3 py-2 rounded-lg border-2 border-slate-200 bg-slate-50 focus:bg-white focus:border-[#0A2540] outline-none text-sm font-medium">
+                        <option value="">Sab types</option>
+                        @foreach(\App\Models\OfflineSyncReview::TYPE_LABELS as $typeKey => $typeLabel)
+                            <option value="{{ $typeKey }}" @selected($filters['type'] === $typeKey)>{{ $typeLabel }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="text-xs font-black text-[#0A2540] uppercase tracking-wider">Date From</label>
+                    <input type="date" name="date_from" value="{{ $filters['date_from'] }}" class="mt-1 w-full px-3 py-2 rounded-lg border-2 border-slate-200 bg-slate-50 focus:bg-white focus:border-[#0A2540] outline-none text-sm font-medium">
+                </div>
+                <div>
+                    <label class="text-xs font-black text-[#0A2540] uppercase tracking-wider">Date To</label>
+                    <input type="date" name="date_to" value="{{ $filters['date_to'] }}" class="mt-1 w-full px-3 py-2 rounded-lg border-2 border-slate-200 bg-slate-50 focus:bg-white focus:border-[#0A2540] outline-none text-sm font-medium">
+                </div>
+                <div class="flex items-end gap-2">
+                    <button type="submit" class="px-4 py-2 rounded-lg bg-[#0A2540] hover:bg-[#123A62] text-white text-sm font-black transition shadow-sm">Filter</button>
+                    <a href="{{ route('offline-reviews.export', array_merge(['status' => $status], array_filter($filters))) }}"
+                       class="px-4 py-2 rounded-lg bg-[#00A651] hover:bg-[#007A3D] text-white text-sm font-black transition shadow-sm whitespace-nowrap">CSV Download</a>
+                </div>
+            </div>
+            @if($oldPendingCount > 0)
+                <p class="mt-3 text-xs font-black text-[#E11D2E]">⚠ {{ $oldPendingCount }} pending review(s) 3 din se zyada purane hain — pehle inhein niptayein.</p>
+            @endif
+        </form>
+
+        {{-- Bulk dismiss form (checkboxes table mein form attribute se jurte hain) --}}
+        <form id="jt-bulk-dismiss-form" method="POST" action="{{ route('offline-reviews.bulk-dismiss') }}" class="bg-white rounded-2xl border border-slate-200 shadow-lg p-4">
+            @csrf
+            <div class="flex flex-col sm:flex-row gap-3 sm:items-end">
+                <div class="flex-1">
+                    <label class="text-xs font-black text-[#0A2540] uppercase tracking-wider">Bulk Dismiss — chune hue pending reviews</label>
+                    <input type="text" name="note" required maxlength="500" placeholder="Dismiss ki wajah (zaroori) — e.g. godam count theek hai, farq qabool hai"
+                           class="mt-1 w-full px-3 py-2 rounded-lg border-2 border-slate-200 bg-slate-50 focus:bg-white focus:border-[#E11D2E] outline-none text-sm font-medium">
+                </div>
+                <button type="submit" class="px-4 py-2 rounded-lg bg-white border-2 border-[#E11D2E] text-[#E11D2E] hover:bg-red-50 text-sm font-black transition shrink-0">Chune Hue Dismiss Karen</button>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-2 font-medium">Neeche list mein pending reviews ke samne tick lagayein, wajah likhein aur button dabayein. Stock change nahi hoga.</p>
+        </form>
+
         {{-- Status Tabs --}}
         <div class="flex flex-wrap gap-2">
             @foreach(['pending' => 'Pending', 'resolved' => 'Resolved', 'dismissed' => 'Dismissed', 'all' => 'Sab'] as $key => $label)
-                <a href="{{ route('offline-reviews.index', ['status' => $key]) }}"
+                <a href="{{ route('offline-reviews.index', array_merge(['status' => $key], array_filter($filters))) }}"
                    class="px-4 py-2 rounded-xl text-xs font-black transition {{ $status === $key ? 'bg-[#0A2540] text-white shadow-md' : 'bg-white text-[#0A2540] border border-slate-200 hover:bg-slate-50' }}">
                     {{ $label }}
                 </a>
@@ -86,6 +137,7 @@
                     <table class="w-full text-sm">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-200 text-left">
+                                <th class="px-4 py-3 font-black text-[#0A2540] text-xs uppercase tracking-wider w-10"></th>
                                 <th class="px-4 py-3 font-black text-[#0A2540] text-xs uppercase tracking-wider">Reference</th>
                                 <th class="px-4 py-3 font-black text-[#0A2540] text-xs uppercase tracking-wider">Type</th>
                                 <th class="px-4 py-3 font-black text-[#0A2540] text-xs uppercase tracking-wider">Product</th>
@@ -99,7 +151,13 @@
                         </thead>
                         <tbody>
                             @foreach($reviews as $review)
-                                <tr class="border-b border-slate-100 align-top">
+                                <tr class="border-b border-slate-100 align-top {{ $review->isOldPending() ? 'bg-red-50/60' : '' }}">
+                                    <td class="px-4 py-3">
+                                        @if($review->isPending())
+                                            <input type="checkbox" name="review_ids[]" value="{{ $review->id }}" form="jt-bulk-dismiss-form"
+                                                   class="w-4 h-4 rounded border-slate-300 text-[#E11D2E] focus:ring-red-200 cursor-pointer">
+                                        @endif
+                                    </td>
                                     <td class="px-4 py-3">
                                         @if($review->sale)
                                             <a href="{{ route('sales.show', $review->sale) }}" class="font-mono font-black text-xs text-[#0A2540] bg-blue-50 px-2 py-1 rounded border border-slate-200 hover:bg-blue-100">
@@ -158,7 +216,16 @@
                                         <td class="px-4 py-3 text-right text-slate-600 tabular-nums">{{ number_format((float) $review->available_qty, 2) }}</td>
                                         <td class="px-4 py-3 text-right font-black text-[#E11D2E] tabular-nums">{{ number_format((float) $review->shortfall_qty, 2) }}</td>
                                     @endif
-                                    <td class="px-4 py-3 text-slate-600 whitespace-nowrap">{{ $review->created_at->format('d M Y, h:i A') }}</td>
+                                    <td class="px-4 py-3 text-slate-600 whitespace-nowrap">
+                                        {{ $review->created_at->format('d M Y, h:i A') }}
+                                        @if($review->isOldPending())
+                                            <div><span class="px-2 py-0.5 rounded-full bg-[#E11D2E] text-white text-[10px] font-black uppercase tracking-wider">3+ Din Purana</span></div>
+                                        @elseif($review->isPending())
+                                            <div class="text-[11px] text-slate-400">{{ $review->created_at->diffForHumans() }}</div>
+                                        @endif
+                                        <button type="button" onclick="document.getElementById('jt-review-detail-{{ $review->id }}').classList.toggle('hidden')"
+                                                class="mt-1 text-[11px] font-black text-[#0A2540] underline underline-offset-2">Tafseel</button>
+                                    </td>
                                     <td class="px-4 py-3 min-w-[260px]">
                                         @if($review->isPending())
                                             <form method="POST" action="{{ route('offline-reviews.resolve', $review) }}" class="space-y-2">
@@ -201,6 +268,50 @@
                                                 <div class="text-xs text-slate-600 mt-1 bg-slate-50 border border-slate-100 rounded-lg px-2 py-1.5">{{ $review->note }}</div>
                                             @endif
                                         @endif
+                                    </td>
+                                </tr>
+                                <tr id="jt-review-detail-{{ $review->id }}" class="hidden bg-slate-50/80 border-b border-slate-100">
+                                    <td colspan="10" class="px-4 py-3">
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                                            <div class="bg-white rounded-lg border border-slate-200 p-3">
+                                                <p class="font-black text-[#0A2540] uppercase tracking-wider text-[10px]">Review #{{ $review->id }} — {{ $review->typeLabel() }}</p>
+                                                <p class="text-slate-600 mt-1">Status: <strong>{{ ucfirst($review->status) }}</strong></p>
+                                                <p class="text-slate-600">Bana: {{ $review->created_at->format('d M Y, h:i A') }} ({{ $review->created_at->diffForHumans() }})</p>
+                                                @if($review->resolved_at)
+                                                    <p class="text-slate-600">Band hua: {{ $review->resolved_at->format('d M Y, h:i A') }} — {{ $review->resolver?->name ?? '—' }}</p>
+                                                @endif
+                                            </div>
+                                            <div class="bg-white rounded-lg border border-slate-200 p-3">
+                                                <p class="font-black text-[#0A2540] uppercase tracking-wider text-[10px]">Jura Record</p>
+                                                @if($review->sale)
+                                                    <p class="text-slate-600 mt-1">Sale: <a href="{{ route('sales.show', $review->sale) }}" class="font-black text-[#0A2540] underline">{{ $review->sale->invoice_no }}</a></p>
+                                                    <p class="text-slate-600">Customer: {{ $review->sale->customer?->name ?? 'Walk-in Customer' }}</p>
+                                                    <p class="text-slate-600">Bill: Rs. {{ number_format((float) $review->sale->total_amount, 2) }} • Due: Rs. {{ number_format((float) $review->sale->due_amount, 2) }}</p>
+                                                @elseif($review->referenceLabel())
+                                                    <p class="text-slate-600 mt-1">{{ $review->referenceLabel() }}</p>
+                                                @else
+                                                    <p class="text-slate-400 mt-1">—</p>
+                                                @endif
+                                            </div>
+                                            <div class="bg-white rounded-lg border border-slate-200 p-3">
+                                                <p class="font-black text-[#0A2540] uppercase tracking-wider text-[10px]">Quantity Farq</p>
+                                                @if($review->isMasterConflict())
+                                                    <p class="text-slate-600 mt-1">{{ count($review->conflictFields()) }} field(s) mein farq hai — oopar wali table dekhen.</p>
+                                                    @if(!empty($review->conflictPayload()['synced_by_name']))
+                                                        <p class="text-slate-600">Offline tabdeeli: {{ $review->conflictPayload()['synced_by_name'] }}</p>
+                                                    @endif
+                                                @else
+                                                    <p class="text-slate-600 mt-1">Manga gaya: <strong>{{ number_format((float) $review->requested_qty, 2) }}</strong></p>
+                                                    <p class="text-slate-600">Available tha: <strong>{{ number_format((float) $review->available_qty, 2) }}</strong></p>
+                                                    <p class="text-[#E11D2E]">Farq: <strong>{{ number_format((float) $review->shortfall_qty, 2) }}</strong></p>
+                                                @endif
+                                            </div>
+                                            <div class="bg-white rounded-lg border border-slate-200 p-3">
+                                                <p class="font-black text-[#0A2540] uppercase tracking-wider text-[10px]">Note</p>
+                                                <p class="text-slate-600 mt-1">{{ $review->note ?: '—' }}</p>
+                                                <p class="text-slate-400 mt-1">Product: {{ $review->product?->name ?? '—' }} • Location: {{ $review->location?->name ?? '—' }}</p>
+                                            </div>
+                                        </div>
                                     </td>
                                 </tr>
                             @endforeach
