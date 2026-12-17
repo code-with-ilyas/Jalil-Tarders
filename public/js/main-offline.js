@@ -26,7 +26,7 @@
     const STORE_SNAP = 'snapshot';
     const STORE_QUEUE = 'queue';
     const KIND_ORDER = { category_create: 0, unit_create: 0, warehouse_create: 0, user_create: 0, location_create: 1, product_create: 1, vehicle_create: 2, product_update: 3, category_update: 3, unit_update: 3, warehouse_update: 3, location_update: 3, vehicle_update: 3, supplier: 4, customer: 4, purchase: 5, sale: 6, sale_return: 7, purchase_payment: 8, stock_assignment: 9, stock_return: 10, stock_adjustment: 11, payment: 12, expense: 13 };
-    const WARM_PAGES = ['/dashboard', '/sales/create', '/sales', '/payments/create', '/payments', '/customers', '/customers/create', '/expenses/create', '/expenses', '/offline-reviews', '/offline-reports', '/purchases/create', '/purchases', '/suppliers/create', '/suppliers', '/sale-returns/create', '/sale-returns', '/stock-assignments/create', '/stock-assignments', '/stocks/create', '/stocks', '/products/create', '/products', '/categories/create', '/categories', '/units/create', '/units', '/warehouses/create', '/warehouses', '/locations/create', '/locations', '/vehicles/create', '/vehicles', '/users/create'];
+    const WARM_PAGES = ['/dashboard', '/sales/create', '/sales', '/payments/create', '/payments', '/customers', '/customers/create', '/expenses/create', '/expenses', '/offline-reviews', '/offline-reports', '/offline-sync-history', '/purchases/create', '/purchases', '/suppliers/create', '/suppliers', '/sale-returns/create', '/sale-returns', '/stock-assignments/create', '/stock-assignments', '/stocks/create', '/stocks', '/products/create', '/products', '/categories/create', '/categories', '/units/create', '/units', '/warehouses/create', '/warehouses', '/locations/create', '/locations', '/vehicles/create', '/vehicles', '/users/create'];
 
     let dbPromise = null;
     let isSyncing = false;
@@ -527,6 +527,9 @@
 
         pending.forEach((op) => applyOpToSnapshotData(snapData, op));
 
+        // Phase 4: PIN verifier device par mehfooz karein (lock ke liye)
+        storePinVerifier(data.user && data.user.pin ? data.user.pin : null);
+
         await idbPut(STORE_SNAP, {
             key: 'active',
             snapshot_version: data.snapshot_version || 1,
@@ -624,7 +627,10 @@
     }
 
     async function fetchBootstrap() {
-        const res = await origFetch(BOOTSTRAP_URL, {
+        const bootUrl = BOOTSTRAP_URL + (BOOTSTRAP_URL.indexOf('?') === -1 ? '?' : '&')
+            + 'device_id=' + encodeURIComponent(deviceId())
+            + '&device_label=' + encodeURIComponent(deviceLabel());
+        const res = await origFetch(bootUrl, {
             credentials: 'same-origin',
             headers: { 'Accept': 'application/json' }
         });
@@ -744,7 +750,7 @@
                         'Accept': 'application/json',
                         'X-CSRF-TOKEN': getCsrfToken()
                     },
-                    body: JSON.stringify({ ops })
+                    body: JSON.stringify({ ops, device_id: deviceId(), device_label: deviceLabel() })
                 });
 
                 if (res.status === 401 || res.status === 419 || isLoginRedirect(res)) {
@@ -1133,7 +1139,7 @@
         } catch (_) {}
     }
 
-    function showSaleConfirmation(summary, printRequested) {
+    function showSaleConfirmation(summary, printRequested, entry) {
         let panel = document.getElementById('jt-mo-confirm');
         if (panel) panel.remove();
         panel = document.createElement('div');
@@ -1148,13 +1154,16 @@
                     '<div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;padding:5px 0;"><span>Total Bill</span><strong>Rs. ' + fmt(summary.total) + '</strong></div>' +
                     '<div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;padding:5px 0;"><span>Received</span><strong style="color:#007A3D;">Rs. ' + fmt(summary.paid) + '</strong></div>' +
                     '<div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;padding:5px 0;"><span>Due (Baqaya)</span><strong style="color:#E11D2E;">Rs. ' + fmt(summary.due) + '</strong></div>' +
-                    '<p style="margin:12px 0 0;font-size:12.5px;font-weight:700;color:#475569;">Offline save ho gaya — net aane par sync hoga.' + (printRequested ? ' Print sync ke baad Sales History se hoga.' : '') + '</p>' +
-                    '<button type="button" id="jt-mo-confirm-ok" style="margin-top:14px;width:100%;background:#00A651;color:#fff;border:0;padding:12px;border-radius:12px;font-weight:900;font-size:14px;cursor:pointer;">Theek Hai — Agli Sale</button>' +
+                    '<p style="margin:12px 0 0;font-size:12.5px;font-weight:700;color:#475569;">Offline save ho gaya — net aane par sync hoga. Asal invoice sync ke baad Sales History se milega.</p>' +
+                    (entry ? '<button type="button" id="jt-mo-confirm-print" style="margin-top:12px;width:100%;background:#0A2540;color:#fff;border:0;padding:12px;border-radius:12px;font-weight:900;font-size:14px;cursor:pointer;">Offline Receipt Print Karen</button>' : '') +
+                    '<button type="button" id="jt-mo-confirm-ok" style="margin-top:10px;width:100%;background:#00A651;color:#fff;border:0;padding:12px;border-radius:12px;font-weight:900;font-size:14px;cursor:pointer;">Theek Hai — Agli Sale</button>' +
                 '</div>' +
             '</div>';
         document.body.appendChild(panel);
         const close = () => panel.remove();
         panel.querySelector('#jt-mo-confirm-ok').addEventListener('click', close);
+        const printBtn = panel.querySelector('#jt-mo-confirm-print');
+        if (printBtn) printBtn.addEventListener('click', () => printOfflineReceipt(entry));
         panel.addEventListener('click', (e) => { if (e.target === panel) close(); });
         notify('success', 'Offline save ho gaya — net aane par sync hoga.');
     }
@@ -1168,9 +1177,9 @@
         const submitterId = event && event.submitter ? event.submitter.id : '';
         const printRequested = submitterId === 'print-btn' || submitterId === 'a4-print-btn'
             || (event && event.submitter && String(event.submitter.getAttribute('formaction') || '').indexOf('print') !== -1);
-        await enqueue('sale', built.payload, built.summary);
+        const entry = await enqueue('sale', built.payload, built.summary);
         if (typeof beep === 'function') { try { beep(true); } catch (_) {} }
-        showSaleConfirmation(built.summary, printRequested);
+        showSaleConfirmation(built.summary, printRequested, entry);
         clearPosCart();
     }
 
@@ -2050,8 +2059,8 @@
                 if (method === 'POST' && isPosPage() && /sales-store-and-print/.test(url)) {
                     const built = buildSaleOpFromPos();
                     if (!built.error) {
-                        await enqueue('sale', built.payload, built.summary);
-                        showSaleConfirmation(built.summary, true);
+                        const entry = await enqueue('sale', built.payload, built.summary);
+                        showSaleConfirmation(built.summary, true, entry);
                         clearPosCart();
                         return new Response(JSON.stringify({
                             success: true,
@@ -2081,6 +2090,274 @@
                 applyStockToPos();
             }
         });
+    }
+
+    // ---------------------------------------------------------------
+    // Phase 4: Device identity (sync history/audit ke liye)
+    // ---------------------------------------------------------------
+    function deviceId() {
+        try {
+            let id = localStorage.getItem('jt_device_id');
+            if (!id) {
+                id = (window.crypto && crypto.randomUUID)
+                    ? crypto.randomUUID()
+                    : 'dev-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+                localStorage.setItem('jt_device_id', id);
+            }
+            return id;
+        } catch (_) {
+            return 'dev-unknown';
+        }
+    }
+
+    function deviceLabel() {
+        const ua = navigator.userAgent || '';
+        let os = 'Device';
+        if (/Android/i.test(ua)) os = 'Android';
+        else if (/iPhone|iPad/i.test(ua)) os = 'iPhone/iPad';
+        else if (/Windows/i.test(ua)) os = 'Windows PC';
+        else if (/Macintosh/i.test(ua)) os = 'Mac';
+        else if (/Linux/i.test(ua)) os = 'Linux PC';
+        let browser = '';
+        if (/Edg\//i.test(ua)) browser = 'Edge';
+        else if (/Chrome\//i.test(ua)) browser = 'Chrome';
+        else if (/Firefox\//i.test(ua)) browser = 'Firefox';
+        else if (/Safari\//i.test(ua)) browser = 'Safari';
+        return (os + (browser ? ' — ' + browser : '')).slice(0, 120);
+    }
+
+    // ---------------------------------------------------------------
+    // Phase 4: Device PIN lock (shared device ki hifazat)
+    // PIN server par salted SHA-256 verifier ki shakal mein hota hai;
+    // yahan sirf compare hota hai. Yeh casual lock hai, encryption nahi.
+    // ---------------------------------------------------------------
+    const PIN_IDLE_MS = 10 * 60 * 1000;
+    const PIN_MAX_ATTEMPTS = 5;
+    const PIN_LOCKOUT_MS = 5 * 60 * 1000;
+    let pinLocked = false;
+    let pinEntry = '';
+
+    function pinVerifier() {
+        try {
+            const raw = localStorage.getItem('jt_pin_verifier_' + USER_ID);
+            if (raw) return JSON.parse(raw);
+        } catch (_) {}
+        return null;
+    }
+
+    function storePinVerifier(pin) {
+        try {
+            if (pin && pin.salt && pin.hash) {
+                localStorage.setItem('jt_pin_verifier_' + USER_ID, JSON.stringify(pin));
+            } else {
+                localStorage.removeItem('jt_pin_verifier_' + USER_ID);
+            }
+        } catch (_) {}
+    }
+
+    function pinUnlockedAt() {
+        try { return parseInt(sessionStorage.getItem('jt_pin_unlocked_at') || '0', 10) || 0; } catch (_) { return 0; }
+    }
+
+    function markPinActivity() {
+        if (pinLocked) return;
+        try { sessionStorage.setItem('jt_pin_unlocked_at', String(Date.now())); } catch (_) {}
+    }
+
+    function pinShouldLock() {
+        if (!pinVerifier()) return false;
+        const unlockedAt = pinUnlockedAt();
+        if (!unlockedAt) return true;
+        return (Date.now() - unlockedAt) > PIN_IDLE_MS;
+    }
+
+    async function sha256Hex(text) {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+        return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function pinLockoutUntil() {
+        try { return parseInt(localStorage.getItem('jt_pin_lockout_until') || '0', 10) || 0; } catch (_) { return 0; }
+    }
+
+    function showPinLock() {
+        if (pinLocked || !pinVerifier()) return;
+        pinLocked = true;
+        pinEntry = '';
+
+        let overlay = document.getElementById('jt-pin-lock');
+        if (overlay) overlay.remove();
+        overlay = document.createElement('div');
+        overlay.id = 'jt-pin-lock';
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:10090;background:linear-gradient(135deg,#061729,#0A2540 55%,#123A62);display:flex;align-items:center;justify-content:center;padding:16px;font-family:Figtree,sans-serif;';
+
+        const dots = () => [0, 1, 2, 3].map((i) =>
+            '<span style="width:16px;height:16px;border-radius:999px;border:2px solid #fff;display:inline-block;background:' + (pinEntry.length > i ? '#00A651' : 'transparent') + ';"></span>'
+        ).join('');
+
+        const lockoutLeft = pinLockoutUntil() - Date.now();
+        const lockedOut = lockoutLeft > 0;
+
+        overlay.innerHTML =
+            '<div style="background:#fff;border-radius:24px;max-width:340px;width:100%;padding:26px 22px;text-align:center;box-shadow:0 24px 50px rgba(0,0,0,.4);">' +
+                '<div style="font-weight:900;font-size:18px;color:#0A2540;">Offline PIN Lagayein</div>' +
+                '<p style="font-size:12.5px;color:#475569;font-weight:600;margin:6px 0 0;">Shared device ki hifazat ke liye apna 4-hindsay ka PIN dalen.</p>' +
+                '<div id="jt-pin-dots" style="display:flex;gap:12px;justify-content:center;margin:20px 0 6px;">' + dots() + '</div>' +
+                '<div id="jt-pin-msg" style="min-height:20px;font-size:12.5px;font-weight:800;color:#E11D2E;">' +
+                    (lockedOut ? 'Zyada ghalat koshishen — ' + Math.ceil(lockoutLeft / 60000) + ' minute baad try karen.' : '') +
+                '</div>' +
+                '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px;">' +
+                    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k) =>
+                        k === '' ? '<span></span>' :
+                        '<button type="button" data-pin-key="' + k + '" style="padding:14px 0;border-radius:14px;border:2px solid #E2E8F0;background:#F8FAFC;font-size:18px;font-weight:900;color:#0A2540;cursor:pointer;">' + k + '</button>'
+                    ).join('') +
+                '</div>' +
+                '<p style="font-size:11px;color:#94A3B8;font-weight:600;margin:14px 0 0;">PIN bhool gaye hain? Admin se reset karwayein (Users → PIN Reset).</p>' +
+            '</div>';
+
+        document.body.appendChild(overlay);
+
+        const msgEl = overlay.querySelector('#jt-pin-msg');
+        const dotsEl = overlay.querySelector('#jt-pin-dots');
+
+        async function submitPin() {
+            const verifier = pinVerifier();
+            if (!verifier) { hidePinLock(); return; }
+            const hash = await sha256Hex(verifier.salt + ':' + pinEntry);
+            if (hash === verifier.hash) {
+                try {
+                    localStorage.removeItem('jt_pin_attempts');
+                    localStorage.removeItem('jt_pin_lockout_until');
+                    sessionStorage.setItem('jt_pin_unlocked_at', String(Date.now()));
+                } catch (_) {}
+                hidePinLock();
+                notify('success', 'PIN theek hai — khush amdeed!');
+                return;
+            }
+            let attempts = 0;
+            try { attempts = parseInt(localStorage.getItem('jt_pin_attempts') || '0', 10) || 0; } catch (_) {}
+            attempts++;
+            pinEntry = '';
+            dotsEl.innerHTML = dots();
+            if (attempts >= PIN_MAX_ATTEMPTS) {
+                try {
+                    localStorage.setItem('jt_pin_lockout_until', String(Date.now() + PIN_LOCKOUT_MS));
+                    localStorage.removeItem('jt_pin_attempts');
+                } catch (_) {}
+                msgEl.textContent = 'Zyada ghalat koshishen — 5 minute baad try karen.';
+            } else {
+                try { localStorage.setItem('jt_pin_attempts', String(attempts)); } catch (_) {}
+                msgEl.textContent = 'PIN ghalat hai. (' + attempts + '/' + PIN_MAX_ATTEMPTS + ' koshishen)';
+            }
+        }
+
+        overlay.querySelectorAll('[data-pin-key]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                if (pinLockoutUntil() > Date.now()) {
+                    msgEl.textContent = 'Abhi lock hai — thodi dair baad try karen.';
+                    return;
+                }
+                const key = btn.getAttribute('data-pin-key');
+                if (key === '⌫') pinEntry = pinEntry.slice(0, -1);
+                else if (pinEntry.length < 4) pinEntry += key;
+                dotsEl.innerHTML = dots();
+                if (pinEntry.length === 4) submitPin();
+            });
+        });
+    }
+
+    function hidePinLock() {
+        pinLocked = false;
+        pinEntry = '';
+        const overlay = document.getElementById('jt-pin-lock');
+        if (overlay) overlay.remove();
+    }
+
+    function initPinLock() {
+        if (!pinVerifier()) return;
+        if (pinShouldLock()) showPinLock();
+        else markPinActivity();
+
+        let lastActivityWrite = 0;
+        const onActivity = () => {
+            if (pinLocked) return;
+            const now = Date.now();
+            if (now - lastActivityWrite > 30000) {
+                lastActivityWrite = now;
+                markPinActivity();
+            }
+        };
+        ['click', 'keydown', 'touchstart'].forEach((ev) => document.addEventListener(ev, onActivity, { passive: true }));
+
+        setInterval(() => {
+            if (!pinLocked && pinShouldLock()) showPinLock();
+        }, 30000);
+    }
+
+    // ---------------------------------------------------------------
+    // Phase 4: Offline receipt print (queue wali sale ki parchi)
+    // ---------------------------------------------------------------
+    async function printOfflineReceipt(entry) {
+        if (!entry) return;
+        const snap = await getSnapshot();
+        const tenantName = (snap && snap.tenant && snap.tenant.name) || 'Jalil Traders';
+        const p = entry.payload || {};
+        const products = (snap && snap.products) || [];
+        const cust = findSnapshotCustomer((snap && snap.customers) || [], p);
+        const custName = cust ? cust.name : ((entry.summary && entry.summary.customer_name) || 'Walk-in Customer');
+        const total = saleTotalOf(p);
+        const paid = num(p.paid_amount);
+        const due = Math.max(0, total - paid);
+        const discount = num(p.discount);
+        const when = new Date(entry.created_at || Date.now());
+
+        const itemRows = (p.items || []).map((it) => {
+            const prod = products.find((x) => String(x.id) === String(it.product_id));
+            const name = prod ? prod.name : ('Product #' + it.product_id);
+            const lineTotal = num(it.quantity) * num(it.unit_price);
+            return '<tr><td style="padding:3px 0;">' + esc(name) + '</td>' +
+                '<td style="padding:3px 0;text-align:right;">' + fmt(it.quantity) + ' × ' + fmt(it.unit_price) + '</td>' +
+                '<td style="padding:3px 0;text-align:right;font-weight:700;">' + fmt(lineTotal) + '</td></tr>';
+        }).join('');
+
+        let printArea = document.getElementById('jt-receipt-print');
+        if (printArea) printArea.remove();
+        printArea = document.createElement('div');
+        printArea.id = 'jt-receipt-print';
+        printArea.innerHTML =
+            '<div style="max-width:320px;margin:0 auto;font-family:monospace;color:#000;font-size:13px;">' +
+                '<div style="text-align:center;border-bottom:2px dashed #000;padding-bottom:8px;">' +
+                    '<div style="font-size:18px;font-weight:900;">' + esc(tenantName) + '</div>' +
+                    '<div style="font-weight:900;background:#000;color:#fff;display:inline-block;padding:2px 10px;margin-top:6px;">OFFLINE RECEIPT — SYNC BAQI HAI</div>' +
+                '</div>' +
+                '<div style="padding:8px 0;border-bottom:1px dashed #000;">' +
+                    '<div>Ref: ' + esc(String(entry.client_ref || '').slice(-10)) + '</div>' +
+                    '<div>Date: ' + esc(when.toLocaleString()) + '</div>' +
+                    '<div>Customer: ' + esc(custName) + '</div>' +
+                '</div>' +
+                '<table style="width:100%;border-collapse:collapse;">' + itemRows + '</table>' +
+                '<div style="border-top:1px dashed #000;padding-top:8px;">' +
+                    (discount > 0 ? '<div style="display:flex;justify-content:space-between;"><span>Discount</span><span>Rs. ' + fmt(discount) + '</span></div>' : '') +
+                    '<div style="display:flex;justify-content:space-between;font-size:15px;font-weight:900;"><span>Total Bill</span><span>Rs. ' + fmt(total) + '</span></div>' +
+                    '<div style="display:flex;justify-content:space-between;"><span>Received</span><span>Rs. ' + fmt(paid) + '</span></div>' +
+                    '<div style="display:flex;justify-content:space-between;font-weight:900;"><span>Due (Baqaya)</span><span>Rs. ' + fmt(due) + '</span></div>' +
+                '</div>' +
+                '<div style="text-align:center;border-top:2px dashed #000;margin-top:8px;padding-top:8px;font-size:11px;">' +
+                    'Yeh offline parchi hai — asal invoice net aane par sync ke baad Sales History se milega.<br>Shukriya!' +
+                '</div>' +
+            '</div>';
+
+        let style = document.getElementById('jt-receipt-print-style');
+        if (!style) {
+            style = document.createElement('style');
+            style.id = 'jt-receipt-print-style';
+            style.textContent = '@media print { body > *:not(#jt-receipt-print) { display:none !important; } #jt-receipt-print { display:block !important; } } @media screen { #jt-receipt-print { display:none; } }';
+            document.head.appendChild(style);
+        }
+
+        document.body.appendChild(printArea);
+        window.print();
+        setTimeout(() => { printArea.remove(); }, 500);
     }
 
     // ---------------------------------------------------------------
@@ -2124,6 +2401,7 @@
     async function init() {
         wrapQuickAdd();
         bindAjaxFallbacks();
+        initPinLock();
         await updateBar();
 
         // Offline start: purana snapshot page par laga dein
@@ -2158,6 +2436,9 @@
         refreshBootstrap,
         syncNow,
         updateBar,
+        printOfflineReceipt,
+        lockNow: showPinLock,
+        deviceId,
         isOnline: () => navigator.onLine
     };
 })();

@@ -22,6 +22,8 @@ use App\Http\Controllers\LocationController;
 use App\Http\Controllers\MainOfflineController;
 use App\Http\Controllers\MonthlyStockReportController;
 use App\Http\Controllers\OfflineReviewController;
+use App\Http\Controllers\OfflinePinController;
+use App\Http\Controllers\OfflineSyncHistoryController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductPriceController;
@@ -75,6 +77,10 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+
+    // OFFLINE DEVICE PIN (Phase 4) — apna PIN set/hataein
+    Route::post('/profile/offline-pin', [OfflinePinController::class, 'store'])->name('profile.offline-pin.store');
+    Route::delete('/profile/offline-pin', [OfflinePinController::class, 'destroy'])->name('profile.offline-pin.destroy');
 
     Route::post('save-fcm-token', function (\Illuminate\Http\Request $request) {
         $request->validate(['token' => 'required|string']);
@@ -231,8 +237,20 @@ Route::middleware(['auth', 'tenant.active', 'station.access', 'password.changed'
     // OFFLINE ADMIN REVIEW — stock-short sales ki kami yahan resolve/dismiss hoti hai
     Route::middleware(['role_or_permission:Admin|view stock', 'station.access:module,offline'])->group(function () {
         Route::get('offline-reviews', [OfflineReviewController::class, 'index'])->name('offline-reviews.index');
+        Route::get('offline-reviews/export.csv', [OfflineReviewController::class, 'exportCsv'])->name('offline-reviews.export');
+        Route::post('offline-reviews/bulk-dismiss', [OfflineReviewController::class, 'bulkDismiss'])->name('offline-reviews.bulk-dismiss');
         Route::post('offline-reviews/{review}/resolve', [OfflineReviewController::class, 'resolve'])->name('offline-reviews.resolve');
         Route::post('offline-reviews/{review}/dismiss', [OfflineReviewController::class, 'dismiss'])->name('offline-reviews.dismiss');
+    });
+
+    // OFFLINE SYNC HISTORY (Phase 4) — sync batches + devices ki audit list
+    Route::middleware(['role_or_permission:Admin|view stock', 'station.access:module,offline'])->group(function () {
+        Route::get('offline-sync-history', [OfflineSyncHistoryController::class, 'index'])->name('offline-sync-history.index');
+    });
+
+    // OFFLINE PIN ADMIN RESET (Phase 4) — Admin kisi user ka PIN reset kar sakta hai
+    Route::middleware(['role_or_permission:Admin|view users', 'station.access:module,users'])->group(function () {
+        Route::post('users/{user}/reset-offline-pin', [OfflinePinController::class, 'reset'])->name('users.reset-offline-pin');
     });
 
     // OFFLINE REPORTS (Phase 3) — snapshot se banti estimate reports,

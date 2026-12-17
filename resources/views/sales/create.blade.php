@@ -3513,7 +3513,7 @@
     </script>
 
     @if($posMainOfflineEnabled)
-        <script src="{{ asset('js/main-offline.js') }}?v=3"></script>
+        <script src="{{ asset('js/main-offline.js') }}?v=4"></script>
     @endif
 </body>
 

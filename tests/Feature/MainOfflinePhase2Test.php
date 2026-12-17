@@ -221,7 +221,7 @@ class MainOfflinePhase2Test extends TestCase
         $response = $this->actingAs($this->admin)
             ->getJson(route('offline.bootstrap'))
             ->assertOk()
-            ->assertJsonPath('snapshot_version', 3);
+            ->assertJsonPath('snapshot_version', 4);
 
         $data = $response->json();
 

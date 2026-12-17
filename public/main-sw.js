@@ -2,7 +2,7 @@
 // Driver SW (driver-sw.js) se alag hai; yeh sirf main system (counter POS /
 // office) pages ko offline chalane ke liye hai. Registration sirf tab hoti
 // hai jab page par main-offline-enabled meta mojood ho (main-offline.js).
-const CACHE_VERSION = 'v3';
+const CACHE_VERSION = 'v4';
 const PAGES_CACHE = `jt-main-pages-${CACHE_VERSION}`;
 const ASSETS_CACHE = `jt-main-assets-${CACHE_VERSION}`;
 let isWarmingPages = false;
@@ -20,6 +20,7 @@ const WARM_PAGES = [
     '/expenses',
     '/offline-reviews',
     '/offline-reports',
+    '/offline-sync-history',
     '/purchases/create',
     '/purchases',
     '/suppliers/create',
@@ -151,10 +152,12 @@ self.addEventListener('fetch', (event) => {
     const url = new URL(req.url);
     if (url.origin !== self.location.origin && !isCacheableStatic(url)) return;
 
-    // Sync/auth/driver endpoints kabhi cache nahi honge
+    // Sync/auth/driver endpoints kabhi cache nahi honge.
+    // Phase 4: driver pages driver SW (scope /driver/) ke hain —
+    // main SW unhein bilkul nahi chhoota taake dono SW sath chal saken.
     if (
-        url.pathname.startsWith('/offline/')
-        || url.pathname.startsWith('/driver/offline-')
+        url.pathname.startsWith('/driver/')
+        || url.pathname.startsWith('/offline/')
         || url.pathname.startsWith('/api/')
         || url.pathname === '/logout'
         || url.pathname === '/login'

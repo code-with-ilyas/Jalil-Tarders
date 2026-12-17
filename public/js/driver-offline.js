@@ -127,6 +127,8 @@
     async function saveBootstrap(data) {
         if (!data || typeof data !== 'object') return;
         if (data.csrf_token) setCsrfToken(data.csrf_token);
+        // Phase 4: PIN verifier device par mehfooz karein
+        storePinVerifier(data.driver && data.driver.pin ? data.driver.pin : null);
         const pending = await getPending();
         const products = Array.isArray(data.products) ? data.products.map((p) => ({ ...p })) : [];
         const customers = Array.isArray(data.customers) ? data.customers.map((c) => ({ ...c })) : [];
@@ -252,7 +254,7 @@
         if (bootFetchPromise) return bootFetchPromise;
         bootFetchPromise = (async () => {
             try {
-                const res = await fetch('/driver/offline-bootstrap', {
+                const res = await fetch(bootstrapUrl(), {
                     credentials: 'same-origin',
                     headers: { 'Accept': 'application/json' }
                 });
@@ -294,7 +296,7 @@
 
         try {
             // 1. Verify active session & obtain fresh CSRF token
-            const bootRes = await fetch('/driver/offline-bootstrap', {
+            const bootRes = await fetch(bootstrapUrl(), {
                 credentials: 'same-origin',
                 headers: { 'Accept': 'application/json' }
             });
@@ -327,7 +329,7 @@
                     'Accept': 'application/json',
                     'X-CSRF-TOKEN': getCsrfToken()
                 },
-                body: JSON.stringify({ operations })
+                body: JSON.stringify({ operations, device_id: deviceId(), device_label: deviceLabel() })
             });
 
             if (syncRes.status === 401 || syncRes.status === 419 || (syncRes.redirected && syncRes.url.includes('/login'))) {
@@ -527,10 +529,221 @@
         `;
     }
 
+    // ---------------------------------------------------------------
+    // Phase 4: Device identity + PIN lock (main offline jaisa hi nizam)
+    // ---------------------------------------------------------------
+    function deviceId() {
+        try {
+            let id = localStorage.getItem('jt_device_id');
+            if (!id) {
+                id = (window.crypto && crypto.randomUUID)
+                    ? crypto.randomUUID()
+                    : 'dev-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+                localStorage.setItem('jt_device_id', id);
+            }
+            return id;
+        } catch (_) {
+            return 'dev-unknown';
+        }
+    }
+
+    function deviceLabel() {
+        const ua = navigator.userAgent || '';
+        let os = 'Device';
+        if (/Android/i.test(ua)) os = 'Android';
+        else if (/iPhone|iPad/i.test(ua)) os = 'iPhone/iPad';
+        else if (/Windows/i.test(ua)) os = 'Windows PC';
+        else if (/Macintosh/i.test(ua)) os = 'Mac';
+        else if (/Linux/i.test(ua)) os = 'Linux PC';
+        let browser = '';
+        if (/Edg\//i.test(ua)) browser = 'Edge';
+        else if (/Chrome\//i.test(ua)) browser = 'Chrome';
+        else if (/Firefox\//i.test(ua)) browser = 'Firefox';
+        else if (/Safari\//i.test(ua)) browser = 'Safari';
+        return (os + (browser ? ' — ' + browser : '')).slice(0, 120);
+    }
+
+    function bootstrapUrl() {
+        return '/driver/offline-bootstrap?device_id=' + encodeURIComponent(deviceId())
+            + '&device_label=' + encodeURIComponent(deviceLabel());
+    }
+
+    const PIN_IDLE_MS = 10 * 60 * 1000;
+    const PIN_MAX_ATTEMPTS = 5;
+    const PIN_LOCKOUT_MS = 5 * 60 * 1000;
+    let pinLocked = false;
+    let pinEntry = '';
+
+    function pinVerifier() {
+        try {
+            const raw = localStorage.getItem('jt_drv_pin_verifier');
+            if (raw) return JSON.parse(raw);
+        } catch (_) {}
+        return null;
+    }
+
+    function storePinVerifier(pin) {
+        try {
+            if (pin && pin.salt && pin.hash) localStorage.setItem('jt_drv_pin_verifier', JSON.stringify(pin));
+            else localStorage.removeItem('jt_drv_pin_verifier');
+        } catch (_) {}
+    }
+
+    function pinUnlockedAt() {
+        try { return parseInt(sessionStorage.getItem('jt_drv_pin_unlocked_at') || '0', 10) || 0; } catch (_) { return 0; }
+    }
+
+    function markPinActivity() {
+        if (pinLocked) return;
+        try { sessionStorage.setItem('jt_drv_pin_unlocked_at', String(Date.now())); } catch (_) {}
+    }
+
+    function pinShouldLock() {
+        if (!pinVerifier()) return false;
+        const unlockedAt = pinUnlockedAt();
+        if (!unlockedAt) return true;
+        return (Date.now() - unlockedAt) > PIN_IDLE_MS;
+    }
+
+    async function sha256Hex(text) {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+        return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function pinLockoutUntil() {
+        try { return parseInt(localStorage.getItem('jt_drv_pin_lockout_until') || '0', 10) || 0; } catch (_) { return 0; }
+    }
+
+    function showPinLock() {
+        if (pinLocked || !pinVerifier()) return;
+        pinLocked = true;
+        pinEntry = '';
+
+        let overlay = document.getElementById('jt-drv-pin-lock');
+        if (overlay) overlay.remove();
+        overlay = document.createElement('div');
+        overlay.id = 'jt-drv-pin-lock';
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:10090;background:linear-gradient(135deg,#061729,#0A2540 55%,#123A62);display:flex;align-items:center;justify-content:center;padding:16px;font-family:Figtree,sans-serif;';
+
+        const dots = () => [0, 1, 2, 3].map((i) =>
+            '<span style="width:16px;height:16px;border-radius:999px;border:2px solid #fff;display:inline-block;background:' + (pinEntry.length > i ? '#00A651' : 'transparent') + ';"></span>'
+        ).join('');
+
+        const lockoutLeft = pinLockoutUntil() - Date.now();
+
+        overlay.innerHTML =
+            '<div style="background:#fff;border-radius:24px;max-width:340px;width:100%;padding:26px 22px;text-align:center;box-shadow:0 24px 50px rgba(0,0,0,.4);">' +
+                '<div style="font-weight:900;font-size:18px;color:#0A2540;">Offline PIN Lagayein</div>' +
+                '<p style="font-size:12.5px;color:#475569;font-weight:600;margin:6px 0 0;">Driver app ki hifazat ke liye apna 4-hindsay ka PIN dalen.</p>' +
+                '<div id="jt-drv-pin-dots" style="display:flex;gap:12px;justify-content:center;margin:20px 0 6px;">' + dots() + '</div>' +
+                '<div id="jt-drv-pin-msg" style="min-height:20px;font-size:12.5px;font-weight:800;color:#E11D2E;">' +
+                    (lockoutLeft > 0 ? 'Zyada ghalat koshishen — ' + Math.ceil(lockoutLeft / 60000) + ' minute baad try karen.' : '') +
+                '</div>' +
+                '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px;">' +
+                    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k) =>
+                        k === '' ? '<span></span>' :
+                        '<button type="button" data-pin-key="' + k + '" style="padding:14px 0;border-radius:14px;border:2px solid #E2E8F0;background:#F8FAFC;font-size:18px;font-weight:900;color:#0A2540;cursor:pointer;">' + k + '</button>'
+                    ).join('') +
+                '</div>' +
+                '<p style="font-size:11px;color:#94A3B8;font-weight:600;margin:14px 0 0;">PIN bhool gaye hain? Admin se reset karwayein.</p>' +
+            '</div>';
+
+        document.body.appendChild(overlay);
+
+        const msgEl = overlay.querySelector('#jt-drv-pin-msg');
+        const dotsEl = overlay.querySelector('#jt-drv-pin-dots');
+
+        async function submitPin() {
+            const verifier = pinVerifier();
+            if (!verifier) { hidePinLock(); return; }
+            const hash = await sha256Hex(verifier.salt + ':' + pinEntry);
+            if (hash === verifier.hash) {
+                try {
+                    localStorage.removeItem('jt_drv_pin_attempts');
+                    localStorage.removeItem('jt_drv_pin_lockout_until');
+                    sessionStorage.setItem('jt_drv_pin_unlocked_at', String(Date.now()));
+                } catch (_) {}
+                hidePinLock();
+                notify('success', 'PIN theek hai — khush amdeed!');
+                return;
+            }
+            let attempts = 0;
+            try { attempts = parseInt(localStorage.getItem('jt_drv_pin_attempts') || '0', 10) || 0; } catch (_) {}
+            attempts++;
+            pinEntry = '';
+            dotsEl.innerHTML = dots();
+            if (attempts >= PIN_MAX_ATTEMPTS) {
+                try {
+                    localStorage.setItem('jt_drv_pin_lockout_until', String(Date.now() + PIN_LOCKOUT_MS));
+                    localStorage.removeItem('jt_drv_pin_attempts');
+                } catch (_) {}
+                msgEl.textContent = 'Zyada ghalat koshishen — 5 minute baad try karen.';
+            } else {
+                try { localStorage.setItem('jt_drv_pin_attempts', String(attempts)); } catch (_) {}
+                msgEl.textContent = 'PIN ghalat hai. (' + attempts + '/' + PIN_MAX_ATTEMPTS + ' koshishen)';
+            }
+        }
+
+        overlay.querySelectorAll('[data-pin-key]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                if (pinLockoutUntil() > Date.now()) {
+                    msgEl.textContent = 'Abhi lock hai — thodi dair baad try karen.';
+                    return;
+                }
+                const key = btn.getAttribute('data-pin-key');
+                if (key === '⌫') pinEntry = pinEntry.slice(0, -1);
+                else if (pinEntry.length < 4) pinEntry += key;
+                dotsEl.innerHTML = dots();
+                if (pinEntry.length === 4) submitPin();
+            });
+        });
+    }
+
+    function hidePinLock() {
+        pinLocked = false;
+        pinEntry = '';
+        const overlay = document.getElementById('jt-drv-pin-lock');
+        if (overlay) overlay.remove();
+    }
+
+    function initPinLock() {
+        if (!pinVerifier()) return;
+        if (pinShouldLock()) showPinLock();
+        else markPinActivity();
+
+        let lastActivityWrite = 0;
+        const onActivity = () => {
+            if (pinLocked) return;
+            const now = Date.now();
+            if (now - lastActivityWrite > 30000) {
+                lastActivityWrite = now;
+                markPinActivity();
+            }
+        };
+        ['click', 'keydown', 'touchstart'].forEach((ev) => document.addEventListener(ev, onActivity, { passive: true }));
+
+        setInterval(() => {
+            if (!pinLocked && pinShouldLock()) showPinLock();
+        }, 30000);
+    }
+
     function registerServiceWorker() {
         if (!('serviceWorker' in navigator)) return;
-        window.addEventListener('load', () => {
-            navigator.serviceWorker.register('/driver-sw.js', { scope: '/' })
+        window.addEventListener('load', async () => {
+            // Phase 4: purani root-scope ('/') driver registration hataein —
+            // ab driver SW sirf /driver/ scope par chalega taake main SW
+            // se takrao na ho (shared device par dono sath chal saken).
+            try {
+                const regs = await navigator.serviceWorker.getRegistrations();
+                for (const r of regs) {
+                    const script = (r.active && r.active.scriptURL) || (r.installing && r.installing.scriptURL) || (r.waiting && r.waiting.scriptURL) || '';
+                    if (script.indexOf('driver-sw.js') !== -1 && new URL(r.scope).pathname === '/') {
+                        await r.unregister();
+                    }
+                }
+            } catch (_) {}
+
+            navigator.serviceWorker.register('/driver-sw.js', { scope: '/driver/' })
                 .then((reg) => {
                     const warm = () => {
                         if (!navigator.onLine) return;
@@ -657,6 +870,7 @@
     registerServiceWorker();
 
     window.addEventListener('DOMContentLoaded', async () => {
+        initPinLock();
         await updateBar();
         if (navigator.onLine) {
             await syncNow(true);
@@ -676,6 +890,8 @@
         updateBar,
         installApp: triggerInstall,
         dismissInstall,
+        lockNow: showPinLock,
+        deviceId,
         isOnline: () => navigator.onLine
     };
 })();
