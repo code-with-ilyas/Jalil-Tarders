@@ -668,9 +668,19 @@
                     </span>
                 </a>
                 @endif
-                @endif
 
-                {{-- 2. OVERVIEW --}}
+                @if($canModule('offline') && $canPerm('view reports'))
+                <a href="{{ route('offline-reports.index') }}"
+                    class="nav-link {{ request()->routeIs('offline-reports.*') ? 'active' : '' }}">
+                    <span class="nav-link-icon-wrap">
+                        <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-6m4 6V7m4 10v-3M5 21h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                        </svg>
+                    </span>
+                    <span>Offline Reports</span>
+                </a>
+                @endif
+                @endif
                 <div class="nav-group-label">Overview</div>
 
                 <a href="{{ route('dashboard') }}"
@@ -1399,7 +1409,7 @@
 
             @if($mainOfflineEnabled)
                 <div id="main-offline-slot"></div>
-                <script src="{{ asset('js/main-offline.js') }}?v=2"></script>
+                <script src="{{ asset('js/main-offline.js') }}?v=3"></script>
             @endif
 
             @if(isset($tenantGraceWarning))

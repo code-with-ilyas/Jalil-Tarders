@@ -96,12 +96,12 @@ Route::get('/dashboard', function () {
         return redirect()->route('driver.dashboard');
     }
     return app(DashboardController::class)->index();
-})->middleware(['auth', 'tenant.active'])->name('dashboard');
+})->middleware(['auth', 'tenant.active', 'password.changed'])->name('dashboard');
 
 // ==========================================
 // MULTI-TENANT CLIENT ERP ROUTES
 // ==========================================
-Route::middleware(['auth', 'tenant.active', 'station.access'])->group(function () {
+Route::middleware(['auth', 'tenant.active', 'station.access', 'password.changed'])->group(function () {
 
     Route::get('/dashboard/search', [DashboardController::class, 'search'])->name('dashboard.search');
 
@@ -235,6 +235,12 @@ Route::middleware(['auth', 'tenant.active', 'station.access'])->group(function (
         Route::post('offline-reviews/{review}/dismiss', [OfflineReviewController::class, 'dismiss'])->name('offline-reviews.dismiss');
     });
 
+    // OFFLINE REPORTS (Phase 3) — snapshot se banti estimate reports,
+    // asal final report sync ke baad server se banti hai.
+    Route::middleware(['role_or_permission:Admin|view reports', 'station.access:module,offline'])->group(function () {
+        Route::get('offline-reports', fn () => view('offline-reports.index'))->name('offline-reports.index');
+    });
+
     // REPORTS
     Route::middleware(['role_or_permission:Admin|view reports', 'station.access:module,reports'])->group(function () {
         Route::prefix('reports/daily')->name('reports.daily.')->group(function () {
@@ -311,7 +317,7 @@ Route::middleware(['auth', 'tenant.active', 'station.access'])->group(function (
     });
 
     // DRIVER PORTAL ROUTES
-    Route::middleware(['driver'])->prefix('driver')->name('driver.')->group(function () {
+    Route::middleware(['driver', 'password.changed'])->prefix('driver')->name('driver.')->group(function () {
         Route::get('/dashboard', [DriverController::class, 'dashboard'])->name('dashboard');
         Route::get('/offline-bootstrap', [DriverController::class, 'offlineBootstrap'])->name('offline.bootstrap');
         Route::post('/offline-sync', [DriverController::class, 'offlineSync'])->name('offline.sync');

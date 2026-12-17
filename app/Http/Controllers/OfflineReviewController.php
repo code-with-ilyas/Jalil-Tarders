@@ -6,6 +6,7 @@ use App\Models\OfflineSyncReview;
 use App\Models\Stock;
 use App\Models\StockAssignment;
 use App\Models\StockMovement;
+use App\Services\MasterDataService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -67,6 +68,12 @@ class OfflineReviewController extends Controller
 
         if (!$review->isPending()) {
             return back()->with('error', 'Yeh review pehle hi band ho chuka hai.');
+        }
+
+        // Master conflict: "Offline wali tabdeeli lagao" — stock wala
+        // rasta nahi, offline proposed values apply hote hain.
+        if ($review->isMasterConflict()) {
+            return $this->resolveMasterConflict($request, $review);
         }
 
         if (!$review->location_id) {
@@ -171,6 +178,63 @@ class OfflineReviewController extends Controller
         });
 
         return back()->with('success', 'Review resolve ho gaya — stock theek kar diya gaya hai.');
+    }
+
+    /**
+     * Master conflict resolve: offline proposed values record par lagayein.
+     * Record delete ho chuka ho ya unique rule toot raha ho to saaf error.
+     */
+    private function resolveMasterConflict(Request $request, OfflineSyncReview $review)
+    {
+        $payload = $review->conflictPayload();
+        $entity  = $payload['entity'] ?? null;
+        $fields  = [];
+
+        foreach ($review->conflictFields() as $key => $info) {
+            $fields[$key] = is_array($info) ? ($info['client'] ?? null) : null;
+        }
+
+        // Sirf conflict wale fields apply honge; baqi fields ke liye
+        // current server values hi istemal honge (full-field apply).
+        $service = app(MasterDataService::class);
+        $modelClass = $entity ? $service->modelClass($entity) : null;
+        if (!$modelClass || empty($fields)) {
+            return back()->with('error', 'Is conflict ki tafseel mojood nahi — note likh kar Dismiss karein.');
+        }
+
+        try {
+            DB::transaction(function () use ($request, $review, $service, $modelClass, $entity, $fields) {
+                $locked = OfflineSyncReview::where('id', $review->id)->lockForUpdate()->firstOrFail();
+                if (!$locked->isPending()) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'review' => 'Yeh review pehle hi band ho chuka hai.',
+                    ]);
+                }
+
+                $model = $modelClass::where('id', $locked->reference_id)->lockForUpdate()->first();
+                if (!$model) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'review' => 'Yeh record ab mojood nahi hai (delete ho chuka hai) — note likh kar Dismiss karein.',
+                    ]);
+                }
+
+                $fullFields = array_merge($service->currentValues($entity, $model), $fields);
+                $service->applyUpdate($entity, $model, $fullFields);
+
+                $locked->update([
+                    'status'      => OfflineSyncReview::STATUS_RESOLVED,
+                    'resolved_by' => auth()->id(),
+                    'resolved_at' => now(),
+                    'note'        => $request->filled('note')
+                        ? $request->note
+                        : 'Offline wali tabdeeli laga di gayi.',
+                ]);
+            });
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return back()->with('error', collect($e->errors())->flatten()->first() ?? 'Conflict resolve nahi ho saka.');
+        }
+
+        return back()->with('success', 'Offline wali tabdeeli laga di gayi hai.');
     }
 
     /**

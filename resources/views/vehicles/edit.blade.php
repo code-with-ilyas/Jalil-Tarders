@@ -36,6 +36,7 @@
                     <form id="vehicle-form" method="POST" action="{{ route('vehicles.update', $vehicle) }}" class="space-y-5">
                         @csrf
                         @method('PUT')
+                        <input type="hidden" name="_base_updated_at" value="{{ $vehicle->updated_at?->toIso8601String() }}">
 
                         <div>
                             <label class="block text-sm font-bold text-[#0A2540] mb-1.5">Vehicle Name *</label>

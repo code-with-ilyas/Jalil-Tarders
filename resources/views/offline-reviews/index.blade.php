@@ -116,15 +116,48 @@
                                         <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-black uppercase tracking-wider whitespace-nowrap">{{ $review->typeLabel() }}</span>
                                     </td>
                                     <td class="px-4 py-3">
-                                        <span class="font-bold text-[#0A2540]">{{ $review->product?->name ?? 'Product #' . $review->product_id }}</span>
-                                        @if($review->product?->sku)
-                                            <div class="text-xs text-slate-400">{{ $review->product->sku }}</div>
+                                        @if($review->isMasterConflict())
+                                            <span class="font-bold text-[#0A2540]">{{ $review->conflictEntityLabel() ?? 'Master record' }}</span>
+                                            <div class="text-xs text-slate-400">{{ count($review->conflictFields()) }} field(s) mein farq</div>
+                                        @else
+                                            <span class="font-bold text-[#0A2540]">{{ $review->product?->name ?? 'Product #' . $review->product_id }}</span>
+                                            @if($review->product?->sku)
+                                                <div class="text-xs text-slate-400">{{ $review->product->sku }}</div>
+                                            @endif
                                         @endif
                                     </td>
                                     <td class="px-4 py-3 text-slate-600">{{ $review->location?->name ?? '—' }}</td>
-                                    <td class="px-4 py-3 text-right font-bold text-[#0A2540] tabular-nums">{{ number_format((float) $review->requested_qty, 2) }}</td>
-                                    <td class="px-4 py-3 text-right text-slate-600 tabular-nums">{{ number_format((float) $review->available_qty, 2) }}</td>
-                                    <td class="px-4 py-3 text-right font-black text-[#E11D2E] tabular-nums">{{ number_format((float) $review->shortfall_qty, 2) }}</td>
+                                    @if($review->isMasterConflict())
+                                        <td class="px-4 py-3" colspan="3">
+                                            <div class="rounded-xl border border-amber-200 bg-amber-50/60 overflow-hidden">
+                                                <table class="w-full text-xs">
+                                                    <thead>
+                                                        <tr class="bg-amber-100/70 text-left">
+                                                            <th class="px-3 py-2 font-black text-[#0A2540]">Field</th>
+                                                            <th class="px-3 py-2 font-black text-[#0A2540]">Server par abhi</th>
+                                                            <th class="px-3 py-2 font-black text-[#B45309]">Offline tabdeeli</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        @foreach($review->conflictFields() as $fieldKey => $info)
+                                                            <tr class="border-t border-amber-100">
+                                                                <td class="px-3 py-2 font-bold text-[#0A2540]">{{ $info['label'] ?? $fieldKey }}</td>
+                                                                <td class="px-3 py-2 text-slate-600">{{ $info['server_display'] ?? '—' }}</td>
+                                                                <td class="px-3 py-2 font-black text-[#B45309]">{{ $info['client_display'] ?? '—' }}</td>
+                                                            </tr>
+                                                        @endforeach
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                            @if(!empty($review->conflictPayload()['synced_by_name']))
+                                                <div class="text-[11px] text-slate-400 mt-1">Offline tabdeeli: {{ $review->conflictPayload()['synced_by_name'] }}</div>
+                                            @endif
+                                        </td>
+                                    @else
+                                        <td class="px-4 py-3 text-right font-bold text-[#0A2540] tabular-nums">{{ number_format((float) $review->requested_qty, 2) }}</td>
+                                        <td class="px-4 py-3 text-right text-slate-600 tabular-nums">{{ number_format((float) $review->available_qty, 2) }}</td>
+                                        <td class="px-4 py-3 text-right font-black text-[#E11D2E] tabular-nums">{{ number_format((float) $review->shortfall_qty, 2) }}</td>
+                                    @endif
                                     <td class="px-4 py-3 text-slate-600 whitespace-nowrap">{{ $review->created_at->format('d M Y, h:i A') }}</td>
                                     <td class="px-4 py-3 min-w-[260px]">
                                         @if($review->isPending())
@@ -136,6 +169,7 @@
                                                     <button type="submit"
                                                             class="px-3 py-2 rounded-lg bg-[#00A651] hover:bg-[#007A3D] text-white text-xs font-black transition shadow-sm">
                                                         @switch($review->type)
+                                                            @case('master_conflict') Offline Wali Tabdeeli Lagao @break
                                                             @case('return_excess') Zyada Maal Stock Mein Qabool Karen @break
                                                             @case('stock_return_excess') Zyada Stock Warehouse Layen @break
                                                             @case('adjustment_short') Note ke Sath Resolve @break
@@ -146,11 +180,11 @@
                                             </form>
                                             <form method="POST" action="{{ route('offline-reviews.dismiss', $review) }}" class="mt-2 flex gap-2">
                                                 @csrf
-                                                <input type="text" name="note" required maxlength="500" placeholder="Dismiss ki wajah (zaroori)"
+                                                <input type="text" name="note" required maxlength="500" placeholder="{{ $review->isMasterConflict() ? 'Server wali rehne dene ki wajah (zaroori)' : 'Dismiss ki wajah (zaroori)' }}"
                                                        class="flex-1 px-3 py-2 rounded-lg border-2 border-slate-200 focus:border-[#E11D2E] focus:ring-2 focus:ring-red-200 outline-none bg-slate-50 focus:bg-white text-xs font-medium">
                                                 <button type="submit"
                                                         class="px-3 py-2 rounded-lg bg-white border-2 border-[#E11D2E] text-[#E11D2E] hover:bg-red-50 text-xs font-black transition shrink-0">
-                                                    Dismiss
+                                                    {{ $review->isMasterConflict() ? 'Server Wali Rehne Do' : 'Dismiss' }}
                                                 </button>
                                             </form>
                                         @else

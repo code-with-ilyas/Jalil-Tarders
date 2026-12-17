@@ -20,6 +20,7 @@ class OfflineSyncReview extends Model
     public const TYPE_RETURN_EXCESS       = 'return_excess';
     public const TYPE_STOCK_RETURN_EXCESS = 'stock_return_excess';
     public const TYPE_ADJUSTMENT_SHORT    = 'adjustment_short';
+    public const TYPE_MASTER_CONFLICT     = 'master_conflict';
 
     public const TYPE_LABELS = [
         self::TYPE_STOCK_SHORT         => 'Sale par stock kam',
@@ -27,6 +28,7 @@ class OfflineSyncReview extends Model
         self::TYPE_RETURN_EXCESS       => 'Sale return zyada',
         self::TYPE_STOCK_RETURN_EXCESS => 'Stock return zyada',
         self::TYPE_ADJUSTMENT_SHORT    => 'Stock adjustment zyada',
+        self::TYPE_MASTER_CONFLICT     => 'Master data conflict',
     ];
 
     protected $fillable = [
@@ -41,6 +43,7 @@ class OfflineSyncReview extends Model
         'requested_qty',
         'available_qty',
         'shortfall_qty',
+        'payload',
         'status',
         'resolved_by',
         'resolved_at',
@@ -51,6 +54,7 @@ class OfflineSyncReview extends Model
         'requested_qty' => 'decimal:2',
         'available_qty' => 'decimal:2',
         'shortfall_qty' => 'decimal:2',
+        'payload'       => 'array',
         'resolved_at'   => 'datetime',
     ];
 
@@ -89,6 +93,30 @@ class OfflineSyncReview extends Model
         return self::TYPE_LABELS[$this->type] ?? 'Stock kami';
     }
 
+    public function isMasterConflict(): bool
+    {
+        return $this->type === self::TYPE_MASTER_CONFLICT;
+    }
+
+    /** Master conflict ki tafseel (payload), warna khaali array. */
+    public function conflictPayload(): array
+    {
+        return $this->isMasterConflict() && is_array($this->payload) ? $this->payload : [];
+    }
+
+    /** Master conflict ke fields: [field => ['label','server','client']] */
+    public function conflictFields(): array
+    {
+        $fields = $this->conflictPayload()['fields'] ?? [];
+        return is_array($fields) ? $fields : [];
+    }
+
+    public function conflictEntityLabel(): ?string
+    {
+        $label = $this->conflictPayload()['entity_label'] ?? null;
+        return is_string($label) && $label !== '' ? $label : null;
+    }
+
     /** Review se jura record (assignment / sale return waghera), agar ho. */
     public function referenceRecord()
     {
@@ -107,6 +135,10 @@ class OfflineSyncReview extends Model
     /** Review ki reference ka display label (invoice / assignment no waghera). */
     public function referenceLabel(): ?string
     {
+        if ($this->isMasterConflict()) {
+            return $this->conflictEntityLabel();
+        }
+
         if ($this->sale) {
             return $this->sale->invoice_no;
         }

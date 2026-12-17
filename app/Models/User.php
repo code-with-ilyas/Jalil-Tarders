@@ -22,6 +22,8 @@ class User extends Authenticatable
         'is_driver',
         'is_active',
         'phone',
+        'client_ref',
+        'must_change_password',
     ];
 
     protected $hidden = [
@@ -36,6 +38,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_driver' => 'boolean',
             'is_active' => 'boolean',
+            'must_change_password' => 'boolean',
         ];
     }
 

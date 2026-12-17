@@ -36,6 +36,7 @@
                     <form id="location-form" method="POST" action="{{ route('locations.update', $location) }}" class="space-y-5">
                         @csrf
                         @method('PUT')
+                        <input type="hidden" name="_base_updated_at" value="{{ $location->updated_at?->toIso8601String() }}">
 
                         <div>
                             <label class="block text-sm font-bold text-[#0A2540] mb-1.5">Location Name *</label>

@@ -17,6 +17,7 @@ class Unit extends Model
         'name',
         'code',
         'applies_to',
+        'client_ref',
         'is_active',
     ];
 

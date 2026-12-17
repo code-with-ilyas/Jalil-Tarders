@@ -2,7 +2,7 @@
 // Driver SW (driver-sw.js) se alag hai; yeh sirf main system (counter POS /
 // office) pages ko offline chalane ke liye hai. Registration sirf tab hoti
 // hai jab page par main-offline-enabled meta mojood ho (main-offline.js).
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const PAGES_CACHE = `jt-main-pages-${CACHE_VERSION}`;
 const ASSETS_CACHE = `jt-main-assets-${CACHE_VERSION}`;
 let isWarmingPages = false;
@@ -19,6 +19,7 @@ const WARM_PAGES = [
     '/expenses/create',
     '/expenses',
     '/offline-reviews',
+    '/offline-reports',
     '/purchases/create',
     '/purchases',
     '/suppliers/create',
@@ -28,7 +29,20 @@ const WARM_PAGES = [
     '/stock-assignments/create',
     '/stock-assignments',
     '/stocks/create',
-    '/stocks'
+    '/stocks',
+    '/products/create',
+    '/products',
+    '/categories/create',
+    '/categories',
+    '/units/create',
+    '/units',
+    '/warehouses/create',
+    '/warehouses',
+    '/locations/create',
+    '/locations',
+    '/vehicles/create',
+    '/vehicles',
+    '/users/create'
 ];
 
 // Detail pages jo offline kaam ke liye cache ho sakti hain
@@ -36,7 +50,8 @@ const WARM_PAGES = [
 const CACHEABLE_PAGE_PATTERNS = [
     /^\/purchases\/\d+$/,
     /^\/stock-assignments\/\d+\/return$/,
-    /^\/stock-assignments\/\d+$/
+    /^\/stock-assignments\/\d+$/,
+    /^\/(products|categories|units|warehouses|locations|vehicles)\/\d+\/edit$/
 ];
 
 const PRECACHE_ASSETS = [
