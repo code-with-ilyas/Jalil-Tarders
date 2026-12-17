@@ -184,82 +184,13 @@ class SaleReturnController extends Controller
             }
         }
 
-        DB::transaction(function () use ($request) {
-            $sale = Sale::with('items')->findOrFail($request->sale_id);
-
-            $returnNo = 'RTN-' . strtoupper(uniqid());
-            $totalReturnAmount = 0;
-
-            $saleReturn = SaleReturn::create([
-                'return_no' => $returnNo,
-                'sale_id' => $sale->id,
-                'customer_id' => $sale->customer_id,
-                'location_id' => $sale->location_id,
-                'total_return_amount' => 0,
-                'refund_method' => $request->refund_method,
-                'notes' => $request->notes,
-                'created_by' => auth()->id(),
-            ]);
-
-            foreach ($request->items as $itemData) {
-                $qty = (float) ($itemData['quantity'] ?? 0);
-                if ($qty <= 0) continue;
-
-                $saleItem = $sale->items->find($itemData['sale_item_id']);
-                if (!$saleItem) continue;
-
-                $alreadyReturned = $sale->getReturnedQuantity($saleItem->id);
-                $allowedToReturn = $saleItem->quantity - $alreadyReturned;
-
-                if ($qty > $allowedToReturn) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
-                        'items' => "Product {$saleItem->product->name} ki return quantity zyada hai. Sirf {$allowedToReturn} return ho sakti hai."
-                    ]);
-                }
-
-                $lineTotal = $qty * $saleItem->unit_price;
-                $totalReturnAmount += $lineTotal;
-
-                SaleReturnItem::create([
-                    'sale_return_id' => $saleReturn->id,
-                    'sale_item_id' => $saleItem->id,
-                    'product_id' => $saleItem->product_id,
-                    'quantity' => $qty,
-                    'unit_price' => $saleItem->unit_price,
-                    'total' => $lineTotal,
-                ]);
-
-                $stock = Stock::firstOrCreate(
-                    ['location_id' => $sale->location_id, 'product_id' => $saleItem->product_id],
-                    ['quantity' => 0]
-                );
-                $stock->increment('quantity', $qty);
-
-                StockMovement::create([
-                    'to_location_id' => $sale->location_id,
-                    'product_id' => $saleItem->product_id,
-                    'quantity' => $qty,
-                    'type' => 'return',
-                    'reference_type' => SaleReturn::class,
-                    'reference_id' => $saleReturn->id,
-                    'created_by' => auth()->id(),
-                    'notes' => 'Sale Return against ' . $sale->invoice_no,
-                ]);
-            }
-
-            if ($totalReturnAmount <= 0) {
-                throw \Illuminate\Validation\ValidationException::withMessages([
-                    'items' => 'Koi valid item select nahi kiya gaya.'
-                ]);
-            }
-
-            $saleReturn->update(['total_return_amount' => $totalReturnAmount]);
-
-            if ($sale->due_amount > 0) {
-                $newDue = max(0, $sale->due_amount - $totalReturnAmount);
-                $sale->update(['due_amount' => $newDue]);
-            }
-        });
+        app(\App\Services\SaleReturnService::class)->createReturn(
+            $saleCheck,
+            $request->items,
+            $request->refund_method,
+            $request->notes,
+            auth()->user()
+        );
 
         return redirect()->route('sale-returns.index')->with('success', 'Sale return successfully process ho gaya!');
     }

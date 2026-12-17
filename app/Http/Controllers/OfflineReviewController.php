@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\OfflineSyncReview;
 use App\Models\Stock;
+use App\Models\StockAssignment;
 use App\Models\StockMovement;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -11,11 +12,14 @@ use Illuminate\Support\Facades\DB;
 /**
  * Main Offline — Admin Review list.
  *
- * Offline sale sync par stock kam par jaye to sale record ho jati hai,
- * stock 0 par floor ho jata hai, aur kami yahan review ke liye aati hai.
- * Admin do kaam kar sakta hai:
- *   Resolve — maujooda stock adjustment mechanism (manual_in) se
- *             shortfall quantity stock mein add karke review band karein.
+ * Offline sync par jahan bhi quantity ka farq par jaye (stock kam,
+ * return zyada, adjustment zyada), asal kaam record ho jata hai aur
+ * farq yahan review ke liye aa jata hai. Admin do kaam kar sakta hai:
+ *   Resolve — type ke hisaab se stock theek karke review band karein:
+ *     stock_short / assignment_short — shortfall stock add (manual_in)
+ *     return_excess                  — wapas aya zyada maal stock mein qabool
+ *     stock_return_excess            — gaari se zyada wapas aya stock warehouse
+ *     adjustment_short               — sirf note ke sath band (stock pehle hi 0 floor par hai)
  *   Dismiss — note likh kar review band karein (stock change nahi hota).
  */
 class OfflineReviewController extends Controller
@@ -78,36 +82,85 @@ class OfflineReviewController extends Controller
                 ]);
             }
 
-            $stock = Stock::where('location_id', $locked->location_id)
-                ->where('product_id', $locked->product_id)
-                ->lockForUpdate()
-                ->first();
+            $noteSuffix = $request->filled('note') ? ' Note: ' . $request->note : '';
 
-            if (!$stock) {
-                $stock = Stock::create([
-                    'location_id'       => $locked->location_id,
-                    'product_id'        => $locked->product_id,
-                    'quantity'          => 0,
-                    'reserved_quantity' => 0,
+            if ($locked->type === OfflineSyncReview::TYPE_STOCK_RETURN_EXCESS) {
+                // Gaari par ab bhi mojood zyada stock warehouse le aayein
+                $assignment = $locked->reference_type === StockAssignment::class
+                    ? StockAssignment::with('items')->find($locked->reference_id)
+                    : null;
+
+                if ($assignment) {
+                    $onVehicle = max(0.0, (float) (Stock::where('location_id', $assignment->to_location_id)
+                        ->where('product_id', $locked->product_id)
+                        ->value('quantity') ?? 0));
+                    $moveQty = min((float) $locked->shortfall_qty, $onVehicle);
+
+                    if ($moveQty > 0) {
+                        $moved = Stock::move(
+                            (int) $assignment->to_location_id,
+                            (int) $assignment->from_location_id,
+                            (int) $locked->product_id,
+                            $moveQty
+                        );
+
+                        if ($moved > 0) {
+                            $item = $assignment->items->firstWhere('product_id', $locked->product_id);
+                            if ($item) {
+                                $item->returned_quantity = (float) ($item->returned_quantity ?? 0) + $moved;
+                                $item->save();
+                            }
+
+                            StockMovement::create([
+                                'from_location_id' => $assignment->to_location_id,
+                                'to_location_id'   => $assignment->from_location_id,
+                                'product_id'       => $locked->product_id,
+                                'quantity'         => $moved,
+                                'type'             => 'return',
+                                'reference_type'   => OfflineSyncReview::class,
+                                'reference_id'     => $locked->id,
+                                'created_by'       => auth()->id(),
+                                'notes'            => 'Offline Review #' . $locked->id . ' Resolve — Assignment '
+                                    . $assignment->assignment_no . ' ka zyada wapas aya stock warehouse laya gaya.' . $noteSuffix,
+                            ]);
+                        }
+                    }
+                }
+            } elseif ($locked->type !== OfflineSyncReview::TYPE_ADJUSTMENT_SHORT) {
+                // stock_short / assignment_short / return_excess:
+                // shortfall quantity stock mein add karein (manual_in)
+                $stock = Stock::where('location_id', $locked->location_id)
+                    ->where('product_id', $locked->product_id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$stock) {
+                    $stock = Stock::create([
+                        'location_id'       => $locked->location_id,
+                        'product_id'        => $locked->product_id,
+                        'quantity'          => 0,
+                        'reserved_quantity' => 0,
+                    ]);
+                }
+
+                $stock->increment('quantity', (float) $locked->shortfall_qty);
+
+                $refLabel = $locked->referenceLabel() ?? ('#' . $locked->id);
+
+                StockMovement::create([
+                    'to_location_id' => $locked->location_id,
+                    'product_id'     => $locked->product_id,
+                    'quantity'       => (float) $locked->shortfall_qty,
+                    'type'           => 'manual_in',
+                    'reference_type' => OfflineSyncReview::class,
+                    'reference_id'   => $locked->id,
+                    'created_by'     => auth()->id(),
+                    'notes'          => 'Offline Review #' . $locked->id . ' Resolve (' . $locked->typeLabel() . ') — '
+                        . $refLabel . ' ka farq stock mein add kiya gaya.' . $noteSuffix,
                 ]);
             }
-
-            $stock->increment('quantity', (float) $locked->shortfall_qty);
-
-            $invoice = $locked->sale?->invoice_no ?? ('#' . $locked->sale_id);
-
-            StockMovement::create([
-                'to_location_id' => $locked->location_id,
-                'product_id'     => $locked->product_id,
-                'quantity'       => (float) $locked->shortfall_qty,
-                'type'           => 'manual_in',
-                'reference_type' => OfflineSyncReview::class,
-                'reference_id'   => $locked->id,
-                'created_by'     => auth()->id(),
-                'notes'          => 'Offline Review #' . $locked->id . ' Resolve — Sale ' . $invoice
-                    . ' ka shortfall stock add kiya gaya.'
-                    . ($request->filled('note') ? ' Note: ' . $request->note : ''),
-            ]);
+            // adjustment_short: stock pehle hi 0 par floor hai — Resolve sirf
+            // note ke sath band karta hai, stock change nahi hota.
 
             $locked->update([
                 'status'      => OfflineSyncReview::STATUS_RESOLVED,
@@ -117,7 +170,7 @@ class OfflineReviewController extends Controller
             ]);
         });
 
-        return back()->with('success', 'Review resolve ho gaya — shortfall stock add kar diya gaya hai.');
+        return back()->with('success', 'Review resolve ho gaya — stock theek kar diya gaya hai.');
     }
 
     /**

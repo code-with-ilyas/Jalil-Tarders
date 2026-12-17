@@ -2,7 +2,7 @@
 // Driver SW (driver-sw.js) se alag hai; yeh sirf main system (counter POS /
 // office) pages ko offline chalane ke liye hai. Registration sirf tab hoti
 // hai jab page par main-offline-enabled meta mojood ho (main-offline.js).
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v2';
 const PAGES_CACHE = `jt-main-pages-${CACHE_VERSION}`;
 const ASSETS_CACHE = `jt-main-assets-${CACHE_VERSION}`;
 let isWarmingPages = false;
@@ -18,7 +18,25 @@ const WARM_PAGES = [
     '/customers/create',
     '/expenses/create',
     '/expenses',
-    '/offline-reviews'
+    '/offline-reviews',
+    '/purchases/create',
+    '/purchases',
+    '/suppliers/create',
+    '/suppliers',
+    '/sale-returns/create',
+    '/sale-returns',
+    '/stock-assignments/create',
+    '/stock-assignments',
+    '/stocks/create',
+    '/stocks'
+];
+
+// Detail pages jo offline kaam ke liye cache ho sakti hain
+// (purchase payment form, stock return form)
+const CACHEABLE_PAGE_PATTERNS = [
+    /^\/purchases\/\d+$/,
+    /^\/stock-assignments\/\d+\/return$/,
+    /^\/stock-assignments\/\d+$/
 ];
 
 const PRECACHE_ASSETS = [
@@ -107,7 +125,8 @@ function isCacheableStatic(url) {
 }
 
 function isWarmPage(pathname) {
-    return WARM_PAGES.includes(pathname);
+    return WARM_PAGES.includes(pathname)
+        || CACHEABLE_PAGE_PATTERNS.some((re) => re.test(pathname));
 }
 
 self.addEventListener('fetch', (event) => {

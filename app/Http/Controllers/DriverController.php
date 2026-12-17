@@ -495,7 +495,7 @@ class DriverController extends Controller
         $request->validate([
             'operations'              => 'required|array|min:1|max:200',
             'operations.*.client_ref' => 'required|string|max:64',
-            'operations.*.kind'       => 'required|in:customer,sale,payment',
+            'operations.*.kind'       => 'required|in:customer,sale,payment,stock_return',
             'operations.*.payload'    => 'required|array',
         ]);
 
@@ -676,6 +676,101 @@ class DriverController extends Controller
                         'status'     => 'synced',
                         'server_id'  => $payment?->id,
                     ];
+                } elseif ($kind === 'stock_return') {
+                    // Driver offline stock return — gaari ka bacha stock warehouse wapas.
+                    // Zyada quantity cap ho jati hai aur farq Admin Review mein jata hai.
+                    if (!$vehicle) {
+                        $results[] = ['client_ref' => $clientRef, 'kind' => $kind, 'status' => 'error', 'message' => 'No vehicle assigned.'];
+                        continue;
+                    }
+
+                    $existingMovement = \App\Models\StockMovement::where('tenant_id', $user->tenant_id)
+                        ->where('client_ref', $clientRef)
+                        ->first();
+                    if ($existingMovement) {
+                        $results[] = ['client_ref' => $clientRef, 'kind' => $kind, 'status' => 'duplicate', 'server_id' => $existingMovement->reference_id];
+                        continue;
+                    }
+
+                    $assignment = null;
+                    if (is_numeric($payload['assignment_id'] ?? null)) {
+                        $assignment = StockAssignment::find((int) $payload['assignment_id']);
+                    }
+                    if (!$assignment || (int) $assignment->vehicle_id !== (int) $vehicle->id) {
+                        $results[] = ['client_ref' => $clientRef, 'kind' => $kind, 'status' => 'error', 'message' => 'Assignment is gaari ki nahi hai.'];
+                        continue;
+                    }
+                    if ($assignment->status === 'returned') {
+                        $results[] = ['client_ref' => $clientRef, 'kind' => $kind, 'status' => 'error', 'message' => 'Already fully returned.'];
+                        continue;
+                    }
+
+                    $items = [];
+                    foreach (($payload['items'] ?? []) as $raw) {
+                        if (!is_array($raw)) {
+                            continue;
+                        }
+                        $qty = $raw['quantity'] ?? null;
+                        if (!is_numeric($qty) || (float) $qty <= 0) {
+                            continue;
+                        }
+                        $item = ['quantity' => (float) $qty];
+                        if (is_numeric($raw['assignment_item_id'] ?? null)) {
+                            $item['assignment_item_id'] = (int) $raw['assignment_item_id'];
+                        }
+                        if (is_numeric($raw['product_id'] ?? null)) {
+                            $item['product_id'] = (int) $raw['product_id'];
+                        }
+                        if (isset($item['assignment_item_id']) || isset($item['product_id'])) {
+                            $items[] = $item;
+                        }
+                    }
+                    if (count($items) === 0) {
+                        $results[] = ['client_ref' => $clientRef, 'kind' => $kind, 'status' => 'error', 'message' => 'Return quantity missing.'];
+                        continue;
+                    }
+
+                    $returnResult = DB::transaction(function () use ($assignment, $items, $user, $clientRef) {
+                        $result = app(\App\Services\StockAssignmentService::class)->processStockReturn(
+                            $assignment,
+                            $items,
+                            $user,
+                            ['client_ref' => $clientRef]
+                        );
+
+                        foreach ($result['excesses'] as $ex) {
+                            \App\Models\OfflineSyncReview::create([
+                                'type'           => \App\Models\OfflineSyncReview::TYPE_STOCK_RETURN_EXCESS,
+                                'reference_type' => StockAssignment::class,
+                                'reference_id'   => $assignment->id,
+                                'product_id'     => $ex['product_id'],
+                                'location_id'    => $assignment->from_location_id,
+                                'requested_qty'  => $ex['requested_qty'],
+                                'available_qty'  => $ex['available_qty'],
+                                'shortfall_qty'  => $ex['shortfall_qty'],
+                                'status'         => \App\Models\OfflineSyncReview::STATUS_PENDING,
+                            ]);
+                        }
+
+                        return $result;
+                    });
+
+                    if ($returnResult['moved_total'] <= 0 && count($returnResult['excesses']) === 0) {
+                        $results[] = ['client_ref' => $clientRef, 'kind' => $kind, 'status' => 'error', 'message' => 'No returnable stock on vehicle.'];
+                        continue;
+                    }
+
+                    $syncedCount++;
+                    $results[] = [
+                        'client_ref' => $clientRef,
+                        'kind'       => $kind,
+                        'status'     => count($returnResult['excesses']) > 0 ? 'review' : 'synced',
+                        'server_id'  => $assignment->id,
+                        'moved_total' => $returnResult['moved_total'],
+                        'message'    => count($returnResult['excesses']) > 0
+                            ? 'Stock return sync ho gaya, zyada quantity Admin Review mein gayi hai.'
+                            : 'Stock returned to warehouse.',
+                    ];
                 }
             } catch (\Throwable $e) {
                 $results[] = [
@@ -729,11 +824,48 @@ class DriverController extends Controller
                 'due'   => max(0, (float) ($c->sales_sum_due_amount ?? 0)),
             ])->values();
 
+        // Offline stock return ke liye open assignments (gaari ke)
+        $assignments = collect();
+        if ($vehicle) {
+            $assignments = StockAssignment::where('vehicle_id', $vehicle->id)
+                ->whereIn('status', ['completed', 'partial_returned'])
+                ->with(['items.product', 'fromLocation:id,name'])
+                ->latest()
+                ->limit(50)
+                ->get()
+                ->map(function ($a) {
+                    return [
+                        'id'               => $a->id,
+                        'assignment_no'    => $a->assignment_no,
+                        'from_location_id' => $a->from_location_id,
+                        'from_name'        => $a->fromLocation?->name ?? '',
+                        'status'           => $a->status,
+                        'items'            => $a->items->map(function ($i) use ($a) {
+                            $onVehicle = max(0.0, (float) (Stock::where('location_id', $a->to_location_id)
+                                ->where('product_id', $i->product_id)
+                                ->value('quantity') ?? 0));
+                            $remaining = max(0.0, (float) $i->remainingQuantity());
+                            return [
+                                'assignment_item_id' => $i->id,
+                                'product_id'         => $i->product_id,
+                                'product_name'       => $i->product?->name ?? ('Product #' . $i->product_id),
+                                'quantity'           => (float) $i->quantity,
+                                'returned_quantity'  => (float) ($i->returned_quantity ?? 0),
+                                'remaining'          => round($remaining, 2),
+                                'on_vehicle'         => round($onVehicle, 2),
+                                'returnable'         => round(min($onVehicle, $remaining), 2),
+                            ];
+                        })->values(),
+                    ];
+                })->values();
+        }
+
         return [
             'driver'      => ['id' => $user->id, 'name' => $user->name],
             'vehicle'     => $vehicle ? ['id' => $vehicle->id, 'plate_number' => $vehicle->plate_number, 'location_id' => $vehicle->location_id] : null,
             'products'    => $products,
             'customers'   => $customers,
+            'assignments' => $assignments,
             'csrf_token'  => csrf_token(),
             'server_time' => now()->toIso8601String(),
         ];

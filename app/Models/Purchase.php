@@ -26,6 +26,7 @@ class Purchase extends Model
         'status',
         'notes',
         'created_by',
+        'client_ref', // Offline sync idempotency key (online purchase par null)
     ];
 
     protected $casts = [

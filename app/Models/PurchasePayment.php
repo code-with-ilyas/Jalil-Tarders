@@ -13,7 +13,7 @@ class PurchasePayment extends Model
     protected $fillable = [
         'tenant_id', 'branch_id',
         'purchase_id', 'supplier_id', 'amount', 'payment_method',
-        'reference_no', 'paid_at', 'notes', 'email_sent_at', 'created_by',
+        'reference_no', 'paid_at', 'notes', 'email_sent_at', 'created_by', 'client_ref',
     ];
 
     protected $casts = [

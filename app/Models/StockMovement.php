@@ -14,7 +14,7 @@ class StockMovement extends Model
         'tenant_id', 'branch_id',
         'from_location_id', 'to_location_id', 'product_id', 
         'quantity', 'type', 'reference_type', 'reference_id', 
-        'created_by', 'notes'
+        'created_by', 'notes', 'client_ref'
     ];
 
     public function fromLocation()

@@ -13,7 +13,7 @@ class SaleReturn extends Model
     protected $fillable = [
         'tenant_id', 'branch_id',
         'return_no', 'sale_id', 'customer_id', 'location_id',
-        'total_return_amount', 'refund_method', 'notes', 'created_by'
+        'total_return_amount', 'refund_method', 'notes', 'created_by', 'client_ref'
     ];
 
     public function sale() { return $this->belongsTo(Sale::class); }
