@@ -40,6 +40,7 @@
                     <form id="warehouse-form" method="POST" action="{{ route('warehouses.update', $warehouse) }}" class="space-y-5">
                         @csrf
                         @method('PUT')
+                        <input type="hidden" name="_base_updated_at" value="{{ $warehouse->updated_at?->toIso8601String() }}">
 
                         <div>
                             <label class="block text-sm font-bold text-[#0A2540] mb-1.5">Name *</label>

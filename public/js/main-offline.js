@@ -25,8 +25,8 @@
     const DB_VERSION = 1;
     const STORE_SNAP = 'snapshot';
     const STORE_QUEUE = 'queue';
-    const KIND_ORDER = { supplier: 0, customer: 0, purchase: 1, sale: 2, sale_return: 3, purchase_payment: 4, stock_assignment: 5, stock_return: 6, stock_adjustment: 7, payment: 8, expense: 9 };
-    const WARM_PAGES = ['/dashboard', '/sales/create', '/sales', '/payments/create', '/payments', '/customers', '/customers/create', '/expenses/create', '/expenses', '/offline-reviews', '/purchases/create', '/purchases', '/suppliers/create', '/suppliers', '/sale-returns/create', '/sale-returns', '/stock-assignments/create', '/stock-assignments', '/stocks/create', '/stocks'];
+    const KIND_ORDER = { category_create: 0, unit_create: 0, warehouse_create: 0, user_create: 0, location_create: 1, product_create: 1, vehicle_create: 2, product_update: 3, category_update: 3, unit_update: 3, warehouse_update: 3, location_update: 3, vehicle_update: 3, supplier: 4, customer: 4, purchase: 5, sale: 6, sale_return: 7, purchase_payment: 8, stock_assignment: 9, stock_return: 10, stock_adjustment: 11, payment: 12, expense: 13 };
+    const WARM_PAGES = ['/dashboard', '/sales/create', '/sales', '/payments/create', '/payments', '/customers', '/customers/create', '/expenses/create', '/expenses', '/offline-reviews', '/offline-reports', '/purchases/create', '/purchases', '/suppliers/create', '/suppliers', '/sale-returns/create', '/sale-returns', '/stock-assignments/create', '/stock-assignments', '/stocks/create', '/stocks', '/products/create', '/products', '/categories/create', '/categories', '/units/create', '/units', '/warehouses/create', '/warehouses', '/locations/create', '/locations', '/vehicles/create', '/vehicles', '/users/create'];
 
     let dbPromise = null;
     let isSyncing = false;
@@ -214,10 +214,10 @@
     // yahi helper istemal karte hain).
     function adjustStockRow(data, productId, locationId, delta) {
         if (!Array.isArray(data.stock)) data.stock = [];
-        let row = data.stock.find((s) => Number(s.product_id) === Number(productId) && Number(s.location_id) === Number(locationId));
+        let row = data.stock.find((s) => String(s.product_id) === String(productId) && String(s.location_id) === String(locationId));
         if (!row) {
             if (delta <= 0) return;
-            row = { product_id: Number(productId), location_id: Number(locationId), quantity: 0, reserved_quantity: 0, available_quantity: 0 };
+            row = { product_id: isTempId(String(productId)) ? String(productId) : Number(productId), location_id: isTempId(String(locationId)) ? String(locationId) : Number(locationId), quantity: 0, reserved_quantity: 0, available_quantity: 0 };
             data.stock.push(row);
         }
         row.quantity = Math.max(0, num(row.quantity) + delta);
@@ -339,7 +339,7 @@
                 (p.items || []).forEach((it) => {
                     const sItem = sale.items.find((i) =>
                         (it.sale_item_id && Number(i.sale_item_id) === Number(it.sale_item_id)) ||
-                        Number(i.product_id) === Number(it.product_id));
+                        String(i.product_id) === String(it.product_id));
                     if (sItem) {
                         const take = Math.min(num(it.quantity), num(sItem.returnable_qty));
                         sItem.returned_qty = num(sItem.returned_qty) + take;
@@ -392,7 +392,7 @@
                 (p.items || []).forEach((it) => {
                     const aItem = asg.items.find((i) =>
                         (it.assignment_item_id && Number(i.assignment_item_id) === Number(it.assignment_item_id)) ||
-                        Number(i.product_id) === Number(it.product_id));
+                        String(i.product_id) === String(it.product_id));
                     if (aItem) {
                         const take = Math.min(num(it.quantity), num(aItem.returnable));
                         aItem.returnable = Math.max(0, num(aItem.returnable) - take);
@@ -405,6 +405,101 @@
             }
         } else if (op.kind === 'stock_adjustment') {
             adjustStockRow(data, p.product_id, p.location_id, p.type === 'manual_in' ? num(p.quantity) : -num(p.quantity));
+        } else if (op.kind === 'product_create') {
+            data.products = data.products || [];
+            if (!data.products.some((x) => String(x.id) === String(p.temp_id))) {
+                data.products.unshift({
+                    id: p.temp_id, temp_id: p.temp_id, name: p.name, sku: p.sku || '',
+                    unit: p.unit, wholesale_unit: p.wholesale_unit, unit_size: p.unit_size ?? null,
+                    category: p.category || '', retail_price: num(p.retail_price),
+                    wholesale_price: num(p.wholesale_price), updated_at: new Date().toISOString(),
+                    is_offline: true
+                });
+            }
+        } else if (op.kind === 'product_update') {
+            const prod = (data.products || []).find((x) => String(x.id) === String(p.id ?? p.temp_id));
+            if (prod) {
+                prod.name = p.name; prod.sku = p.sku || ''; prod.unit = p.unit;
+                prod.wholesale_unit = p.wholesale_unit; prod.unit_size = p.unit_size ?? null;
+                prod.category = p.category || ''; prod.retail_price = num(p.retail_price);
+                prod.wholesale_price = num(p.wholesale_price);
+            }
+        } else if (op.kind === 'category_create') {
+            data.categories = data.categories || [];
+            if (!data.categories.some((x) => String(x.id) === String(p.temp_id))) {
+                data.categories.unshift({ id: p.temp_id, temp_id: p.temp_id, name: p.name, slug: p.slug || '', description: p.description || '', is_active: true, is_offline: true });
+            }
+        } else if (op.kind === 'category_update') {
+            const cat = (data.categories || []).find((x) => String(x.id) === String(p.id ?? p.temp_id));
+            if (cat) {
+                const oldName = cat.name;
+                cat.name = p.name; cat.slug = p.slug || cat.slug; cat.description = p.description || '';
+                cat.is_active = !!p.is_active;
+                (data.products || []).forEach((prod) => { if (prod.category === oldName) prod.category = p.name; });
+            }
+        } else if (op.kind === 'unit_create') {
+            data.units = data.units || [];
+            if (!data.units.some((x) => String(x.id) === String(p.temp_id))) {
+                data.units.unshift({ id: p.temp_id, temp_id: p.temp_id, name: p.name, code: p.code, applies_to: p.applies_to, is_active: true, is_offline: true });
+            }
+        } else if (op.kind === 'unit_update') {
+            const un = (data.units || []).find((x) => String(x.id) === String(p.id ?? p.temp_id));
+            if (un) { un.name = p.name; un.code = p.code; un.applies_to = p.applies_to; un.is_active = !!p.is_active; }
+        } else if (op.kind === 'warehouse_create') {
+            data.warehouses = data.warehouses || [];
+            data.locations = data.locations || [];
+            if (!data.warehouses.some((x) => String(x.id) === String(p.temp_id))) {
+                data.warehouses.unshift({ id: p.temp_id, temp_id: p.temp_id, name: p.name, address: p.address || '', phone: p.phone || '', is_active: true, location_id: p.temp_location_id || null, is_offline: true });
+                if (p.temp_location_id) {
+                    data.locations.unshift({ id: p.temp_location_id, temp_id: p.temp_location_id, name: p.name, type: 'warehouse', warehouse_id: p.temp_id, is_active: true, is_offline: true });
+                }
+            }
+        } else if (op.kind === 'warehouse_update') {
+            const wh = (data.warehouses || []).find((x) => String(x.id) === String(p.id ?? p.temp_id));
+            if (wh) {
+                wh.name = p.name; wh.address = p.address || ''; wh.phone = p.phone || ''; wh.is_active = !!p.is_active;
+                const loc = (data.locations || []).find((l) => String(l.id) === String(wh.location_id));
+                if (loc) loc.name = p.name;
+            }
+        } else if (op.kind === 'location_create') {
+            data.locations = data.locations || [];
+            if (!data.locations.some((x) => String(x.id) === String(p.temp_id))) {
+                data.locations.unshift({ id: p.temp_id, temp_id: p.temp_id, name: p.name, type: p.type, warehouse_id: p.warehouse_id ?? null, is_active: true, is_offline: true });
+            }
+        } else if (op.kind === 'location_update') {
+            const loc = (data.locations || []).find((x) => String(x.id) === String(p.id ?? p.temp_id));
+            if (loc) { loc.name = p.name; loc.type = p.type; loc.warehouse_id = p.warehouse_id ?? null; loc.is_active = !!p.is_active; }
+        } else if (op.kind === 'vehicle_create') {
+            data.vehicles = data.vehicles || [];
+            data.locations = data.locations || [];
+            if (!data.vehicles.some((x) => String(x.id) === String(p.temp_id))) {
+                data.vehicles.unshift({
+                    id: p.temp_id, temp_id: p.temp_id, name: p.name, plate_number: p.plate_number,
+                    location_id: p.temp_location_id || null, location_name: p.name + ' (' + p.plate_number + ')',
+                    driver_id: p.driver_id ?? null, driver_name: p.driver_name || '', driver_phone: p.driver_phone || '',
+                    is_active: true, is_offline: true
+                });
+                if (p.temp_location_id) {
+                    data.locations.unshift({ id: p.temp_location_id, temp_id: p.temp_location_id, name: p.name + ' (' + p.plate_number + ')', type: 'vehicle', warehouse_id: null, is_active: true, is_offline: true });
+                }
+            }
+        } else if (op.kind === 'vehicle_update') {
+            const veh = (data.vehicles || []).find((x) => String(x.id) === String(p.id ?? p.temp_id));
+            if (veh) {
+                veh.name = p.name; veh.plate_number = p.plate_number;
+                veh.driver_id = p.driver_id ?? null; veh.driver_name = p.driver_name || '';
+                veh.driver_phone = p.driver_phone || ''; veh.is_active = !!p.is_active;
+                veh.location_name = p.name + ' (' + p.plate_number + ')';
+                const loc = (data.locations || []).find((l) => String(l.id) === String(veh.location_id));
+                if (loc) loc.name = veh.location_name;
+            }
+        } else if (op.kind === 'user_create') {
+            if (p.role === 'Driver') {
+                data.drivers = data.drivers || [];
+                if (!data.drivers.some((x) => String(x.id) === String(p.temp_id))) {
+                    data.drivers.unshift({ id: p.temp_id, temp_id: p.temp_id, name: p.name, phone: p.phone || '', is_offline: true });
+                }
+            }
         }
     }
 
@@ -415,14 +510,19 @@
 
         const pending = ownPending(await getPending());
         const snapData = {
-            products: data.products || [],
-            vehicles: data.vehicles || [],
+            products: Array.isArray(data.products) ? data.products.map((x) => ({ ...x })) : [],
+            vehicles: Array.isArray(data.vehicles) ? data.vehicles.map((x) => ({ ...x })) : [],
             stock: Array.isArray(data.stock) ? data.stock.map((s) => ({ ...s })) : [],
             customers: Array.isArray(data.customers) ? data.customers.map((c) => ({ ...c })) : [],
             suppliers: Array.isArray(data.suppliers) ? data.suppliers.map((x) => ({ ...x })) : [],
             purchases: Array.isArray(data.purchases) ? data.purchases.map((x) => ({ ...x })) : [],
             recent_sales: Array.isArray(data.recent_sales) ? data.recent_sales.map((x) => ({ ...x, items: (x.items || []).map((i) => ({ ...i })) })) : [],
-            assignments: Array.isArray(data.assignments) ? data.assignments.map((x) => ({ ...x, items: (x.items || []).map((i) => ({ ...i })) })) : []
+            assignments: Array.isArray(data.assignments) ? data.assignments.map((x) => ({ ...x, items: (x.items || []).map((i) => ({ ...i })) })) : [],
+            locations: Array.isArray(data.locations) ? data.locations.map((x) => ({ ...x })) : [],
+            categories: Array.isArray(data.categories) ? data.categories.map((x) => ({ ...x })) : [],
+            units: Array.isArray(data.units) ? data.units.map((x) => ({ ...x })) : [],
+            warehouses: Array.isArray(data.warehouses) ? data.warehouses.map((x) => ({ ...x })) : [],
+            drivers: Array.isArray(data.drivers) ? data.drivers.map((x) => ({ ...x })) : []
         };
 
         pending.forEach((op) => applyOpToSnapshotData(snapData, op));
@@ -433,7 +533,7 @@
             server_time: data.server_time || new Date().toISOString(),
             tenant: data.tenant || null,
             user: data.user || null,
-            locations: data.locations || [],
+            locations: snapData.locations,
             products: snapData.products,
             stock: snapData.stock,
             customers: snapData.customers,
@@ -442,6 +542,13 @@
             recent_sales: snapData.recent_sales,
             vehicles: snapData.vehicles,
             assignments: snapData.assignments,
+            categories: snapData.categories,
+            units: snapData.units,
+            warehouses: snapData.warehouses,
+            drivers: snapData.drivers,
+            roles: data.roles || [],
+            dashboard: data.dashboard || null,
+            reports: data.reports || null,
             expense_categories: data.expense_categories || [],
             expense_payment_methods: data.expense_payment_methods || [],
             payment_methods: data.payment_methods || [],
@@ -618,6 +725,7 @@
             let reviewTotal = 0;
             let errorTotal = 0;
             const tempMapAll = {};
+            const tempPasswords = [];
 
             for (let i = 0; i < ordered.length; i += 200) {
                 const chunk = ordered.slice(i, i + 200);
@@ -662,6 +770,9 @@
                 Object.keys(tempMap).forEach((k) => { tempMapAll[k] = tempMap[k]; });
 
                 for (const r of (data.results || [])) {
+                    if (r.temp_password) {
+                        tempPasswords.push({ name: r.user_name || 'Naya user', email: r.user_email || '', password: r.temp_password });
+                    }
                     if (r.status === 'synced' || r.status === 'duplicate') {
                         syncedTotal++;
                         await idbDelete(STORE_QUEUE, r.client_ref);
@@ -703,6 +814,25 @@
                         delete item.payload.temp_supplier_id;
                         changed = true;
                     }
+                    // Phase 3: master temp refs (product/location/vehicle/warehouse/driver + update id)
+                    const swap = (key) => {
+                        const v = item.payload && item.payload[key];
+                        if (isTempId(v) && tempMapAll[v]) { item.payload[key] = tempMapAll[v]; changed = true; }
+                    };
+                    ['product_id', 'location_id', 'from_location_id', 'vehicle_id', 'warehouse_id', 'driver_id', 'id'].forEach(swap);
+                    ['items', 'return_items'].forEach((listKey) => {
+                        const list = item.payload && item.payload[listKey];
+                        if (Array.isArray(list)) {
+                            list.forEach((it) => {
+                                if (isTempId(it.product_id) && tempMapAll[it.product_id]) { it.product_id = tempMapAll[it.product_id]; changed = true; }
+                            });
+                        }
+                    });
+                    if (item.payload && isTempId(item.payload.temp_id) && tempMapAll[item.payload.temp_id]) {
+                        item.payload.id = tempMapAll[item.payload.temp_id];
+                        delete item.payload.temp_id;
+                        changed = true;
+                    }
                     if (changed) await idbPut(STORE_QUEUE, item);
                 }
             }
@@ -710,6 +840,9 @@
             writeTs('jt_main_last_sync');
             applySnapshotToPage();
 
+            if (tempPasswords.length > 0) {
+                showTempPasswords(tempPasswords);
+            }
             if (reviewTotal > 0) {
                 notify('warning', 'Sale save ho gayi, kuch items Admin Review mein gaye hain (' + reviewTotal + ').');
             }
@@ -844,7 +977,7 @@
                 productsData.forEach((p) => {
                     const byLoc = {};
                     snap.stock.forEach((s) => {
-                        if (Number(s.product_id) === Number(p.id)) byLoc[s.location_id] = num(s.available_quantity);
+                        if (String(s.product_id) === String(p.id)) byLoc[s.location_id] = num(s.available_quantity);
                     });
                     p.stock_by_location = byLoc;
                 });
@@ -854,7 +987,7 @@
             if (typeof currentLocationStock !== 'undefined' && locId) {
                 const map = {};
                 snap.stock.forEach((s) => {
-                    if (Number(s.location_id) === Number(locId)) map[s.product_id] = num(s.available_quantity);
+                    if (String(s.location_id) === String(locId)) map[s.product_id] = num(s.available_quantity);
                 });
                 currentLocationStock = map;
             }
@@ -909,6 +1042,13 @@
         mergeTempCustomersIntoSelects();
         mergeTempSuppliersIntoSelects();
         renderOfflinePanels();
+        getSnapshot().then((snap) => {
+            if (!snap) return;
+            injectTempProductsToPos(snap);
+            applyStockToPos();
+            if (!navigator.onLine) fillOfflineDashboard(snap);
+            renderOfflineReports(snap);
+        }).catch(() => {});
     }
 
     async function mergeTempSuppliersIntoSelects() {
@@ -943,14 +1083,14 @@
         const custName = custEl && custEl.selectedIndex > 0 ? custEl.options[custEl.selectedIndex].textContent.trim() : 'Walk-in Customer';
 
         const payload = {
-            location_id: Number(locationId),
+            location_id: isTempId(locationId) ? locationId : Number(locationId),
             type: (document.getElementById('sale_type') || {}).value || 'retail',
             paid_amount: num((document.getElementById('paid_amount') || {}).value),
             discount: num((document.getElementById('discount') || {}).value),
             customer_phone: ((document.getElementById('customer_phone') || {}).value || '').trim(),
             customer_email: ((document.getElementById('customer_email') || {}).value || '').trim(),
             items: cart.map((i) => ({
-                product_id: Number(i.product_id),
+                product_id: isTempId(String(i.product_id)) ? String(i.product_id) : Number(i.product_id),
                 quantity: num(i.quantity),
                 unit_price: num(i.price)
             }))
@@ -1380,14 +1520,274 @@
         if (type !== 'manual_in' && type !== 'manual_out') { notify('error', 'Adjustment type select karen.'); return; }
         if (!(quantity > 0)) { notify('error', 'Quantity durust likhein.'); return; }
         await enqueue('stock_adjustment', {
-            location_id: Number(locationId),
-            product_id: Number(productId),
+            location_id: isTempId(locationId) ? locationId : Number(locationId),
+            product_id: isTempId(productId) ? productId : Number(productId),
             type,
             quantity,
             notes: fieldVal(form, 'notes').trim()
         }, {});
         notify('success', 'Stock adjustment offline save ho gaya — net aane par sync hoga.');
         form.reset();
+    }
+
+    // ---------------------------------------------------------------
+    // Phase 3: master data (product/category/unit/warehouse/location/
+    // vehicle) + user create. Update ops snapshot ka base version
+    // bhejte hain; server par tabdeeli mili to conflict Admin Review
+    // mein jata hai (server value kabhi chupke se overwrite nahi hoti).
+    // ---------------------------------------------------------------
+    function masterFields(form, entity) {
+        const f = (n) => fieldVal(form, n).trim();
+        const active = !!form.querySelector('[name="is_active"]:checked');
+        switch (entity) {
+            case 'product':
+                return {
+                    name: f('name'), sku: f('sku'), unit: f('unit'),
+                    wholesale_unit: f('wholesale_unit') || null,
+                    unit_size: f('unit_size') === '' ? null : num(f('unit_size')),
+                    category: f('category') || null,
+                    retail_price: num(f('retail_price')),
+                    wholesale_price: num(f('wholesale_price')),
+                    cost_price: num(f('cost_price'))
+                };
+            case 'category':
+                return { name: f('name'), slug: f('slug') || null, description: f('description') || null, is_active: active };
+            case 'unit':
+                return { name: f('name'), code: f('code'), applies_to: f('applies_to'), is_active: active };
+            case 'warehouse':
+                return { name: f('name'), address: f('address') || null, phone: f('phone') || null, is_active: active };
+            case 'location':
+                return { name: f('name'), type: f('type'), warehouse_id: f('warehouse_id') === '' ? null : f('warehouse_id'), is_active: active };
+            case 'vehicle':
+                return {
+                    name: f('name'), plate_number: f('plate_number'),
+                    driver_id: f('driver_id') === '' ? null : f('driver_id'),
+                    driver_name: f('driver_name') || null, driver_phone: f('driver_phone') || null,
+                    is_active: active
+                };
+            default:
+                return {};
+        }
+    }
+
+    function masterEditId(form, resource) {
+        const m = formPath(form).match(new RegExp('^/' + resource + '/([^/]+)$'));
+        return m ? m[1] : null;
+    }
+
+    async function handleMasterForm(form, entity, resource, isEdit) {
+        const snap = await getSnapshot();
+        const canKey = (entity === 'product' || entity === 'category' || entity === 'unit') ? 'manage_products'
+            : (entity === 'warehouse' || entity === 'location') ? 'manage_warehouses' : 'manage_vehicles';
+        if (!snap || !snap.user || !snap.user.can || !snap.user.can[canKey]) {
+            notify('error', 'Offline master data ke liye pehle online login karke snapshot refresh karen.');
+            return;
+        }
+        const fields = masterFields(form, entity);
+        if (!fields.name) { notify('error', 'Name likhna zaroori hai.'); return; }
+        if (entity === 'product' && !fields.unit) { notify('error', 'Unit select karen.'); return; }
+        if (entity === 'vehicle' && !fields.plate_number) { notify('error', 'Plate number zaroori hai.'); return; }
+        if (entity === 'unit' && !fields.code) { notify('error', 'Unit code zaroori hai.'); return; }
+
+        if (!isEdit) {
+            const payload = { ...fields, temp_id: genTempId() };
+            if (entity === 'warehouse' || entity === 'vehicle') payload.temp_location_id = genTempId();
+            await enqueue(entity + '_create', payload, { name: fields.name });
+            notify('success', '✓ ' + fields.name + ' offline save ho gaya — net aane par server par ban jayega.');
+            setTimeout(() => { window.location.href = '/' + resource; }, 700);
+            return;
+        }
+
+        const id = masterEditId(form, resource);
+        if (!id) { notify('error', 'Record pehchana nahi ja saka — online hokar try karen.'); return; }
+        const payload = { ...fields };
+        if (isTempId(id)) {
+            payload.temp_id = id;
+        } else {
+            payload.id = Number(id);
+            payload.base_updated_at = fieldVal(form, '_base_updated_at').trim() || null;
+        }
+        await enqueue(entity + '_update', payload, { name: fields.name });
+        notify('success', '✓ Tabdeeli offline save ho gayi — sync par server se check hogi, farq mila to Admin Review mein jayegi.');
+        setTimeout(() => { window.location.href = '/' + resource; }, 700);
+    }
+
+    async function handleUserCreateForm(form) {
+        const snap = await getSnapshot();
+        if (!snap || !snap.user || !snap.user.can || !snap.user.can.manage_users) {
+            notify('error', 'Offline user banane ke liye pehle online login karke snapshot refresh karen.');
+            return;
+        }
+        const name = fieldVal(form, 'name').trim();
+        const email = fieldVal(form, 'email').trim();
+        const role = fieldVal(form, 'role').trim();
+        if (!name || !email || !role) { notify('error', 'Name, email aur role zaroori hain.'); return; }
+        // Password kabhi queue nahi hota — server temporary password banata hai
+        // aur user pehle login par khud badalta hai.
+        await enqueue('user_create', {
+            temp_id: genTempId(),
+            name, email, role,
+            phone: fieldVal(form, 'phone').trim() || null,
+            vehicle_id: fieldVal(form, 'vehicle_id').trim() === '' ? null : fieldVal(form, 'vehicle_id').trim(),
+            is_active: !!form.querySelector('[name="is_active"]:checked')
+        }, { name });
+        notify('success', '✓ User offline save ho gaya — sync ke baad temporary password screen par milega, note karke user ko dein.');
+        setTimeout(() => { window.location.href = '/users'; }, 700);
+    }
+
+    // Offline bane user ka temporary password — sirf ek dafa dikhta hai.
+    function showTempPasswords(list) {
+        const old = document.getElementById('jt-temp-passwords');
+        if (old) old.remove();
+        const wrap = document.createElement('div');
+        wrap.id = 'jt-temp-passwords';
+        wrap.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(10,37,64,.55);display:flex;align-items:center;justify-content:center;padding:16px;';
+        const rows = list.map((u) =>
+            '<div style="border:1px solid #FDE68A;background:#FFFBEB;border-radius:12px;padding:12px;margin-top:10px;">' +
+            '<div style="font-weight:900;color:#0A2540;">' + esc(u.name) + '</div>' +
+            '<div style="font-size:12px;color:#64748B;">' + esc(u.email) + '</div>' +
+            '<div style="margin-top:6px;font-size:18px;font-weight:900;letter-spacing:1px;color:#B45309;">' + esc(u.password) + '</div>' +
+            '</div>').join('');
+        wrap.innerHTML =
+            '<div style="background:#fff;border-radius:16px;max-width:460px;width:100%;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,.35);">' +
+            '<h3 style="margin:0;font-size:18px;font-weight:900;color:#0A2540;">Naye user ka temporary password</h3>' +
+            '<p style="margin:8px 0 0;font-size:13px;color:#64748B;">Yeh password abhi note karke user ko dein. User pehle login par apna password khud badlega. Yeh screen band hone ke baad password dobara nahi milega.</p>' +
+            rows +
+            '<button type="button" id="jt-temp-passwords-close" style="margin-top:16px;width:100%;padding:12px;border:0;border-radius:12px;background:#0A2540;color:#fff;font-weight:900;cursor:pointer;">Note kar liya — Band karen</button>' +
+            '</div>';
+        document.body.appendChild(wrap);
+        document.getElementById('jt-temp-passwords-close').addEventListener('click', () => wrap.remove());
+    }
+
+    // ---------------------------------------------------------------
+    // Phase 3: offline dashboard numbers + offline estimate reports
+    // ---------------------------------------------------------------
+    function fmtRs(v) {
+        return 'Rs. ' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    }
+
+    function fmtQty(v) {
+        return Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+    }
+
+    function snapshotTimeLabel(snap) {
+        const ts = snap && (snap.server_time || snap.updated_at);
+        if (!ts) return '—';
+        const d = new Date(ts);
+        return isNaN(d.getTime()) ? '—' : d.toLocaleString('en-US', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit' });
+    }
+
+    function statBox(label, value) {
+        return '<div style="background:#fff;border:1px solid #FDE68A;border-radius:12px;padding:10px;"><div style="font-size:11px;color:#92400E;font-weight:700;">' + esc(label) + '</div><div style="font-size:16px;font-weight:900;color:#0A2540;margin-top:2px;">' + esc(value) + '</div></div>';
+    }
+
+    function fillOfflineDashboard(snap) {
+        if (!snap || !snap.dashboard) return;
+        if (!/\/dashboard\/?$/.test(window.location.pathname)) return;
+        const d = snap.dashboard;
+
+        document.querySelectorAll('.adm-kpi-box').forEach((box) => {
+            const labelEl = box.querySelector('.adm-kpi-label') || box.children[0];
+            const valEl = box.querySelector('.adm-kpi-value') || box.children[1];
+            if (!labelEl || !valEl) return;
+            const label = labelEl.textContent.trim().toLowerCase();
+            if (label.indexOf("today's sales") !== -1) valEl.textContent = fmtRs(d.today_sales_total);
+            else if (label.indexOf('cash collected') !== -1) valEl.textContent = fmtRs(d.today_cash);
+            else if (label.indexOf('receivable') !== -1) valEl.textContent = fmtRs(d.total_receivable);
+            else if (label.indexOf('total stock') !== -1) valEl.textContent = fmtQty(d.total_stock_qty) + ' units';
+        });
+
+        if (document.getElementById('jt-offline-dashboard-panel')) return;
+        const panel = document.createElement('div');
+        panel.id = 'jt-offline-dashboard-panel';
+        panel.style.cssText = 'margin-bottom:16px;border:2px solid #F59E0B;background:#FFFBEB;border-radius:16px;padding:16px;';
+        const lowRows = (d.low_stock_items || []).map((i) =>
+            '<tr><td style="padding:4px 8px;font-weight:700;">' + esc(i.product_name) + '</td><td style="padding:4px 8px;">' + esc(i.location_name) + '</td><td style="padding:4px 8px;text-align:right;font-weight:900;color:#B45309;">' + fmtQty(i.quantity) + '</td></tr>').join('');
+        panel.innerHTML =
+            '<div style="font-weight:900;color:#92400E;font-size:15px;">Offline — aakhri sync: ' + esc(snapshotTimeLabel(snap)) + '</div>' +
+            '<div style="font-size:12px;color:#78716C;margin-top:2px;">Neeche wale numbers device ke snapshot se hain. Charts aur tables aakhri online halat dikha rahe hain — sync ke baad sab fresh ho jayega.</div>' +
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px;">' +
+            statBox('Aaj ki sales', fmtRs(d.today_sales_total) + ' (' + (d.today_sales_count || 0) + ')') +
+            statBox('Aaj cash', fmtRs(d.today_cash)) +
+            statBox('Total baqaya', fmtRs(d.total_receivable)) +
+            statBox('Aaj ke kharchay', fmtRs(d.today_expenses_total)) +
+            statBox('Is mahine ki sales', fmtRs(d.month_sales_total)) +
+            statBox('Pending reviews', String(d.pending_reviews_count || 0)) +
+            '</div>' +
+            ((d.low_stock_items || []).length
+                ? '<div style="margin-top:12px;font-weight:900;color:#0A2540;">Low stock (snapshot)</div><table style="width:100%;font-size:13px;border-collapse:collapse;"><tbody>' + lowRows + '</tbody></table>'
+                : '<div style="margin-top:12px;font-size:13px;color:#64748B;">Low stock items nahi hain (snapshot).</div>');
+
+        const hero = document.querySelector('.jt-hero-card');
+        const host = (hero && hero.parentElement) || document.querySelector('.adm-kpi-grid') || document.querySelector('main');
+        if (host && host.parentNode) host.parentNode.insertBefore(panel, host);
+    }
+
+    function renderOfflineReports(snap) {
+        const root = document.getElementById('jt-offline-reports-body');
+        if (!root) return;
+        const loading = document.getElementById('jt-offline-reports-loading');
+        if (!snap || !snap.reports) {
+            if (loading) loading.innerHTML = '<p class="font-black text-[#0A2540]">Offline report ka data mojood nahi</p><p class="text-sm text-slate-500 mt-1">Pehle online hokar ek dafa sync karen, phir offline reports milengi.</p>';
+            return;
+        }
+        if (loading) loading.remove();
+        const r = snap.reports;
+        const stamp = 'Offline Estimate — aakhri sync: ' + snapshotTimeLabel(snap);
+        const note = 'Yeh estimate device ke snapshot se hai. Asal final report sync ke baad server se banti hai.';
+
+        const table = (head, rows) =>
+            '<div style="overflow-x:auto;"><table style="width:100%;font-size:13px;border-collapse:collapse;"><thead><tr>' +
+            head.map((h) => '<th style="text-align:left;padding:8px;border-bottom:2px solid #E2E8F0;color:#0A2540;font-weight:900;">' + esc(h) + '</th>').join('') +
+            '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+
+        const tr = (cells) => '<tr>' + cells.map((c, i) => '<td style="padding:7px 8px;border-bottom:1px solid #F1F5F9;' + (i > 0 ? 'text-align:right;font-weight:700;' : 'font-weight:700;') + '">' + c + '</td>').join('') + '</tr>';
+
+        const card = (title, body) =>
+            '<div class="jt-mo-report-card" style="background:#fff;border:1px solid #E2E8F0;border-radius:16px;padding:18px;margin-bottom:18px;box-shadow:0 8px 24px rgba(10,37,64,.06);">' +
+            '<h3 style="margin:0;font-size:17px;font-weight:900;color:#0A2540;">' + esc(title) + '</h3>' +
+            '<div style="font-size:12px;color:#B45309;font-weight:800;margin:3px 0 2px;">' + esc(stamp) + '</div>' +
+            '<div style="font-size:12px;color:#94A3B8;margin-bottom:10px;">' + esc(note) + '</div>' + body + '</div>';
+
+        const dailyRows = (r.daily_sales || []).map((x) => tr([esc(x.date), fmtRs(x.total), String(x.count), fmtRs(x.cash), fmtRs(x.due)])).join('') || tr(['Koi data nahi', '', '', '', '']);
+        const productRows = (r.product_sales || []).map((x) => tr([esc(x.product_name), fmtQty(x.quantity), fmtRs(x.amount)])).join('') || tr(['Koi data nahi', '', '']);
+        const stockRows = (r.stock_summary || []).map((x) => tr([esc(x.product_name), esc(x.location_name), fmtQty(x.quantity), fmtQty(x.reserved_quantity)])).join('') || tr(['Koi data nahi', '', '', '']);
+        const baqayaRows = (r.baqaya_list || []).map((x) => tr([esc(x.name), esc(x.phone || '—'), fmtRs(x.due)])).join('') || tr(['Kisi ka baqaya nahi', '', '']);
+        const expenseRows = (r.expenses_by_category || []).map((x) => tr([esc(x.category), String(x.count), fmtRs(x.total)])).join('') || tr(['Koi kharcha nahi', '', '']);
+
+        root.innerHTML =
+            card('Daily Sales (aakhri ' + (r.window_days || 30) + ' din)', table(['Tareekh', 'Total', 'Bills', 'Cash', 'Baqaya'], dailyRows)) +
+            card('Product-wise Sales (top items)', table(['Product', 'Quantity', 'Amount'], productRows)) +
+            card('Stock Report', table(['Product', 'Location', 'Quantity', 'Reserved'], stockRows)) +
+            card('Baqaya Report', table(['Customer', 'Phone', 'Baqaya'], baqayaRows)) +
+            card('Expenses Summary (aakhri ' + (r.window_days || 30) + ' din)', table(['Category', 'Entries', 'Total'], expenseRows));
+    }
+
+    // POS mein temp (offline bane) products shamil karein taake foran bik saken.
+    // Stock pehle stock adjustment se aayega — bina stock ke POS add nahi karega.
+    function injectTempProductsToPos(snap) {
+        if (!Array.isArray(window.productsData)) return;
+        const temps = (snap.products || []).filter((p) => isTempId(String(p.id)));
+        if (!temps.length) return;
+        const select = document.getElementById('product_select');
+        temps.forEach((p) => {
+            if (!window.productsData.some((x) => String(x.id) === String(p.id))) {
+                window.productsData.push({
+                    id: p.id, name: p.name, sku: p.sku || '', unit: p.unit,
+                    wholesale_unit: p.wholesale_unit, unit_size: p.unit_size ?? null,
+                    category: p.category || '', retail_price: num(p.retail_price),
+                    wholesale_price: num(p.wholesale_price), stock_by_location: {},
+                    is_offline: true
+                });
+            }
+            if (select && !select.querySelector('option[value="' + p.id + '"]')) {
+                const opt = document.createElement('option');
+                opt.value = p.id;
+                opt.textContent = p.name + (p.sku ? ' (' + p.sku + ')' : '') + ' — Offline';
+                select.appendChild(opt);
+            }
+        });
+        if (window.jQuery && select) window.jQuery(select).trigger('change.select2');
     }
 
     // ---------------------------------------------------------------
@@ -1595,8 +1995,11 @@
         const isAssignment = form.id === 'assign-form';
         const isStockReturn = form.id === 'return-form' && /^\/stock-assignments\/\d+\/return$/.test(path);
         const isStockAdjustment = form.id === 'stock-form' && path === '/stocks';
+        const masterMatch = detectMasterForm(form, path);
+        const isUserCreate = path === '/users' && isCreateForm(form);
         if (!isSale && !isCustomer && !isExpense && !isPayment && !isSupplier && !isPurchase
-            && !isPurchasePayment && !isSaleReturn && !isAssignment && !isStockReturn && !isStockAdjustment) return;
+            && !isPurchasePayment && !isSaleReturn && !isAssignment && !isStockReturn && !isStockAdjustment
+            && !masterMatch && !isUserCreate) return;
 
         e.preventDefault();
         e.stopPropagation();
@@ -1613,7 +2016,26 @@
         else if (isAssignment) handleOfflineAssignment(form);
         else if (isStockReturn) handleOfflineStockReturnForm(form);
         else if (isStockAdjustment) handleOfflineStockAdjustment(form);
+        else if (masterMatch) handleMasterForm(form, masterMatch.entity, masterMatch.resource, masterMatch.isEdit);
+        else if (isUserCreate) handleUserCreateForm(form);
     }, true);
+
+    function detectMasterForm(form, path) {
+        const map = {
+            'product-form': ['product', 'products'],
+            'category-form': ['category', 'categories'],
+            'unit-form': ['unit', 'units'],
+            'warehouse-form': ['warehouse', 'warehouses'],
+            'location-form': ['location', 'locations'],
+            'vehicle-form': ['vehicle', 'vehicles']
+        };
+        const hit = map[form.id];
+        if (!hit) return null;
+        const [entity, resource] = hit;
+        if (path === '/' + resource && isCreateForm(form)) return { entity, resource, isEdit: false };
+        if (new RegExp('^/' + resource + '/[^/]+$').test(path) && !isCreateForm(form)) return { entity, resource, isEdit: true };
+        return null;
+    }
 
     // POS Bluetooth-print path fetch use karta hai: online hote hue bhi
     // network fail ho jaye to sale queue kar dein (plain posts sirf

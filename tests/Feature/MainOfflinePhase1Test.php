@@ -249,7 +249,7 @@ class MainOfflinePhase1Test extends TestCase
             ->getJson(route('offline.bootstrap'))
             ->assertOk()
             ->assertJsonPath('success', true)
-            ->assertJsonPath('snapshot_version', 2)
+            ->assertJsonPath('snapshot_version', 3)
             ->assertJsonPath('tenant.id', $this->tenant->id)
             ->assertJsonPath('user.can.create_sale', true);
 

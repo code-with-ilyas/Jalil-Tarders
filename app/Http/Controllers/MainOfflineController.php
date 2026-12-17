@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Mail\PurchasePaymentMail;
 use App\Mail\SaleInvoiceMail;
+use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Expense;
 use App\Models\Location;
@@ -13,16 +14,20 @@ use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\PurchasePayment;
 use App\Models\Sale;
+use App\Models\SaleItem;
 use App\Models\SaleReturn;
 use App\Models\SaleReturnItem;
 use App\Models\StockAssignment;
 use App\Models\StockMovement;
 use App\Models\Supplier;
+use App\Models\Unit;
 use App\Models\Vehicle;
+use App\Models\Warehouse;
 use App\Models\SiteSetting;
 use App\Models\Stock;
 use App\Models\User;
 use App\Services\CustomerLedgerService;
+use App\Services\MasterDataService;
 use App\Services\PurchaseService;
 use App\Services\SaleReturnService;
 use App\Services\SaleService;
@@ -49,7 +54,7 @@ use Illuminate\Support\Facades\Mail;
  */
 class MainOfflineController extends Controller
 {
-    public const SNAPSHOT_VERSION = 2;
+    public const SNAPSHOT_VERSION = 3;
 
     public const EXPENSE_CATEGORIES = ['Rent', 'Utilities', 'Salary', 'Transport', 'Food', 'Maintenance', 'Marketing', 'Other'];
 
@@ -147,14 +152,27 @@ class MainOfflineController extends Controller
                         'purchase'         => $this->syncPurchase($user, $clientRef, $payload, $clientCreatedAt, $tempIdMap),
                         'purchase_payment' => $this->syncPurchasePayment($user, $clientRef, $payload, $clientCreatedAt),
                         'sale_return'      => $this->syncSaleReturn($user, $clientRef, $payload),
-                        'stock_assignment' => $this->syncStockAssignment($user, $clientRef, $payload, $clientCreatedAt),
+                        'stock_assignment' => $this->syncStockAssignment($user, $clientRef, $payload, $clientCreatedAt, $tempIdMap),
                         'stock_return'     => $this->syncStockReturn($user, $clientRef, $payload),
-                        'stock_adjustment' => $this->syncStockAdjustment($user, $clientRef, $payload),
+                        'stock_adjustment' => $this->syncStockAdjustment($user, $clientRef, $payload, $tempIdMap),
+                        'product_create'   => $this->syncMasterCreate($user, $clientRef, 'product', $payload, $tempIdMap),
+                        'product_update'   => $this->syncMasterUpdate($user, $clientRef, 'product', $payload, $tempIdMap),
+                        'category_create'  => $this->syncMasterCreate($user, $clientRef, 'category', $payload, $tempIdMap),
+                        'category_update'  => $this->syncMasterUpdate($user, $clientRef, 'category', $payload, $tempIdMap),
+                        'unit_create'      => $this->syncMasterCreate($user, $clientRef, 'unit', $payload, $tempIdMap),
+                        'unit_update'      => $this->syncMasterUpdate($user, $clientRef, 'unit', $payload, $tempIdMap),
+                        'warehouse_create' => $this->syncMasterCreate($user, $clientRef, 'warehouse', $payload, $tempIdMap),
+                        'warehouse_update' => $this->syncMasterUpdate($user, $clientRef, 'warehouse', $payload, $tempIdMap),
+                        'location_create'  => $this->syncMasterCreate($user, $clientRef, 'location', $payload, $tempIdMap),
+                        'location_update'  => $this->syncMasterUpdate($user, $clientRef, 'location', $payload, $tempIdMap),
+                        'vehicle_create'   => $this->syncMasterCreate($user, $clientRef, 'vehicle', $payload, $tempIdMap),
+                        'vehicle_update'   => $this->syncMasterUpdate($user, $clientRef, 'vehicle', $payload, $tempIdMap),
+                        'user_create'      => $this->syncUserCreate($user, $clientRef, $payload, $tempIdMap),
                         default            => [
                             'client_ref' => $clientRef,
                             'kind'       => $kind,
                             'status'     => 'error',
-                            'message'    => 'Unknown kind — allowed: sale, payment, customer, expense, supplier, purchase, purchase_payment, sale_return, stock_assignment, stock_return, stock_adjustment.',
+                            'message'    => 'Unknown kind — allowed: sale, payment, customer, expense, supplier, purchase, purchase_payment, sale_return, stock_assignment, stock_return, stock_adjustment, product_create, product_update, category_create, category_update, unit_create, unit_update, warehouse_create, warehouse_update, location_create, location_update, vehicle_create, vehicle_update, user_create.',
                         ],
                     };
                 });
@@ -334,12 +352,19 @@ class MainOfflineController extends Controller
         $canInventory  = $this->canDo($user, 'view stock') && $this->moduleOk($user, 'inventory');
         $canAssignments = $this->canDo($user, 'view assign-stock') && $this->moduleOk($user, 'fleet');
         $needsCatalog  = $canSales || $canInventory || $canAssignments || $canReturns;
+        // Phase 3
+        $canProducts   = $this->canDo($user, 'view products') && $this->moduleOk($user, 'inventory');
+        $canWarehouses = $this->canDo($user, 'view warehouses') && $this->moduleOk($user, 'inventory');
+        $canVehicles   = $this->canDo($user, 'view vehicles') && $this->moduleOk($user, 'fleet');
+        $canUsers      = $this->canDo($user, 'view users') && $this->moduleOk($user, 'users');
+        $canDashboard  = $this->canDo($user, 'view dashboard');
+        $canReports    = $this->canDo($user, 'view reports') && $this->moduleOk($user, 'reports');
 
         $locations = collect();
         $products  = collect();
         $stock     = collect();
 
-        if ($needsCatalog) {
+        if ($needsCatalog || $canWarehouses) {
             $locations = $this->accessibleLocations($user);
             $locationIds = $locations->pluck('id')->all();
 
@@ -353,9 +378,11 @@ class MainOfflineController extends Controller
                     'sku'             => $p->sku,
                     'unit'            => $p->unit,
                     'wholesale_unit'  => $p->wholesale_unit,
+                    'unit_size'       => $p->unit_size !== null ? (float) $p->unit_size : null,
                     'category'        => $p->category,
                     'retail_price'    => (float) $p->retailPrice(),
                     'wholesale_price' => (float) $p->wholesalePrice(),
+                    'updated_at'      => $p->updated_at?->toIso8601String(),
                     // cost_price kabhi snapshot mein nahi jata
                 ])->values();
 
@@ -486,9 +513,8 @@ class MainOfflineController extends Controller
             })->filter(fn ($s) => collect($s['items'])->sum('returnable_qty') > 0)->values();
         }
 
-        if ($canAssignments) {
-            $vehicles = Vehicle::where('is_active', true)
-                ->with(['location:id,name', 'driver:id,name'])
+        if ($canAssignments || $canVehicles) {
+            $vehicles = Vehicle::with(['location:id,name', 'driver:id,name'])
                 ->orderBy('plate_number')
                 ->get()
                 ->map(fn ($v) => [
@@ -497,8 +523,15 @@ class MainOfflineController extends Controller
                     'plate_number'  => $v->plate_number,
                     'location_id'   => $v->location_id,
                     'location_name' => $v->location?->name ?? '',
+                    'driver_id'     => $v->driver_id,
                     'driver_name'   => $v->driver?->name ?? ($v->driver_name ?? ''),
+                    'driver_phone'  => $v->driver_phone ?? '',
+                    'is_active'     => (bool) $v->is_active,
+                    'updated_at'    => $v->updated_at?->toIso8601String(),
                 ])->values();
+        }
+
+        if ($canAssignments) {
 
             // Stock returns ke liye open assignments (100 tak)
             $openAssignments = StockAssignment::with(['items.product', 'vehicle:id,plate_number', 'fromLocation:id,name'])
@@ -540,6 +573,81 @@ class MainOfflineController extends Controller
             })->values();
         }
 
+        // ── Phase 3 snapshot: master data + dashboard + reports ──
+        $categories = collect();
+        $units      = collect();
+        $warehouses = collect();
+        $roles      = collect();
+        $drivers    = collect();
+        $dashboard  = null;
+        $reports    = null;
+
+        if ($canProducts) {
+            $categories = Category::orderBy('name')
+                ->get()
+                ->map(fn ($c) => [
+                    'id'          => $c->id,
+                    'name'        => $c->name,
+                    'slug'        => $c->slug,
+                    'description' => $c->description ?? '',
+                    'is_active'   => (bool) $c->is_active,
+                    'updated_at'  => $c->updated_at?->toIso8601String(),
+                ])->values();
+
+            $units = Unit::orderBy('name')
+                ->get()
+                ->map(fn ($u) => [
+                    'id'         => $u->id,
+                    'name'       => $u->name,
+                    'code'       => $u->code,
+                    'applies_to' => $u->applies_to,
+                    'is_active'  => (bool) $u->is_active,
+                    'updated_at' => $u->updated_at?->toIso8601String(),
+                ])->values();
+        }
+
+        if ($canWarehouses) {
+            $warehouses = Warehouse::with('location:id,name,warehouse_id')
+                ->orderBy('name')
+                ->get()
+                ->map(fn ($w) => [
+                    'id'          => $w->id,
+                    'name'        => $w->name,
+                    'address'     => $w->address ?? '',
+                    'phone'       => $w->phone ?? '',
+                    'is_active'   => (bool) $w->is_active,
+                    'location_id' => $w->location?->id,
+                    'updated_at'  => $w->updated_at?->toIso8601String(),
+                ])->values();
+        }
+
+        if ($canUsers) {
+            $roles = \Spatie\Permission\Models\Role::where(fn ($q) => $q->whereNull('tenant_id')->orWhere('tenant_id', $user->tenant_id))
+                ->where('name', '!=', 'Super Admin')
+                ->orderBy('name')
+                ->get(['id', 'name'])
+                ->map(fn ($r) => ['id' => $r->id, 'name' => $r->name])
+                ->values();
+        }
+
+        if ($canVehicles || $canUsers) {
+            $drivers = User::role('Driver')
+                ->where('tenant_id', $user->tenant_id)
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get(['id', 'name', 'phone'])
+                ->map(fn ($d) => ['id' => $d->id, 'name' => $d->name, 'phone' => $d->phone ?? ''])
+                ->values();
+        }
+
+        if ($canDashboard) {
+            $dashboard = $this->buildDashboardSnapshot($user);
+        }
+
+        if ($canReports) {
+            $reports = $this->buildReportsSnapshot($user);
+        }
+
         return [
             'snapshot_version' => self::SNAPSHOT_VERSION,
             'server_time'      => now()->toIso8601String(),
@@ -575,17 +683,33 @@ class MainOfflineController extends Controller
                     'create_assignment'  => $canAssignments,
                     'stock_return'       => $canAssignments,
                     'stock_adjustment'   => $canInventory,
+                    'manage_products'    => $canProducts,
+                    'manage_warehouses'  => $canWarehouses,
+                    'manage_vehicles'    => $canVehicles,
+                    'manage_users'       => $canUsers,
+                    'view_dashboard'     => $canDashboard,
+                    'view_reports'       => $canReports,
                 ],
             ],
             'locations' => $locations->map(fn ($l) => [
-                'id'        => $l->id,
-                'name'      => $l->name,
-                'type'      => $l->type,
-                'branch_id' => $l->branch_id,
+                'id'           => $l->id,
+                'name'         => $l->name,
+                'type'         => $l->type,
+                'branch_id'    => $l->branch_id,
+                'warehouse_id' => $l->warehouse_id,
+                'is_active'    => (bool) $l->is_active,
+                'updated_at'   => $l->updated_at?->toIso8601String(),
             ])->values(),
             'products'  => $products,
             'stock'     => $stock,
             'customers' => $customers,
+            'categories' => $categories,
+            'units'      => $units,
+            'warehouses' => $warehouses,
+            'roles'      => $roles,
+            'drivers'    => $drivers,
+            'dashboard'  => $dashboard,
+            'reports'    => $reports,
             'suppliers'    => $suppliers,
             'purchases'    => $purchases,
             'recent_sales' => $recentSales,
@@ -600,6 +724,136 @@ class MainOfflineController extends Controller
             'expense_categories'       => $canExpenses ? $expenseCategories : [],
             'expense_payment_methods'  => $canExpenses ? self::EXPENSE_PAYMENT_METHODS : [],
             'payment_methods'          => self::PAYMENT_METHODS,
+        ];
+    }
+
+    // ==========================================
+    // Phase 3: Dashboard + Reports snapshot
+    // ==========================================
+
+    /** DashboardController wale hi formulas (today cash, low stock threshold 10). */
+    private function buildDashboardSnapshot(User $user): array
+    {
+        $today = today();
+        $monthStart = now()->startOfMonth();
+
+        $salesToday = Sale::whereDate('created_at', $today);
+        $todayCash = (float) (clone $salesToday)
+            ->selectRaw('COALESCE(SUM(CASE WHEN paid_amount > total_amount THEN total_amount ELSE paid_amount END), 0) as v')
+            ->value('v');
+
+        $lowStockThreshold = 10;
+        $lowStockItems = Stock::with(['product:id,name', 'location:id,name'])
+            ->where('quantity', '>', 0)
+            ->where('quantity', '<=', $lowStockThreshold)
+            ->orderBy('quantity')
+            ->take(10)
+            ->get()
+            ->map(fn ($s) => [
+                'product_id'    => $s->product_id,
+                'product_name'  => $s->product?->name ?? ('Product #' . $s->product_id),
+                'location_name' => $s->location?->name ?? '',
+                'quantity'      => (float) $s->quantity,
+            ])->values();
+
+        return [
+            'today_sales_total'   => round((float) (clone $salesToday)->sum('total_amount'), 2),
+            'today_sales_count'   => (clone $salesToday)->count(),
+            'today_cash'          => round($todayCash, 2),
+            'today_due'           => round((float) (clone $salesToday)->where('due_amount', '>', 0)->sum('due_amount'), 2),
+            'month_sales_total'   => round((float) Sale::where('created_at', '>=', $monthStart)->sum('total_amount'), 2),
+            'month_sales_count'   => Sale::where('created_at', '>=', $monthStart)->count(),
+            'total_receivable'    => round((float) Sale::where('due_amount', '>', 0)->sum('due_amount'), 2),
+            'today_expenses_total' => round((float) Expense::whereDate('expense_date', $today)->sum('amount'), 2),
+            'today_expenses_count' => Expense::whereDate('expense_date', $today)->count(),
+            'total_stock_qty'     => round((float) Stock::where('quantity', '>', 0)->sum('quantity'), 2),
+            'low_stock_count'     => Stock::where('quantity', '>', 0)->where('quantity', '<=', $lowStockThreshold)->count(),
+            'out_of_stock_count'  => Stock::where('quantity', '<=', 0)->count(),
+            'low_stock_items'     => $lowStockItems,
+            'pending_reviews_count' => OfflineSyncReview::pending()->count(),
+        ];
+    }
+
+    /** Offline estimate reports ka data (30 din window, caps ke sath). */
+    private function buildReportsSnapshot(User $user): array
+    {
+        $from = now()->subDays(29)->startOfDay();
+
+        // Daily sales — SQLite/MySQL dono par chale is liye PHP mein group karein
+        $daily = Sale::where('created_at', '>=', $from)
+            ->get(['created_at', 'total_amount', 'paid_amount', 'due_amount'])
+            ->groupBy(fn ($s) => $s->created_at->toDateString())
+            ->map(fn ($rows, $date) => [
+                'date'  => $date,
+                'total' => round((float) $rows->sum('total_amount'), 2),
+                'count' => $rows->count(),
+                'cash'  => round((float) $rows->sum(fn ($s) => min((float) $s->paid_amount, (float) $s->total_amount)), 2),
+                'due'   => round((float) $rows->sum('due_amount'), 2),
+            ])
+            ->sortBy('date')
+            ->values();
+
+        $productSales = SaleItem::whereHas('sale', fn ($q) => $q->where('created_at', '>=', $from))
+            ->with('product:id,name')
+            ->get()
+            ->groupBy('product_id')
+            ->map(fn ($rows) => [
+                'product_id'   => (int) $rows->first()->product_id,
+                'product_name' => $rows->first()->product?->name ?? ('Product #' . $rows->first()->product_id),
+                'quantity'     => round((float) $rows->sum('quantity'), 2),
+                'amount'       => round((float) $rows->sum('total'), 2),
+            ])
+            ->sortByDesc('amount')
+            ->take(20)
+            ->values();
+
+        $locationIds = $this->accessibleLocations($user)->pluck('id')->all();
+        $stockSummary = Stock::with(['product:id,name', 'location:id,name'])
+            ->whereIn('location_id', $locationIds)
+            ->orderBy('product_id')
+            ->limit(500)
+            ->get()
+            ->map(fn ($s) => [
+                'product_id'    => (int) $s->product_id,
+                'product_name'  => $s->product?->name ?? ('Product #' . $s->product_id),
+                'location_id'   => (int) $s->location_id,
+                'location_name' => $s->location?->name ?? '',
+                'quantity'      => (float) $s->quantity,
+                'reserved_quantity' => (float) $s->reserved_quantity,
+            ])->values();
+
+        $baqayaList = Customer::where('is_active', true)
+            ->withSum('sales', 'due_amount')
+            ->get(['id', 'name', 'phone'])
+            ->map(fn ($c) => [
+                'customer_id' => $c->id,
+                'name'        => $c->name,
+                'phone'       => $c->phone ?? '',
+                'due'         => round((float) ($c->sales_sum_due_amount ?? 0), 2),
+            ])
+            ->filter(fn ($c) => $c['due'] > 0)
+            ->sortByDesc('due')
+            ->take(200)
+            ->values();
+
+        $expensesByCategory = Expense::where('expense_date', '>=', $from->toDateString())
+            ->get(['category', 'amount'])
+            ->groupBy('category')
+            ->map(fn ($rows, $cat) => [
+                'category' => $cat ?: 'Other',
+                'total'    => round((float) $rows->sum('amount'), 2),
+                'count'    => $rows->count(),
+            ])
+            ->sortByDesc('total')
+            ->values();
+
+        return [
+            'window_days'          => 30,
+            'daily_sales'          => $daily,
+            'product_sales'        => $productSales,
+            'stock_summary'        => $stockSummary,
+            'baqaya_list'          => $baqayaList,
+            'expenses_by_category' => $expensesByCategory,
         ];
     }
 
@@ -702,12 +956,13 @@ class MainOfflineController extends Controller
             ];
         }
 
-        // Location (tenant-scoped + accessible)
-        $locationId = $payload['location_id'] ?? null;
-        if (!is_numeric($locationId)) {
-            return $this->errorResult($clientRef, 'sale', 'Location zaroori hai.');
+        // Location (tenant-scoped + accessible; temp location bhi chalegi)
+        [$locationId, $locationError] = app(MasterDataService::class)
+            ->resolveFk($payload['location_id'] ?? null, Location::class, $tempIdMap, 'Location');
+        if ($locationError || !$locationId) {
+            return $this->errorResult($clientRef, 'sale', $locationError ?? 'Location zaroori hai.');
         }
-        $location = Location::find((int) $locationId);
+        $location = Location::find($locationId);
         if (!$location || !$location->is_active) {
             return $this->errorResult($clientRef, 'sale', 'Location nahi mili — dusre account ki location sync nahi ho sakti.');
         }
@@ -724,10 +979,16 @@ class MainOfflineController extends Controller
 
         $items = [];
         foreach ($rawItems as $raw) {
-            if (!is_array($raw) || !is_numeric($raw['product_id'] ?? null)) {
+            if (!is_array($raw)) {
                 return $this->errorResult($clientRef, 'sale', 'Item ka product ghalat hai.');
             }
-            $product = Product::find((int) $raw['product_id']); // tenant scope
+            // Product: real id ya isi batch mein bana temp product
+            [$productId, $productError] = app(MasterDataService::class)
+                ->resolveFk($raw['product_id'] ?? null, Product::class, $tempIdMap, 'Product');
+            if ($productError || !$productId) {
+                return $this->errorResult($clientRef, 'sale', $productError ?? 'Item ka product ghalat hai.');
+            }
+            $product = Product::find($productId); // tenant scope
             if (!$product) {
                 return $this->errorResult($clientRef, 'sale', 'Product nahi mila — dusre account ka product sync nahi ho sakta.');
             }
@@ -1583,7 +1844,7 @@ class MainOfflineController extends Controller
     // ==========================================
     // Op: stock_assignment
     // ==========================================
-    private function syncStockAssignment(User $user, string $clientRef, array $payload, ?Carbon $clientCreatedAt): array
+    private function syncStockAssignment(User $user, string $clientRef, array $payload, ?Carbon $clientCreatedAt, array $tempIdMap = []): array
     {
         if (!$this->canDo($user, 'view assign-stock') || !$this->moduleOk($user, 'fleet')) {
             return $this->errorResult($clientRef, 'stock_assignment', 'Permission denied: stock assign karne ki ijazat nahi hai.');
@@ -1613,20 +1874,22 @@ class MainOfflineController extends Controller
             ];
         }
 
-        $fromLocationId = $payload['from_location_id'] ?? null;
-        if (!is_numeric($fromLocationId)) {
-            return $this->errorResult($clientRef, 'stock_assignment', 'Warehouse location zaroori hai.');
+        [$fromLocationId, $fromError] = app(MasterDataService::class)
+            ->resolveFk($payload['from_location_id'] ?? null, Location::class, $tempIdMap, 'Warehouse location');
+        if ($fromError || !$fromLocationId) {
+            return $this->errorResult($clientRef, 'stock_assignment', $fromError ?? 'Warehouse location zaroori hai.');
         }
-        $fromLocation = Location::find((int) $fromLocationId); // tenant scope
+        $fromLocation = Location::find($fromLocationId); // tenant scope
         if (!$fromLocation || !$fromLocation->is_active) {
             return $this->errorResult($clientRef, 'stock_assignment', 'Warehouse location nahi mili — dusre account ki location sync nahi ho sakti.');
         }
 
-        $vehicleId = $payload['vehicle_id'] ?? null;
-        if (!is_numeric($vehicleId)) {
-            return $this->errorResult($clientRef, 'stock_assignment', 'Vehicle zaroori hai.');
+        [$vehicleId, $vehicleError] = app(MasterDataService::class)
+            ->resolveFk($payload['vehicle_id'] ?? null, Vehicle::class, $tempIdMap, 'Vehicle');
+        if ($vehicleError || !$vehicleId) {
+            return $this->errorResult($clientRef, 'stock_assignment', $vehicleError ?? 'Vehicle zaroori hai.');
         }
-        $vehicle = Vehicle::find((int) $vehicleId); // tenant scope
+        $vehicle = Vehicle::find($vehicleId); // tenant scope
         if (!$vehicle || !$vehicle->is_active) {
             return $this->errorResult($clientRef, 'stock_assignment', 'Vehicle nahi mili — dusre account ki vehicle sync nahi ho sakti.');
         }
@@ -1644,10 +1907,15 @@ class MainOfflineController extends Controller
 
         $items = [];
         foreach ($rawItems as $raw) {
-            if (!is_array($raw) || !is_numeric($raw['product_id'] ?? null)) {
+            if (!is_array($raw)) {
                 return $this->errorResult($clientRef, 'stock_assignment', 'Item ka product ghalat hai.');
             }
-            $product = Product::find((int) $raw['product_id']); // tenant scope
+            [$productId, $productError] = app(MasterDataService::class)
+                ->resolveFk($raw['product_id'] ?? null, Product::class, $tempIdMap, 'Product');
+            if ($productError || !$productId) {
+                return $this->errorResult($clientRef, 'stock_assignment', $productError ?? 'Item ka product ghalat hai.');
+            }
+            $product = Product::find($productId); // tenant scope
             if (!$product) {
                 return $this->errorResult($clientRef, 'stock_assignment', 'Product nahi mila — dusre account ka product sync nahi ho sakta.');
             }
@@ -1841,7 +2109,7 @@ class MainOfflineController extends Controller
     // ==========================================
     // Op: stock_adjustment
     // ==========================================
-    private function syncStockAdjustment(User $user, string $clientRef, array $payload): array
+    private function syncStockAdjustment(User $user, string $clientRef, array $payload, array $tempIdMap = []): array
     {
         if (!$this->canDo($user, 'view stock') || !$this->moduleOk($user, 'inventory')) {
             return $this->errorResult($clientRef, 'stock_adjustment', 'Permission denied: stock adjustment ki ijazat nahi hai.');
@@ -1860,20 +2128,22 @@ class MainOfflineController extends Controller
             ];
         }
 
-        $locationId = $payload['location_id'] ?? null;
-        if (!is_numeric($locationId)) {
-            return $this->errorResult($clientRef, 'stock_adjustment', 'Location zaroori hai.');
+        [$locationId, $locationError] = app(MasterDataService::class)
+            ->resolveFk($payload['location_id'] ?? null, Location::class, $tempIdMap, 'Location');
+        if ($locationError || !$locationId) {
+            return $this->errorResult($clientRef, 'stock_adjustment', $locationError ?? 'Location zaroori hai.');
         }
-        $location = Location::find((int) $locationId); // tenant scope
+        $location = Location::find($locationId); // tenant scope
         if (!$location || !$location->is_active) {
             return $this->errorResult($clientRef, 'stock_adjustment', 'Location nahi mili — dusre account ki location sync nahi ho sakti.');
         }
 
-        $productId = $payload['product_id'] ?? null;
-        if (!is_numeric($productId)) {
-            return $this->errorResult($clientRef, 'stock_adjustment', 'Product zaroori hai.');
+        [$productId, $productError] = app(MasterDataService::class)
+            ->resolveFk($payload['product_id'] ?? null, Product::class, $tempIdMap, 'Product');
+        if ($productError || !$productId) {
+            return $this->errorResult($clientRef, 'stock_adjustment', $productError ?? 'Product zaroori hai.');
         }
-        $product = Product::find((int) $productId); // tenant scope
+        $product = Product::find($productId); // tenant scope
         if (!$product) {
             return $this->errorResult($clientRef, 'stock_adjustment', 'Product nahi mila — dusre account ka product sync nahi ho sakta.');
         }
@@ -1956,6 +2226,360 @@ class MainOfflineController extends Controller
             'message'       => $hasExcess
                 ? 'Adjustment sync ho gaya lekin stock kam tha — farq Admin Review mein gaya hai.'
                 : 'Stock adjustment sync ho gaya.',
+        ];
+    }
+
+    // ==========================================
+    // Phase 3: Master data ops (create/update + conflict review)
+    // ==========================================
+
+    private function masterGateError(User $user, string $entity, string $clientRef, string $kind): ?array
+    {
+        [$permission, $module] = app(MasterDataService::class)->gate($entity);
+        if (!$this->canDo($user, $permission) || !$this->moduleOk($user, $module)) {
+            return $this->errorResult($clientRef, $kind, 'Permission denied: ' . app(MasterDataService::class)->entityLabel($entity) . ' ki ijazat nahi hai.');
+        }
+        return null;
+    }
+
+    private function syncMasterCreate(User $user, string $clientRef, string $entity, array $payload, array &$tempIdMap): array
+    {
+        $kind = $entity . '_create';
+        if ($err = $this->masterGateError($user, $entity, $clientRef, $kind)) {
+            return $err;
+        }
+
+        $service    = app(MasterDataService::class);
+        $modelClass = $service->modelClass($entity);
+        $tempId     = trim((string) ($payload['temp_id'] ?? ''));
+
+        // Dedupe 1: client_ref
+        $existing = $modelClass::where('tenant_id', $user->tenant_id)
+            ->where('client_ref', $clientRef)
+            ->first();
+        if ($existing) {
+            if ($tempId !== '') {
+                $tempIdMap[$tempId] = $existing->id;
+            }
+            return [
+                'client_ref' => $clientRef,
+                'kind'       => $kind,
+                'status'     => 'duplicate',
+                'temp_id'    => $tempId !== '' ? $tempId : null,
+                'server_id'  => $existing->id,
+                'message'    => $service->entityLabel($entity) . ' pehle sync ho chuka hai.',
+            ];
+        }
+
+        [$fields, $error] = $service->normalizeFields($entity, $payload, $user, $tempIdMap, false);
+        if ($error) {
+            return $this->errorResult($clientRef, $kind, $error);
+        }
+
+        // Dedupe 2: natural key (online uniqueness mirror)
+        $natural = $service->findNaturalDuplicate($entity, $fields);
+        if ($natural) {
+            if ($tempId !== '') {
+                $tempIdMap[$tempId] = $natural->id;
+            }
+            return [
+                'client_ref' => $clientRef,
+                'kind'       => $kind,
+                'status'     => 'duplicate',
+                'temp_id'    => $tempId !== '' ? $tempId : null,
+                'server_id'  => $natural->id,
+                'message'    => $service->entityLabel($entity) . ' pehle mojood hai — wahi record istemal hoga.',
+            ];
+        }
+
+        try {
+            $model = $service->create($entity, $fields, $clientRef);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return $this->errorResult($clientRef, $kind, collect($e->errors())->flatten()->first() ?? 'Validation error.');
+        } catch (QueryException $e) {
+            $dup = $modelClass::where('tenant_id', $user->tenant_id)
+                ->where('client_ref', $clientRef)
+                ->first();
+            if ($dup) {
+                if ($tempId !== '') {
+                    $tempIdMap[$tempId] = $dup->id;
+                }
+                return [
+                    'client_ref' => $clientRef,
+                    'kind'       => $kind,
+                    'status'     => 'duplicate',
+                    'temp_id'    => $tempId !== '' ? $tempId : null,
+                    'server_id'  => $dup->id,
+                    'message'    => $service->entityLabel($entity) . ' pehle sync ho chuka hai.',
+                ];
+            }
+            throw $e;
+        }
+
+        if ($tempId !== '') {
+            $tempIdMap[$tempId] = $model->id;
+        }
+
+        return [
+            'client_ref' => $clientRef,
+            'kind'       => $kind,
+            'status'     => 'synced',
+            'temp_id'    => $tempId !== '' ? $tempId : null,
+            'server_id'  => $model->id,
+            'message'    => $service->entityLabel($entity) . ' sync ho gaya.',
+        ];
+    }
+
+    private function syncMasterUpdate(User $user, string $clientRef, string $entity, array $payload, array $tempIdMap): array
+    {
+        $kind = $entity . '_update';
+        if ($err = $this->masterGateError($user, $entity, $clientRef, $kind)) {
+            return $err;
+        }
+
+        $service    = app(MasterDataService::class);
+        $modelClass = $service->modelClass($entity);
+
+        // Record resolve: real id ya isi batch mein bana temp record
+        $model = null;
+        $viaTemp = false;
+        $rawId = $payload['id'] ?? null;
+        if (is_numeric($rawId) && (int) $rawId > 0) {
+            $model = $modelClass::find((int) $rawId); // tenant scope
+        } else {
+            $tempId = trim((string) ($payload['temp_id'] ?? (is_string($rawId) ? $rawId : '')));
+            if ($tempId !== '' && isset($tempIdMap[$tempId])) {
+                $model = $modelClass::find((int) $tempIdMap[$tempId]);
+                $viaTemp = $model !== null;
+            }
+        }
+        if (!$model) {
+            return $this->errorResult($clientRef, $kind, $service->entityLabel($entity) . ' nahi mila — dusre account ka record sync nahi ho sakta.');
+        }
+
+        [$fields, $error] = $service->normalizeFields($entity, $payload, $user, $tempIdMap, true);
+        if ($error) {
+            return $this->errorResult($clientRef, $kind, $error);
+        }
+
+        if ($uniqueErr = $service->uniqueError($entity, $fields, $model->id)) {
+            return $this->errorResult($clientRef, $kind, $uniqueErr);
+        }
+
+        // Version check: temp record (isi batch mein bana) par check nahi —
+        // wahi device dono ops ka author hai. Warna base_updated_at lazmi hai.
+        if (!$viaTemp) {
+            $baseRaw = trim((string) ($payload['base_updated_at'] ?? ''));
+            if ($baseRaw === '') {
+                return $this->errorResult($clientRef, $kind, 'Record ka version maloom nahi — pehle online sync/refresh karke phir tabdeeli karein.');
+            }
+            try {
+                $base = Carbon::parse($baseRaw);
+            } catch (\Throwable) {
+                return $this->errorResult($clientRef, $kind, 'Record ka version ghalat hai.');
+            }
+
+            $serverUpdatedAt = $model->updated_at;
+            $sameVersion = $serverUpdatedAt !== null
+                && $base->copy()->startOfSecond()->equalTo($serverUpdatedAt->copy()->startOfSecond());
+
+            if (!$sameVersion) {
+                // Server record badal chuka hai — overwrite nahi, conflict review
+                $diff = $service->diffFields($entity, $model, $fields);
+                if (count($diff) === 0) {
+                    return [
+                        'client_ref' => $clientRef,
+                        'kind'       => $kind,
+                        'status'     => 'synced',
+                        'server_id'  => $model->id,
+                        'message'    => 'Tabdeeli server par pehle se mojood hai — koi farq nahi.',
+                    ];
+                }
+
+                OfflineSyncReview::create([
+                    'type'           => OfflineSyncReview::TYPE_MASTER_CONFLICT,
+                    'reference_type' => $modelClass,
+                    'reference_id'   => $model->id,
+                    'product_id'     => $entity === 'product' ? $model->id : null,
+                    'payload'        => [
+                        'entity'            => $entity,
+                        'entity_id'         => $model->id,
+                        'entity_label'      => $service->recordLabel($entity, $model),
+                        'fields'            => $diff,
+                        'base_updated_at'   => $base->toIso8601String(),
+                        'server_updated_at' => $serverUpdatedAt?->toIso8601String(),
+                        'client_ref'        => $clientRef,
+                        'synced_by'         => $user->id,
+                        'synced_by_name'    => $user->name,
+                    ],
+                    'status'         => OfflineSyncReview::STATUS_PENDING,
+                ]);
+
+                return [
+                    'client_ref' => $clientRef,
+                    'kind'       => $kind,
+                    'status'     => 'review',
+                    'server_id'  => $model->id,
+                    'message'    => 'Server par ye record pehle badal chuka hai — aap ki tabdeeli Admin Review mein gayi hai, server wali value abhi mehfooz hai.',
+                ];
+            }
+        }
+
+        try {
+            $service->applyUpdate($entity, $model, $fields);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return $this->errorResult($clientRef, $kind, collect($e->errors())->flatten()->first() ?? 'Validation error.');
+        }
+
+        return [
+            'client_ref' => $clientRef,
+            'kind'       => $kind,
+            'status'     => 'synced',
+            'server_id'  => $model->id,
+            'message'    => $service->entityLabel($entity) . ' update sync ho gaya.',
+        ];
+    }
+
+    // ==========================================
+    // Op: user_create (Phase 3 — temp password server par banta hai)
+    // ==========================================
+    private function syncUserCreate(User $user, string $clientRef, array $payload, array &$tempIdMap): array
+    {
+        if (!$this->canDo($user, 'view users') || !$this->moduleOk($user, 'users')) {
+            return $this->errorResult($clientRef, 'user_create', 'Permission denied: user banane ki ijazat nahi hai.');
+        }
+
+        $tempId = trim((string) ($payload['temp_id'] ?? ''));
+
+        $existing = User::where('client_ref', $clientRef)->first();
+        if ($existing) {
+            if ($tempId !== '') {
+                $tempIdMap[$tempId] = $existing->id;
+            }
+            return [
+                'client_ref' => $clientRef,
+                'kind'       => 'user_create',
+                'status'     => 'duplicate',
+                'temp_id'    => $tempId !== '' ? $tempId : null,
+                'server_id'  => $existing->id,
+                'message'    => 'User pehle sync ho chuka hai.',
+            ];
+        }
+
+        $name  = trim((string) ($payload['name'] ?? ''));
+        $email = trim((string) ($payload['email'] ?? ''));
+        $phone = trim((string) ($payload['phone'] ?? '')) ?: null;
+        $role  = trim((string) ($payload['role'] ?? ''));
+
+        if ($name === '' || mb_strlen($name) > 255) {
+            return $this->errorResult($clientRef, 'user_create', 'User ka naam zaroori hai (max 255).');
+        }
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return $this->errorResult($clientRef, 'user_create', 'User email ghalat hai.');
+        }
+        if ($phone !== null && mb_strlen($phone) > 30) {
+            return $this->errorResult($clientRef, 'user_create', 'Phone number bohat lamba hai.');
+        }
+        if ($role === '' || $role === 'Super Admin') {
+            return $this->errorResult($clientRef, 'user_create', 'Role ghalat hai.');
+        }
+
+        // Role tenant-visible hona chahiye (UserController::visibleRoleRule mirror)
+        $roleExists = \Spatie\Permission\Models\Role::where('name', $role)
+            ->where(fn ($q) => $q->whereNull('tenant_id')->orWhere('tenant_id', $user->tenant_id))
+            ->exists();
+        if (!$roleExists) {
+            return $this->errorResult($clientRef, 'user_create', 'Role nahi mila — dusre account ka role sync nahi ho sakta.');
+        }
+
+        // Email global unique hai (online rule)
+        $emailUser = User::where('email', $email)->first();
+        if ($emailUser) {
+            if ((int) $emailUser->tenant_id === (int) $user->tenant_id) {
+                if ($tempId !== '') {
+                    $tempIdMap[$tempId] = $emailUser->id;
+                }
+                return [
+                    'client_ref' => $clientRef,
+                    'kind'       => 'user_create',
+                    'status'     => 'duplicate',
+                    'temp_id'    => $tempId !== '' ? $tempId : null,
+                    'server_id'  => $emailUser->id,
+                    'message'    => 'Is email ka user pehle mojood hai — wahi user istemal hoga.',
+                ];
+            }
+            return $this->errorResult($clientRef, 'user_create', 'Yeh email pehle se istemal mein hai.');
+        }
+
+        // Optional vehicle (Driver role ke liye) — temp vehicle bhi chalega
+        [$vehicleId, $vehicleError] = app(MasterDataService::class)
+            ->resolveFk($payload['vehicle_id'] ?? null, Vehicle::class, $tempIdMap, 'Vehicle');
+        if ($vehicleError) {
+            return $this->errorResult($clientRef, 'user_create', $vehicleError);
+        }
+
+        // Temporary password SERVER par banta hai — device par kabhi
+        // plaintext password queue nahi hota. Pehle login par badalna lazmi.
+        $tempPassword = \Illuminate\Support\Str::password(12, letters: true, numbers: true, symbols: false);
+
+        try {
+            $newUser = User::create([
+                'tenant_id'            => $user->tenant_id,
+                'branch_id'            => $user->branch_id,
+                'name'                 => $name,
+                'email'                => $email,
+                'phone'                => $phone,
+                'password'             => \Illuminate\Support\Facades\Hash::make($tempPassword),
+                'is_driver'            => $role === 'Driver',
+                'is_active'            => true,
+                'client_ref'           => $clientRef,
+                'must_change_password' => true,
+            ]);
+        } catch (QueryException $e) {
+            $dup = User::where('client_ref', $clientRef)->first();
+            if ($dup) {
+                if ($tempId !== '') {
+                    $tempIdMap[$tempId] = $dup->id;
+                }
+                return [
+                    'client_ref' => $clientRef,
+                    'kind'       => 'user_create',
+                    'status'     => 'duplicate',
+                    'temp_id'    => $tempId !== '' ? $tempId : null,
+                    'server_id'  => $dup->id,
+                    'message'    => 'User pehle sync ho chuka hai.',
+                ];
+            }
+            throw $e;
+        }
+
+        $newUser->assignRole($role);
+
+        if ($role === 'Driver' && $vehicleId) {
+            $vehicle = Vehicle::find($vehicleId);
+            if ($vehicle) {
+                $vehicle->update([
+                    'driver_id'    => $newUser->id,
+                    'driver_name'  => $newUser->name,
+                    'driver_phone' => $newUser->phone ?: $vehicle->driver_phone,
+                ]);
+            }
+        }
+
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+
+        if ($tempId !== '') {
+            $tempIdMap[$tempId] = $newUser->id;
+        }
+
+        return [
+            'client_ref'    => $clientRef,
+            'kind'          => 'user_create',
+            'status'        => 'synced',
+            'temp_id'       => $tempId !== '' ? $tempId : null,
+            'server_id'     => $newUser->id,
+            'temp_password' => $tempPassword,
+            'message'       => 'User ban gaya hai. Temporary password user ko bata dein — pehle login par password badalna lazmi hoga.',
         ];
     }
 

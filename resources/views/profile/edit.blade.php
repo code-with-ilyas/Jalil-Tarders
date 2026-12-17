@@ -43,6 +43,11 @@
                 ← Dashboard
             </a>
         </div>
+        @if($user->must_change_password)
+            <div class="mt-4 bg-red-50 border-l-4 border-[#E11D2E] text-red-800 px-4 py-3 rounded-lg font-bold text-sm">
+                Aap ka account temporary password ke sath bana hai. System istemal karne se pehle neeche <strong>Update Password</strong> se apna password badlein.
+            </div>
+        @endif
     </x-slot>
 
     @push('styles')

@@ -18,7 +18,8 @@ class Vehicle extends Model
         'plate_number', 
         'driver_name', 
         'driver_phone', 
-        'location_id', 
+        'location_id',
+        'client_ref',
         'is_active'
     ];
 

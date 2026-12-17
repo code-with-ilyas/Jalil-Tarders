@@ -37,6 +37,7 @@
                           onsubmit="if(!this.unit.value || !this.wholesale_unit.value){ alert('Please search and select both Retail and Wholesale units.'); return false; }">
                         @csrf
                         @method('PUT')
+                        <input type="hidden" name="_base_updated_at" value="{{ $product->updated_at?->toIso8601String() }}">
 
                         {{-- Row 1: Name + SKU --}}
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">

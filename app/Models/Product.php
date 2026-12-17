@@ -20,6 +20,7 @@ class Product extends Model
         'unit_size',
         'category',
         'cost_price',
+        'client_ref',
         'is_active'
     ];
 

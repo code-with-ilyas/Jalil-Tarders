@@ -18,6 +18,7 @@ class Category extends Model
         'name',
         'slug',
         'description',
+        'client_ref',
         'is_active',
     ];
 

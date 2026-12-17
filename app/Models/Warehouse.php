@@ -10,7 +10,7 @@ class Warehouse extends Model
 {
     use HasFactory, BelongsToTenant;
 
-    protected $fillable = ['tenant_id', 'branch_id', 'name', 'address', 'phone', 'is_active'];
+    protected $fillable = ['tenant_id', 'branch_id', 'name', 'address', 'phone', 'client_ref', 'is_active'];
 
     // Ek warehouse ki ek location hoti hai (stock ke liye)
     public function location()

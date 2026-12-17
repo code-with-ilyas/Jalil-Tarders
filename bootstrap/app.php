@@ -20,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant.active'      => \App\Http\Middleware\EnsureTenantActive::class,
             'station.access'     => \App\Http\Middleware\EnsureStationAccess::class,
             'portal.security'    => \App\Http\Middleware\EnsurePortalSecurityCode::class,
+            'password.changed'   => \App\Http\Middleware\EnsurePasswordChanged::class,
             'role'               => \Spatie\Permission\Middleware\RoleMiddleware::class,
             'permission'         => \Spatie\Permission\Middleware\PermissionMiddleware::class,
             'role_or_permission' => \Spatie\Permission\Middleware\RoleOrPermissionMiddleware::class,

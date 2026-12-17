@@ -10,7 +10,7 @@ class Location extends Model
 {
     use HasFactory, BelongsToTenant;
 
-    protected $fillable = ['tenant_id', 'branch_id', 'name', 'type', 'warehouse_id', 'is_active'];
+    protected $fillable = ['tenant_id', 'branch_id', 'name', 'type', 'warehouse_id', 'client_ref', 'is_active'];
 
     // Agar location warehouse hai to uski details
     public function warehouse()

@@ -35,6 +35,7 @@
                     <form id="unit-form" method="POST" action="{{ route('units.update', $unit) }}" class="space-y-5">
                         @csrf
                         @method('PUT')
+                        <input type="hidden" name="_base_updated_at" value="{{ $unit->updated_at?->toIso8601String() }}">
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
