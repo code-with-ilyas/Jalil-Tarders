@@ -25,8 +25,8 @@
     const DB_VERSION = 1;
     const STORE_SNAP = 'snapshot';
     const STORE_QUEUE = 'queue';
-    const KIND_ORDER = { customer: 0, sale: 1, payment: 2, expense: 3 };
-    const WARM_PAGES = ['/dashboard', '/sales/create', '/sales', '/payments/create', '/payments', '/customers', '/customers/create', '/expenses/create', '/expenses', '/offline-reviews'];
+    const KIND_ORDER = { supplier: 0, customer: 0, purchase: 1, sale: 2, sale_return: 3, purchase_payment: 4, stock_assignment: 5, stock_return: 6, stock_adjustment: 7, payment: 8, expense: 9 };
+    const WARM_PAGES = ['/dashboard', '/sales/create', '/sales', '/payments/create', '/payments', '/customers', '/customers/create', '/expenses/create', '/expenses', '/offline-reviews', '/purchases/create', '/purchases', '/suppliers/create', '/suppliers', '/sale-returns/create', '/sale-returns', '/stock-assignments/create', '/stock-assignments', '/stocks/create', '/stocks'];
 
     let dbPromise = null;
     let isSyncing = false;
@@ -209,46 +209,223 @@
         return Math.max(0, total - num(payload.discount));
     }
 
+    // Snapshot data par aik pending op ka local asar lagayein taake offline
+    // stock/due/returnable counts durust rahen (saveBootstrap + enqueue dono
+    // yahi helper istemal karte hain).
+    function adjustStockRow(data, productId, locationId, delta) {
+        if (!Array.isArray(data.stock)) data.stock = [];
+        let row = data.stock.find((s) => Number(s.product_id) === Number(productId) && Number(s.location_id) === Number(locationId));
+        if (!row) {
+            if (delta <= 0) return;
+            row = { product_id: Number(productId), location_id: Number(locationId), quantity: 0, reserved_quantity: 0, available_quantity: 0 };
+            data.stock.push(row);
+        }
+        row.quantity = Math.max(0, num(row.quantity) + delta);
+        row.available_quantity = Math.max(0, num(row.available_quantity) + delta);
+    }
+
+    function findSnapshotSupplier(suppliers, payload) {
+        const raw = payload.supplier_id;
+        if (raw !== undefined && raw !== null && raw !== '') {
+            return suppliers.find((x) => String(x.id) === String(raw)) || null;
+        }
+        if (payload.temp_supplier_id) {
+            return suppliers.find((x) => String(x.id) === String(payload.temp_supplier_id) || String(x.temp_id || '') === String(payload.temp_supplier_id)) || null;
+        }
+        return null;
+    }
+
+    function purchaseTotalOf(payload) {
+        let total = 0;
+        (payload.items || []).forEach((it) => { total += num(it.quantity) * num(it.unit_price); });
+        return Math.round(total * 100) / 100;
+    }
+
+    function applyOpToSnapshotData(data, op) {
+        if (!op || !op.payload) return;
+        const p = op.payload;
+        data.stock = data.stock || [];
+        data.customers = data.customers || [];
+        data.suppliers = data.suppliers || [];
+        data.purchases = data.purchases || [];
+        data.recent_sales = data.recent_sales || [];
+        data.assignments = data.assignments || [];
+
+        if (op.kind === 'sale') {
+            (p.items || []).forEach((it) => adjustStockRow(data, it.product_id, p.location_id, -num(it.quantity)));
+            const cust = findSnapshotCustomer(data.customers, p);
+            if (cust) cust.due = Math.max(0, num(cust.due) + Math.max(0, saleTotalOf(p) - num(p.paid_amount)));
+            // Offline sale ko returns panel ke liye recent_sales mein bhi rakhein
+            if (!data.recent_sales.some((x) => x.client_ref === op.client_ref)) {
+                const prodName = (pid) => {
+                    const prod = (data.products || []).find((x) => Number(x.id) === Number(pid));
+                    return prod ? prod.name : ('Product #' + pid);
+                };
+                data.recent_sales.unshift({
+                    id: null,
+                    client_ref: op.client_ref,
+                    invoice_no: 'Offline Sale',
+                    customer_id: p.customer_id || null,
+                    customer_name: (op.summary && op.summary.customer_name) || 'Walk-in Customer',
+                    location_id: p.location_id,
+                    sale_date: new Date(op.created_at || Date.now()).toISOString().slice(0, 10),
+                    total: saleTotalOf(p),
+                    paid: num(p.paid_amount),
+                    due: Math.max(0, saleTotalOf(p) - num(p.paid_amount)),
+                    is_offline: true,
+                    items: (p.items || []).map((it) => ({
+                        sale_item_id: null,
+                        product_id: Number(it.product_id),
+                        product_name: prodName(it.product_id),
+                        quantity: num(it.quantity),
+                        unit_price: num(it.unit_price),
+                        returned_qty: 0,
+                        returnable_qty: num(it.quantity)
+                    }))
+                });
+            }
+        } else if (op.kind === 'payment') {
+            const cust = findSnapshotCustomer(data.customers, p);
+            if (cust) cust.due = Math.max(0, num(cust.due) - num(p.amount));
+        } else if (op.kind === 'customer') {
+            if (!data.customers.some((c) => String(c.id) === String(p.temp_id))) {
+                data.customers.unshift({
+                    id: p.temp_id, temp_id: p.temp_id, name: p.name, phone: p.phone || '',
+                    email: p.email || '', type: p.type || 'retail', address: p.address || '',
+                    area: p.area || '', due: 0, is_offline: true
+                });
+            }
+        } else if (op.kind === 'supplier') {
+            if (!data.suppliers.some((x) => String(x.id) === String(p.temp_id))) {
+                data.suppliers.unshift({
+                    id: p.temp_id, temp_id: p.temp_id, name: p.name,
+                    company_name: p.company_name || '', phone: p.phone || '',
+                    email: p.email || '', due: 0, is_offline: true
+                });
+            }
+        } else if (op.kind === 'purchase') {
+            const total = purchaseTotalOf(p);
+            const paid = num(p.paid_amount);
+            const sup = findSnapshotSupplier(data.suppliers, p);
+            if (sup) sup.due = Math.max(0, num(sup.due) + Math.max(0, total - paid));
+            if (!data.purchases.some((x) => x.client_ref === op.client_ref)) {
+                data.purchases.unshift({
+                    id: null,
+                    client_ref: op.client_ref,
+                    purchase_no: 'Offline Purchase',
+                    supplier_id: sup ? sup.id : (p.supplier_id || null),
+                    supplier_name: sup ? sup.name : ((op.summary && op.summary.supplier_name) || ''),
+                    purchase_date: p.purchase_date || new Date(op.created_at || Date.now()).toISOString().slice(0, 10),
+                    total, paid, due: Math.max(0, total - paid),
+                    items_summary: (p.items || []).map((it) => it.quantity + ' ' + it.product_name).join(', '),
+                    is_offline: true
+                });
+            }
+        } else if (op.kind === 'purchase_payment') {
+            const pur = data.purchases.find((x) =>
+                (p.purchase_id && Number(x.id) === Number(p.purchase_id)) ||
+                (p.purchase_client_ref && x.client_ref === p.purchase_client_ref));
+            if (pur) {
+                pur.paid = num(pur.paid) + num(p.amount);
+                pur.due = Math.max(0, num(pur.due) - num(p.amount));
+                const sup = data.suppliers.find((x) => String(x.id) === String(pur.supplier_id));
+                if (sup) sup.due = Math.max(0, num(sup.due) - num(p.amount));
+            }
+        } else if (op.kind === 'sale_return') {
+            const sale = data.recent_sales.find((x) =>
+                (p.sale_id && Number(x.id) === Number(p.sale_id)) ||
+                (p.sale_client_ref && x.client_ref === p.sale_client_ref));
+            if (sale) {
+                (p.items || []).forEach((it) => {
+                    const sItem = sale.items.find((i) =>
+                        (it.sale_item_id && Number(i.sale_item_id) === Number(it.sale_item_id)) ||
+                        Number(i.product_id) === Number(it.product_id));
+                    if (sItem) {
+                        const take = Math.min(num(it.quantity), num(sItem.returnable_qty));
+                        sItem.returned_qty = num(sItem.returned_qty) + take;
+                        sItem.returnable_qty = Math.max(0, num(sItem.returnable_qty) - take);
+                        adjustStockRow(data, sItem.product_id, sale.location_id, take);
+                        sale.due = Math.max(0, num(sale.due) - take * num(sItem.unit_price));
+                    }
+                });
+            }
+        } else if (op.kind === 'stock_assignment') {
+            const vehicle = (data.vehicles || []).find((v) => Number(v.id) === Number(p.vehicle_id));
+            const toLoc = vehicle ? vehicle.location_id : null;
+            (p.items || []).forEach((it) => {
+                adjustStockRow(data, it.product_id, p.from_location_id, -num(it.quantity));
+                if (toLoc) adjustStockRow(data, it.product_id, toLoc, num(it.quantity));
+            });
+            if (!data.assignments.some((a) => a.client_ref === op.client_ref)) {
+                const prodName = (pid) => {
+                    const prod = (data.products || []).find((x) => Number(x.id) === Number(pid));
+                    return prod ? prod.name : ('Product #' + pid);
+                };
+                data.assignments.unshift({
+                    id: null,
+                    client_ref: op.client_ref,
+                    assignment_no: 'Offline Assignment',
+                    from_location_id: p.from_location_id,
+                    from_name: '',
+                    to_location_id: toLoc,
+                    vehicle_id: p.vehicle_id,
+                    vehicle_plate: vehicle ? vehicle.plate_number : '',
+                    status: 'completed',
+                    is_offline: true,
+                    items: (p.items || []).map((it) => ({
+                        assignment_item_id: null,
+                        product_id: Number(it.product_id),
+                        product_name: prodName(it.product_id),
+                        quantity: num(it.quantity),
+                        returned_quantity: 0,
+                        remaining: num(it.quantity),
+                        on_vehicle: num(it.quantity),
+                        returnable: num(it.quantity)
+                    }))
+                });
+            }
+        } else if (op.kind === 'stock_return') {
+            const asg = data.assignments.find((a) =>
+                (p.assignment_id && Number(a.id) === Number(p.assignment_id)) ||
+                (p.assignment_client_ref && a.client_ref === p.assignment_client_ref));
+            if (asg) {
+                (p.items || []).forEach((it) => {
+                    const aItem = asg.items.find((i) =>
+                        (it.assignment_item_id && Number(i.assignment_item_id) === Number(it.assignment_item_id)) ||
+                        Number(i.product_id) === Number(it.product_id));
+                    if (aItem) {
+                        const take = Math.min(num(it.quantity), num(aItem.returnable));
+                        aItem.returnable = Math.max(0, num(aItem.returnable) - take);
+                        aItem.on_vehicle = Math.max(0, num(aItem.on_vehicle) - take);
+                        aItem.returned_quantity = num(aItem.returned_quantity) + take;
+                        adjustStockRow(data, aItem.product_id, asg.to_location_id, -take);
+                        adjustStockRow(data, aItem.product_id, asg.from_location_id, take);
+                    }
+                });
+            }
+        } else if (op.kind === 'stock_adjustment') {
+            adjustStockRow(data, p.product_id, p.location_id, p.type === 'manual_in' ? num(p.quantity) : -num(p.quantity));
+        }
+    }
+
     // Server snapshot ko pending ops ke hisaab se local adjust karke save karein
-    // taake offline stock/due counts durust rahen (driver pattern).
     async function saveBootstrap(data) {
         if (!data || typeof data !== 'object') return;
         if (data.csrf_token) setCsrfToken(data.csrf_token);
 
         const pending = ownPending(await getPending());
-        const stock = Array.isArray(data.stock) ? data.stock.map((s) => ({ ...s })) : [];
-        const customers = Array.isArray(data.customers) ? data.customers.map((c) => ({ ...c })) : [];
+        const snapData = {
+            products: data.products || [],
+            vehicles: data.vehicles || [],
+            stock: Array.isArray(data.stock) ? data.stock.map((s) => ({ ...s })) : [],
+            customers: Array.isArray(data.customers) ? data.customers.map((c) => ({ ...c })) : [],
+            suppliers: Array.isArray(data.suppliers) ? data.suppliers.map((x) => ({ ...x })) : [],
+            purchases: Array.isArray(data.purchases) ? data.purchases.map((x) => ({ ...x })) : [],
+            recent_sales: Array.isArray(data.recent_sales) ? data.recent_sales.map((x) => ({ ...x, items: (x.items || []).map((i) => ({ ...i })) })) : [],
+            assignments: Array.isArray(data.assignments) ? data.assignments.map((x) => ({ ...x, items: (x.items || []).map((i) => ({ ...i })) })) : []
+        };
 
-        pending.forEach((op) => {
-            if (op.kind === 'sale' && op.payload) {
-                (op.payload.items || []).forEach((it) => {
-                    const row = stock.find((s) => Number(s.product_id) === Number(it.product_id) && Number(s.location_id) === Number(op.payload.location_id));
-                    if (row) {
-                        row.quantity = Math.max(0, num(row.quantity) - num(it.quantity));
-                        row.available_quantity = Math.max(0, num(row.available_quantity) - num(it.quantity));
-                    }
-                });
-                const dueAdd = Math.max(0, saleTotalOf(op.payload) - num(op.payload.paid_amount));
-                const cust = findSnapshotCustomer(customers, op.payload);
-                if (cust) cust.due = Math.max(0, num(cust.due) + dueAdd);
-            } else if (op.kind === 'payment' && op.payload) {
-                const cust = findSnapshotCustomer(customers, op.payload);
-                if (cust) cust.due = Math.max(0, num(cust.due) - num(op.payload.amount));
-            } else if (op.kind === 'customer' && op.payload) {
-                customers.unshift({
-                    id: op.payload.temp_id,
-                    temp_id: op.payload.temp_id,
-                    name: op.payload.name,
-                    phone: op.payload.phone || '',
-                    email: op.payload.email || '',
-                    type: op.payload.type || 'retail',
-                    address: op.payload.address || '',
-                    area: op.payload.area || '',
-                    due: 0,
-                    is_offline: true
-                });
-            }
-        });
+        pending.forEach((op) => applyOpToSnapshotData(snapData, op));
 
         await idbPut(STORE_SNAP, {
             key: 'active',
@@ -257,16 +434,22 @@
             tenant: data.tenant || null,
             user: data.user || null,
             locations: data.locations || [],
-            products: data.products || [],
-            stock,
-            customers,
+            products: snapData.products,
+            stock: snapData.stock,
+            customers: snapData.customers,
+            suppliers: snapData.suppliers,
+            purchases: snapData.purchases,
+            recent_sales: snapData.recent_sales,
+            vehicles: snapData.vehicles,
+            assignments: snapData.assignments,
             expense_categories: data.expense_categories || [],
             expense_payment_methods: data.expense_payment_methods || [],
             payment_methods: data.payment_methods || [],
+            purchase_payment_methods: data.purchase_payment_methods || [],
             updated_at: Date.now()
         });
         snapshotReady = true;
-        window.dispatchEvent(new CustomEvent('jt-main-bootstrap-updated', { detail: { stock, customers } }));
+        window.dispatchEvent(new CustomEvent('jt-main-bootstrap-updated', { detail: { stock: snapData.stock, customers: snapData.customers } }));
     }
 
     function findSnapshotCustomer(customers, payload) {
@@ -309,32 +492,18 @@
             user_id: USER_ID
         };
         await idbPut(STORE_QUEUE, entry);
-        if (kind === 'sale') {
-            await applyLocalSaleDeduction(payload);
-            applyStockToPos();
-        } else if (kind === 'customer') {
-            const snap = await getSnapshot();
-            if (snap) {
-                snap.customers = snap.customers || [];
-                snap.customers.unshift({
-                    id: payload.temp_id, temp_id: payload.temp_id, name: payload.name,
-                    phone: payload.phone || '', email: payload.email || '',
-                    type: payload.type || 'retail', address: payload.address || '',
-                    area: payload.area || '', due: 0, is_offline: true
-                });
-                await idbPut(STORE_SNAP, snap);
-            }
-            mergeTempCustomersIntoSelects();
-        } else if (kind === 'payment') {
-            const snap = await getSnapshot();
-            if (snap) {
-                const cust = findSnapshotCustomer(snap.customers || [], payload);
-                if (cust) {
-                    cust.due = Math.max(0, num(cust.due) - num(payload.amount));
-                    await idbPut(STORE_SNAP, snap);
-                }
-            }
+        // Local snapshot par op ka asar foran lagayein (stock/due/returnable)
+        const snap = await getSnapshot();
+        if (snap) {
+            applyOpToSnapshotData(snap, entry);
+            await idbPut(STORE_SNAP, snap);
         }
+        if (kind === 'sale' || kind === 'sale_return' || kind === 'stock_assignment' || kind === 'stock_return' || kind === 'stock_adjustment') {
+            applyStockToPos();
+        }
+        if (kind === 'customer') mergeTempCustomersIntoSelects();
+        if (kind === 'supplier') mergeTempSuppliersIntoSelects();
+        renderOfflinePanels();
         await updateBar();
         window.dispatchEvent(new CustomEvent('jt-main-queue-changed', { detail: entry }));
         return entry;
@@ -521,12 +690,20 @@
             if (Object.keys(tempMapAll).length > 0) {
                 const remaining = await getPending();
                 for (const item of remaining) {
+                    let changed = false;
                     const tid = item.payload && (item.payload.temp_customer_id || (isTempId(item.payload.customer_id) ? item.payload.customer_id : null));
                     if (tid && tempMapAll[tid]) {
                         item.payload.customer_id = tempMapAll[tid];
                         delete item.payload.temp_customer_id;
-                        await idbPut(STORE_QUEUE, item);
+                        changed = true;
                     }
+                    const tsid = item.payload && (item.payload.temp_supplier_id || (isTempId(item.payload.supplier_id) ? item.payload.supplier_id : null));
+                    if (tsid && tempMapAll[tsid]) {
+                        item.payload.supplier_id = tempMapAll[tsid];
+                        delete item.payload.temp_supplier_id;
+                        changed = true;
+                    }
+                    if (changed) await idbPut(STORE_QUEUE, item);
                 }
             }
 
@@ -566,7 +743,9 @@
         bar = document.createElement('div');
         bar.id = 'jt-main-offline-bar';
         if (slot) {
-            bar.style.cssText = 'position:sticky;top:64px;z-index:25;';
+            const header = document.querySelector('header');
+            const top = header ? Math.max(0, header.offsetHeight) : 64;
+            bar.style.cssText = 'position:sticky;top:' + top + 'px;z-index:25;';
             slot.appendChild(bar);
         } else {
             // POS standalone page: fixed top bar, form ko neeche dhakel dein
@@ -728,6 +907,24 @@
     function applySnapshotToPage() {
         applyStockToPos();
         mergeTempCustomersIntoSelects();
+        mergeTempSuppliersIntoSelects();
+        renderOfflinePanels();
+    }
+
+    async function mergeTempSuppliersIntoSelects() {
+        const snap = await getSnapshot();
+        if (!snap || !Array.isArray(snap.suppliers)) return;
+        const temps = snap.suppliers.filter((x) => x.is_offline || isTempId(String(x.id)));
+        if (temps.length === 0) return;
+        document.querySelectorAll('select[name="supplier_id"]').forEach((sel) => {
+            temps.forEach((sup) => {
+                if (Array.from(sel.options).some((o) => String(o.value) === String(sup.id))) return;
+                const opt = document.createElement('option');
+                opt.value = sup.id;
+                opt.textContent = sup.name + ' — Offline';
+                sel.appendChild(opt);
+            });
+        });
     }
 
     // ---------------------------------------------------------------
@@ -1032,6 +1229,353 @@
         if (dateEl && !dateEl.value) dateEl.value = new Date().toISOString().slice(0, 10);
     }
 
+    // ---------------------------------------------------------------
+    // Phase 2 forms: supplier, purchase, purchase payment, sale return,
+    // stock assignment, stock return, stock adjustment
+    // ---------------------------------------------------------------
+    function parseIndexedItems(form) {
+        const items = {};
+        new FormData(form).forEach((value, key) => {
+            const m = key.match(/^items\[([^\]]+)\]\[([^\]]+)\]$/);
+            if (!m) return;
+            if (!items[m[1]]) items[m[1]] = {};
+            items[m[1]][m[2]] = value;
+        });
+        return Object.values(items);
+    }
+
+    async function handleOfflineSupplier(form) {
+        const name = fieldVal(form, 'name').trim();
+        if (!name) { notify('error', 'Supplier ka naam zaroori hai.'); return; }
+        const tempId = genTempId();
+        await enqueue('supplier', {
+            temp_id: tempId,
+            name,
+            company_name: fieldVal(form, 'company_name').trim(),
+            phone: fieldVal(form, 'phone').trim(),
+            email: fieldVal(form, 'email').trim(),
+            address: fieldVal(form, 'address').trim(),
+            notes: fieldVal(form, 'notes').trim()
+        }, { supplier_name: name });
+        notify('success', 'Supplier offline save ho gaya — net aane par server par ban jayega.');
+        form.reset();
+    }
+
+    async function handleOfflinePurchase(form) {
+        const supVal = fieldVal(form, 'supplier_id').trim();
+        if (!supVal) { notify('error', 'Supplier select karen.'); return; }
+
+        const rows = parseIndexedItems(form)
+            .map((r) => ({
+                product_name: String(r.product_name || '').trim(),
+                quantity: num(r.quantity),
+                unit: String(r.unit || '').trim(),
+                unit_price: num(r.unit_price)
+            }))
+            .filter((r) => r.product_name !== '' && r.quantity > 0);
+        if (rows.length === 0) { notify('error', 'Kam az kam aik item likhein.'); return; }
+
+        const payload = {
+            purchase_date: fieldVal(form, 'purchase_date') || new Date().toISOString().slice(0, 10),
+            supplier_invoice_no: fieldVal(form, 'supplier_invoice_no').trim(),
+            notes: fieldVal(form, 'notes').trim(),
+            paid_amount: 0,
+            items: rows
+        };
+        if (isTempId(supVal)) payload.temp_supplier_id = supVal;
+        else payload.supplier_id = Number(supVal);
+
+        const supSel = form.querySelector('select[name="supplier_id"]');
+        const supName = supSel && supSel.selectedIndex > 0 ? supSel.options[supSel.selectedIndex].textContent.trim() : 'Supplier';
+
+        await enqueue('purchase', payload, { supplier_name: supName, total: purchaseTotalOf(payload) });
+        notify('success', 'Purchase offline save ho gayi (Rs. ' + fmt(purchaseTotalOf(payload)) + ') — net aane par sync hogi.');
+        // Online flow ki tarah list par le jayen (Alpine totals reset se stale rehte hain)
+        setTimeout(() => { window.location.href = '/purchases'; }, 900);
+    }
+
+    async function queuePurchasePayment(purchaseRef, amount, method, paidAt, reference, notes) {
+        if (!(amount > 0)) { notify('error', 'Payment amount durust likhein.'); return false; }
+        const payload = { amount, payment_method: method || 'cash', paid_at: paidAt || '', reference_no: reference || '', notes: notes || '' };
+        if (purchaseRef.client_ref) payload.purchase_client_ref = purchaseRef.client_ref;
+        else payload.purchase_id = purchaseRef.id;
+        await enqueue('purchase_payment', payload, { amount });
+        notify('success', 'Supplier payment offline save ho gayi (Rs. ' + fmt(amount) + ') — net aane par sync hogi.');
+        return true;
+    }
+
+    async function handleOfflinePurchasePaymentForm(form) {
+        const m = formPath(form).match(/^\/purchases\/(\d+)\/payments$/);
+        if (!m) return;
+        const ok = await queuePurchasePayment(
+            { id: Number(m[1]) },
+            num(fieldVal(form, 'amount')),
+            fieldVal(form, 'payment_method') || 'cash',
+            fieldVal(form, 'paid_at'),
+            fieldVal(form, 'reference_no').trim(),
+            fieldVal(form, 'notes').trim()
+        );
+        if (ok) form.reset();
+    }
+
+    async function handleOfflineSaleReturnForm(form) {
+        const saleId = fieldVal(form, 'sale_id').trim();
+        if (!saleId) { notify('error', 'Sale select karen.'); return; }
+        const rows = parseIndexedItems(form)
+            .map((r) => ({ sale_item_id: Number(r.sale_item_id), quantity: num(r.quantity) }))
+            .filter((r) => r.sale_item_id > 0 && r.quantity > 0);
+        if (rows.length === 0) { notify('error', 'Return quantity likhein.'); return; }
+        await enqueue('sale_return', {
+            sale_id: Number(saleId),
+            items: rows,
+            refund_method: fieldVal(form, 'refund_method') || 'cash',
+            notes: fieldVal(form, 'notes').trim()
+        }, {});
+        notify('success', 'Sale return offline save ho gaya — net aane par sync hoga.');
+        window.location.href = '/sale-returns';
+    }
+
+    async function handleOfflineAssignment(form) {
+        const fromId = fieldVal(form, 'from_location_id').trim();
+        const vehicleId = fieldVal(form, 'vehicle_id').trim();
+        if (!fromId) { notify('error', 'Warehouse location select karen.'); return; }
+        if (!vehicleId) { notify('error', 'Vehicle select karen.'); return; }
+        const rows = parseIndexedItems(form)
+            .map((r) => ({ product_id: Number(r.product_id), quantity: num(r.quantity) }))
+            .filter((r) => r.product_id > 0 && r.quantity > 0);
+        if (rows.length === 0) { notify('error', 'Kam az kam aik item likhein.'); return; }
+        await enqueue('stock_assignment', {
+            from_location_id: Number(fromId),
+            vehicle_id: Number(vehicleId),
+            assignment_date: fieldVal(form, 'assignment_date') || new Date().toISOString().slice(0, 10),
+            notes: fieldVal(form, 'notes').trim(),
+            items: rows
+        }, {});
+        notify('success', 'Stock assignment offline save ho gayi — net aane par sync hogi.');
+        window.location.href = '/stock-assignments';
+    }
+
+    async function handleOfflineStockReturnForm(form) {
+        const m = formPath(form).match(/^\/stock-assignments\/(\d+)\/return$/);
+        if (!m) return;
+        const items = [];
+        new FormData(form).forEach((value, key) => {
+            const qm = key.match(/^quantities\[(\d+)\]$/);
+            const qty = num(value);
+            if (qm && qty > 0) items.push({ assignment_item_id: Number(qm[1]), quantity: qty });
+        });
+        if (items.length === 0) { notify('error', 'Return quantity likhein.'); return; }
+        await enqueue('stock_return', { assignment_id: Number(m[1]), items }, {});
+        notify('success', 'Stock return offline save ho gaya — net aane par sync hoga.');
+        window.location.href = '/stock-assignments';
+    }
+
+    async function handleOfflineStockAdjustment(form) {
+        const locationId = fieldVal(form, 'location_id').trim();
+        const productId = fieldVal(form, 'product_id').trim();
+        const type = fieldVal(form, 'type').trim();
+        const quantity = num(fieldVal(form, 'quantity'));
+        if (!locationId) { notify('error', 'Location select karen.'); return; }
+        if (!productId) { notify('error', 'Product select karen.'); return; }
+        if (type !== 'manual_in' && type !== 'manual_out') { notify('error', 'Adjustment type select karen.'); return; }
+        if (!(quantity > 0)) { notify('error', 'Quantity durust likhein.'); return; }
+        await enqueue('stock_adjustment', {
+            location_id: Number(locationId),
+            product_id: Number(productId),
+            type,
+            quantity,
+            notes: fieldVal(form, 'notes').trim()
+        }, {});
+        notify('success', 'Stock adjustment offline save ho gaya — net aane par sync hoga.');
+        form.reset();
+    }
+
+    // ---------------------------------------------------------------
+    // Offline panels — jahan online form server data mangta hai
+    // (supplier payment, sale return, stock return) wahan snapshot se
+    // chhota offline panel banta hai. Sirf offline par nazar aata hai.
+    // ---------------------------------------------------------------
+    function panelShell(id, title) {
+        let panel = document.getElementById(id);
+        if (panel) return panel;
+        panel = document.createElement('div');
+        panel.id = id;
+        panel.style.cssText = 'background:#fff;border:2px solid #B45309;border-radius:16px;padding:16px;margin:14px 0;font-family:Figtree,sans-serif;color:#0A2540;';
+        panel.innerHTML = '<div style="font-weight:900;font-size:14px;margin-bottom:4px;">' + esc(title) + '</div>'
+            + '<div style="font-size:12px;color:#92400E;font-weight:700;margin-bottom:12px;">OFFLINE MODE — yahan kiya gaya kaam device mein save hoga, net aane par sync hoga.</div>'
+            + '<div class="jt-mo-panel-body"></div>';
+        const main = document.querySelector('main') || document.body;
+        main.insertBefore(panel, main.firstChild);
+        return panel;
+    }
+
+    function panelField(label, inner) {
+        return '<label style="display:block;font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.05em;margin:10px 0 4px;">' + esc(label) + '</label>' + inner;
+    }
+
+    const PANEL_INPUT = 'width:100%;padding:9px 11px;border:2px solid #E2E8F0;border-radius:10px;font-weight:700;font-size:13px;background:#F8FAFC;';
+    const PANEL_BTN = 'margin-top:14px;width:100%;background:#00A651;color:#fff;border:0;padding:12px;border-radius:12px;font-weight:900;font-size:14px;cursor:pointer;';
+
+    async function renderOfflinePanels() {
+        const path = window.location.pathname;
+        const ids = ['jt-mo-panel-purchase-payment', 'jt-mo-panel-sale-return', 'jt-mo-panel-stock-return'];
+        if (navigator.onLine) {
+            ids.forEach((id) => { const el = document.getElementById(id); if (el) el.remove(); });
+            return;
+        }
+        const snap = await getSnapshot();
+        if (!snap) return;
+        const can = (snap.user && snap.user.can) || {};
+
+        if (path === '/purchases' && can.purchase_payment) renderPurchasePaymentPanel(snap);
+        if (path === '/sale-returns/create' && can.create_sale_return) renderSaleReturnPanel(snap);
+        if (path === '/stock-assignments' && can.stock_return) renderStockReturnPanel(snap);
+    }
+
+    function renderPurchasePaymentPanel(snap) {
+        const panel = panelShell('jt-mo-panel-purchase-payment', 'Offline Supplier Payment');
+        const body = panel.querySelector('.jt-mo-panel-body');
+        const purchases = (snap.purchases || []).filter((p) => num(p.due) > 0);
+        if (purchases.length === 0) {
+            body.innerHTML = '<p style="font-size:13px;font-weight:700;color:#475569;">Koi purchase due baqi nahi hai.</p>';
+            return;
+        }
+        const methods = snap.purchase_payment_methods && snap.purchase_payment_methods.length
+            ? snap.purchase_payment_methods
+            : [{ value: 'cash', label: 'Cash' }, { value: 'bank', label: 'Bank Transfer' }, { value: 'cheque', label: 'Cheque' }, { value: 'online', label: 'Online' }];
+        body.innerHTML =
+            panelField('Purchase', '<select id="jt-mo-pp-purchase" style="' + PANEL_INPUT + '">'
+                + purchases.map((p) => '<option value="' + esc(p.client_ref ? 'ref:' + p.client_ref : 'id:' + p.id) + '" data-due="' + num(p.due) + '">'
+                    + esc(p.purchase_no) + ' — ' + esc(p.supplier_name || '') + ' (Due Rs. ' + fmt(p.due) + ')</option>').join('')
+                + '</select>')
+            + panelField('Amount (Rs.)', '<input id="jt-mo-pp-amount" type="number" step="0.01" min="0.01" style="' + PANEL_INPUT + '">')
+            + panelField('Payment Method', '<select id="jt-mo-pp-method" style="' + PANEL_INPUT + '">'
+                + methods.map((m) => '<option value="' + esc(m.value) + '">' + esc(m.label) + '</option>').join('') + '</select>')
+            + panelField('Reference (optional)', '<input id="jt-mo-pp-ref" type="text" style="' + PANEL_INPUT + '">')
+            + '<button type="button" id="jt-mo-pp-btn" style="' + PANEL_BTN + '">Payment Save Karen (Offline)</button>';
+
+        const sel = body.querySelector('#jt-mo-pp-purchase');
+        const amt = body.querySelector('#jt-mo-pp-amount');
+        const setDue = () => { amt.value = sel.options[sel.selectedIndex].getAttribute('data-due') || ''; };
+        sel.addEventListener('change', setDue);
+        setDue();
+
+        body.querySelector('#jt-mo-pp-btn').addEventListener('click', async () => {
+            const v = sel.value;
+            const ref = v.indexOf('ref:') === 0 ? { client_ref: v.slice(4) } : { id: Number(v.slice(3)) };
+            const ok = await queuePurchasePayment(ref, num(amt.value),
+                body.querySelector('#jt-mo-pp-method').value, new Date().toISOString(),
+                body.querySelector('#jt-mo-pp-ref').value.trim(), '');
+            if (ok) renderOfflinePanels();
+        });
+    }
+
+    function renderSaleReturnPanel(snap) {
+        const panel = panelShell('jt-mo-panel-sale-return', 'Offline Sale Return');
+        const body = panel.querySelector('.jt-mo-panel-body');
+        const sales = (snap.recent_sales || []).filter((x) => (x.items || []).some((i) => num(i.returnable_qty) > 0));
+        if (sales.length === 0) {
+            body.innerHTML = '<p style="font-size:13px;font-weight:700;color:#475569;">Return ke liye koi recent sale device mein nahi hai.</p>';
+            return;
+        }
+        body.innerHTML =
+            panelField('Sale', '<select id="jt-mo-sr-sale" style="' + PANEL_INPUT + '">'
+                + sales.map((x, idx) => '<option value="' + idx + '">' + esc(x.invoice_no) + ' — ' + esc(x.customer_name || '') + ' (Rs. ' + fmt(x.total) + ')</option>').join('')
+                + '</select>')
+            + '<div id="jt-mo-sr-items"></div>'
+            + panelField('Refund Method', '<select id="jt-mo-sr-refund" style="' + PANEL_INPUT + '"><option value="cash">Cash</option><option value="bank">Bank</option><option value="udhaar">Udhaar (Baqaya kam)</option></select>')
+            + panelField('Notes (optional)', '<input id="jt-mo-sr-notes" type="text" style="' + PANEL_INPUT + '">')
+            + '<button type="button" id="jt-mo-sr-btn" style="' + PANEL_BTN + '">Return Save Karen (Offline)</button>';
+
+        const sel = body.querySelector('#jt-mo-sr-sale');
+        const itemsWrap = body.querySelector('#jt-mo-sr-items');
+        const renderItems = () => {
+            const sale = sales[Number(sel.value)];
+            itemsWrap.innerHTML = (sale.items || []).map((i, idx) =>
+                '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #F1F5F9;">'
+                + '<div style="font-size:13px;font-weight:700;">' + esc(i.product_name)
+                + '<div style="font-size:11px;color:#64748B;font-weight:600;">Sold: ' + num(i.quantity) + ' · Returnable: ' + num(i.returnable_qty) + ' · Rs. ' + fmt(i.unit_price) + '</div></div>'
+                + '<input type="number" step="0.01" min="0" max="' + num(i.returnable_qty) + '" value="0" data-sr-idx="' + idx + '" style="width:110px;padding:8px 10px;border:2px solid #E2E8F0;border-radius:10px;font-weight:800;text-align:right;">'
+                + '</div>').join('');
+        };
+        sel.addEventListener('change', renderItems);
+        renderItems();
+
+        body.querySelector('#jt-mo-sr-btn').addEventListener('click', async () => {
+            const sale = sales[Number(sel.value)];
+            const items = [];
+            itemsWrap.querySelectorAll('input[data-sr-idx]').forEach((input) => {
+                const qty = num(input.value);
+                if (qty <= 0) return;
+                const sItem = sale.items[Number(input.getAttribute('data-sr-idx'))];
+                const item = { quantity: qty, product_id: sItem.product_id };
+                if (sItem.sale_item_id) item.sale_item_id = sItem.sale_item_id;
+                items.push(item);
+            });
+            if (items.length === 0) { notify('error', 'Return quantity likhein.'); return; }
+            const payload = {
+                items,
+                refund_method: body.querySelector('#jt-mo-sr-refund').value,
+                notes: body.querySelector('#jt-mo-sr-notes').value.trim()
+            };
+            if (sale.client_ref) payload.sale_client_ref = sale.client_ref;
+            else payload.sale_id = sale.id;
+            await enqueue('sale_return', payload, {});
+            notify('success', 'Sale return offline save ho gaya — net aane par sync hoga.');
+            renderOfflinePanels();
+        });
+    }
+
+    function renderStockReturnPanel(snap) {
+        const panel = panelShell('jt-mo-panel-stock-return', 'Offline Stock Return (Gaari se Warehouse)');
+        const body = panel.querySelector('.jt-mo-panel-body');
+        const assignments = (snap.assignments || []).filter((a) => (a.items || []).some((i) => num(i.returnable) > 0));
+        if (assignments.length === 0) {
+            body.innerHTML = '<p style="font-size:13px;font-weight:700;color:#475569;">Wapas karne ke liye koi open assignment device mein nahi hai.</p>';
+            return;
+        }
+        body.innerHTML =
+            panelField('Assignment', '<select id="jt-mo-st-asg" style="' + PANEL_INPUT + '">'
+                + assignments.map((a, idx) => '<option value="' + idx + '">' + esc(a.assignment_no) + ' — ' + esc(a.vehicle_plate || '') + '</option>').join('')
+                + '</select>')
+            + '<div id="jt-mo-st-items"></div>'
+            + '<button type="button" id="jt-mo-st-btn" style="' + PANEL_BTN + '">Stock Return Save Karen (Offline)</button>';
+
+        const sel = body.querySelector('#jt-mo-st-asg');
+        const itemsWrap = body.querySelector('#jt-mo-st-items');
+        const renderItems = () => {
+            const asg = assignments[Number(sel.value)];
+            itemsWrap.innerHTML = (asg.items || []).map((i, idx) =>
+                '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #F1F5F9;">'
+                + '<div style="font-size:13px;font-weight:700;">' + esc(i.product_name)
+                + '<div style="font-size:11px;color:#64748B;font-weight:600;">Gaari par: ' + num(i.on_vehicle) + ' · Returnable: ' + num(i.returnable) + '</div></div>'
+                + '<input type="number" step="0.01" min="0" max="' + num(i.returnable) + '" value="0" data-st-idx="' + idx + '" style="width:110px;padding:8px 10px;border:2px solid #E2E8F0;border-radius:10px;font-weight:800;text-align:right;">'
+                + '</div>').join('');
+        };
+        sel.addEventListener('change', renderItems);
+        renderItems();
+
+        body.querySelector('#jt-mo-st-btn').addEventListener('click', async () => {
+            const asg = assignments[Number(sel.value)];
+            const items = [];
+            itemsWrap.querySelectorAll('input[data-st-idx]').forEach((input) => {
+                const qty = num(input.value);
+                if (qty <= 0) return;
+                const aItem = asg.items[Number(input.getAttribute('data-st-idx'))];
+                const item = { quantity: qty, product_id: aItem.product_id };
+                if (aItem.assignment_item_id) item.assignment_item_id = aItem.assignment_item_id;
+                items.push(item);
+            });
+            if (items.length === 0) { notify('error', 'Return quantity likhein.'); return; }
+            const payload = { items };
+            if (asg.client_ref) payload.assignment_client_ref = asg.client_ref;
+            else payload.assignment_id = asg.id;
+            await enqueue('stock_return', payload, {});
+            notify('success', 'Stock return offline save ho gaya — net aane par sync hoga.');
+            renderOfflinePanels();
+        });
+    }
+
     // Capture-phase submit interception: sirf offline par rokte hain,
     // online submits bilkul unchanged rehte hain.
     document.addEventListener('submit', function (e) {
@@ -1039,11 +1583,20 @@
         if (!(form instanceof HTMLFormElement)) return;
         if (navigator.onLine) return;
 
+        const path = formPath(form);
         const isSale = form.id === 'sale-form';
         const isCustomer = form.id === 'customer-form' && isCreateForm(form);
-        const isExpense = form.id === 'expense-form' && isCreateForm(form) && formPath(form) === '/expenses';
+        const isExpense = form.id === 'expense-form' && isCreateForm(form) && path === '/expenses';
         const isPayment = isPaymentForm(form);
-        if (!isSale && !isCustomer && !isExpense && !isPayment) return;
+        const isSupplier = path === '/suppliers' && isCreateForm(form);
+        const isPurchase = path === '/purchases' && isCreateForm(form);
+        const isPurchasePayment = /^\/purchases\/\d+\/payments$/.test(path);
+        const isSaleReturn = path === '/sale-returns' && isCreateForm(form);
+        const isAssignment = form.id === 'assign-form';
+        const isStockReturn = form.id === 'return-form' && /^\/stock-assignments\/\d+\/return$/.test(path);
+        const isStockAdjustment = form.id === 'stock-form' && path === '/stocks';
+        if (!isSale && !isCustomer && !isExpense && !isPayment && !isSupplier && !isPurchase
+            && !isPurchasePayment && !isSaleReturn && !isAssignment && !isStockReturn && !isStockAdjustment) return;
 
         e.preventDefault();
         e.stopPropagation();
@@ -1053,6 +1606,13 @@
         else if (isCustomer) handleOfflineCustomer(form);
         else if (isExpense) handleOfflineExpense(form);
         else if (isPayment) handleOfflinePayment(form);
+        else if (isSupplier) handleOfflineSupplier(form);
+        else if (isPurchase) handleOfflinePurchase(form);
+        else if (isPurchasePayment) handleOfflinePurchasePaymentForm(form);
+        else if (isSaleReturn) handleOfflineSaleReturnForm(form);
+        else if (isAssignment) handleOfflineAssignment(form);
+        else if (isStockReturn) handleOfflineStockReturnForm(form);
+        else if (isStockAdjustment) handleOfflineStockAdjustment(form);
     }, true);
 
     // POS Bluetooth-print path fetch use karta hai: online hote hue bhi
@@ -1130,11 +1690,13 @@
 
     window.addEventListener('online', () => {
         updateBar();
+        renderOfflinePanels();
         setTimeout(() => { syncNow(false); }, 900);
     });
 
     window.addEventListener('offline', () => {
         updateBar();
+        renderOfflinePanels();
     });
 
     async function init() {

@@ -249,7 +249,7 @@ class MainOfflinePhase1Test extends TestCase
             ->getJson(route('offline.bootstrap'))
             ->assertOk()
             ->assertJsonPath('success', true)
-            ->assertJsonPath('snapshot_version', 1)
+            ->assertJsonPath('snapshot_version', 2)
             ->assertJsonPath('tenant.id', $this->tenant->id)
             ->assertJsonPath('user.can.create_sale', true);
 
@@ -615,11 +615,14 @@ class MainOfflinePhase1Test extends TestCase
         $this->enableOffline();
         $manager = $this->makeTenantUser($this->tenant, 'Warehouse Manager');
 
+        // Phase 2: Warehouse Manager ko inventory ke liye catalog milta hai
+        // (stock adjustments/assignments), lekin sale ki ijazat phir bhi nahi.
         $this->actingAs($manager)
             ->getJson(route('offline.bootstrap'))
             ->assertOk()
             ->assertJsonPath('user.can.create_sale', false)
-            ->assertJsonPath('products', []);
+            ->assertJsonPath('user.can.stock_adjustment', true)
+            ->assertJsonPath('products.0.id', $this->product->id);
 
         $this->sync([$this->saleOp('perm-sale-1', [
             ['product_id' => $this->product->id, 'quantity' => 1, 'unit_price' => 100],

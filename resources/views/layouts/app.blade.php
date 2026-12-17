@@ -1375,7 +1375,7 @@
 
             @if($driverOfflineEnabled)
                 <div id="drv-offline-slot"></div>
-                <script src="{{ asset('js/driver-offline.js') }}?v=4"></script>
+                <script src="{{ asset('js/driver-offline.js') }}?v=5"></script>
             @elseif($isDriverRole)
                 <script>
                     if ('serviceWorker' in navigator) {
@@ -1399,7 +1399,7 @@
 
             @if($mainOfflineEnabled)
                 <div id="main-offline-slot"></div>
-                <script src="{{ asset('js/main-offline.js') }}?v=1"></script>
+                <script src="{{ asset('js/main-offline.js') }}?v=2"></script>
             @endif
 
             @if(isset($tenantGraceWarning))
@@ -1424,7 +1424,7 @@
 
             @if($driverOfflineEnabled)
                 <div id="drv-offline-slot"></div>
-                <script src="{{ asset('js/driver-offline.js') }}?v=4"></script>
+                <script src="{{ asset('js/driver-offline.js') }}?v=5"></script>
             @elseif($isDriverRole)
                 <script>
                     if ('serviceWorker' in navigator) {

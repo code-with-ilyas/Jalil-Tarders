@@ -55,115 +55,16 @@ class StockAssignmentController extends Controller
             'notes'              => 'nullable|string',
         ]);
 
-        $assignedNo = '';
-        $wasUpdated = false;
+        $result = app(\App\Services\StockAssignmentService::class)->assignStock([
+            'from_location_id' => $request->from_location_id,
+            'vehicle_id'       => $request->vehicle_id,
+            'assignment_date'  => $request->assignment_date,
+            'items'            => $request->items,
+            'notes'            => $request->notes,
+        ], auth()->user());
 
-        DB::transaction(function () use ($request, &$assignedNo, &$wasUpdated) {
-
-            $vehicle = Vehicle::findOrFail($request->vehicle_id);
-
-            if (!$vehicle->location_id) {
-                throw ValidationException::withMessages([
-                    'vehicle_id' => 'This vehicle has no location assigned. Please set the vehicle\'s location first.',
-                ]);
-            }
-
-            $toLocationId = $vehicle->location_id;
-
-            if ((int) $toLocationId === (int) $request->from_location_id) {
-                throw ValidationException::withMessages([
-                    'from_location_id' => 'From Location and Vehicle Location cannot be the same.',
-                ]);
-            }
-
-            // Reuse existing active assignment for this vehicle + warehouse instead of creating duplicate rows
-            $assignment = StockAssignment::where('vehicle_id', $vehicle->id)
-                ->where('from_location_id', $request->from_location_id)
-                ->whereIn('status', ['completed', 'partial_returned'])
-                ->latest('id')
-                ->first();
-
-            if ($assignment) {
-                $wasUpdated = true;
-                $mergedNotes = trim((string) ($assignment->notes ?? ''));
-                if ($request->filled('notes')) {
-                    $mergedNotes = trim($mergedNotes . ($mergedNotes !== '' ? "\n" : '') . $request->notes);
-                }
-                $assignment->update([
-                    'assignment_date' => $request->assignment_date,
-                    'status'          => 'completed',
-                    'notes'           => $mergedNotes !== '' ? $mergedNotes : null,
-                ]);
-            } else {
-                $assignment = StockAssignment::create([
-                    'assignment_no'    => 'SA-' . strtoupper(uniqid()),
-                    'from_location_id' => $request->from_location_id,
-                    'to_location_id'   => $toLocationId,
-                    'vehicle_id'       => $vehicle->id,
-                    'assignment_date'  => $request->assignment_date,
-                    'notes'            => $request->notes,
-                    'status'           => 'completed',
-                    'created_by'       => auth()->id(),
-                ]);
-            }
-
-            $assignedNo = $assignment->assignment_no;
-
-            foreach ($request->items as $item) {
-                $qty = (float) $item['quantity'];
-
-                // Refuse to transfer more than the warehouse actually holds
-                $available = (float) (Stock::where('location_id', $request->from_location_id)
-                    ->where('product_id', $item['product_id'])
-                    ->value('quantity') ?? 0);
-
-                if ($qty > $available) {
-                    throw ValidationException::withMessages([
-                        'items' => "Not enough stock at source for product #{$item['product_id']}. Available: {$available}.",
-                    ]);
-                }
-
-                $liveOnVehicle = max(0, (float) (Stock::where('location_id', $toLocationId)
-                    ->where('product_id', $item['product_id'])
-                    ->value('quantity') ?? 0));
-
-                $existingItem = StockAssignmentItem::where('stock_assignment_id', $assignment->id)
-                    ->where('product_id', $item['product_id'])
-                    ->first();
-
-                if ($existingItem) {
-                    // Only count stock currently remaining on the vehicle + returned_quantity + new qty (ignore already-sold prior qty)
-                    $existingItem->update([
-                        'quantity' => (float) ($existingItem->returned_quantity ?? 0) + $liveOnVehicle + $qty,
-                    ]);
-                } else {
-                    StockAssignmentItem::create([
-                        'stock_assignment_id' => $assignment->id,
-                        'product_id'          => $item['product_id'],
-                        'quantity'            => $qty,
-                        'returned_quantity'   => 0,
-                    ]);
-                }
-
-                $moved = Stock::move(
-                    $request->from_location_id,
-                    $toLocationId,
-                    $item['product_id'],
-                    $qty
-                );
-
-                StockMovement::create([
-                    'from_location_id' => $request->from_location_id,
-                    'to_location_id'   => $toLocationId,
-                    'product_id'       => $item['product_id'],
-                    'quantity'         => $moved,
-                    'type'             => 'transfer',
-                    'reference_type'   => StockAssignment::class,
-                    'reference_id'     => $assignment->id,
-                    'created_by'       => auth()->id(),
-                ]);
-            }
-        });
+        $assignedNo = $result['assignment']->assignment_no;
+        $wasUpdated = $result['was_updated'] ?? false;
 
         $msg = $wasUpdated
             ? "Stock updated in existing vehicle assignment ({$assignedNo})!"
@@ -480,66 +381,20 @@ class StockAssignmentController extends Controller
             'quantities.*' => 'nullable|numeric|min:0',
         ]);
 
-        DB::transaction(function () use ($request, $stockAssignment) {
-            $totalReturned      = 0;
-            $totalLeftOnVehicle = 0;
+        $items = [];
+        foreach ($stockAssignment->items as $item) {
+            $items[] = [
+                'assignment_item_id' => $item->id,
+                'product_id'         => $item->product_id,
+                'quantity'           => (float) ($request->quantities[$item->id] ?? 0),
+            ];
+        }
 
-            foreach ($stockAssignment->items as $item) {
-                $returnQty = (float) ($request->quantities[$item->id] ?? 0);
-                $onVehicle = max(0, (float) (Stock::where('location_id', $stockAssignment->to_location_id)
-                    ->where('product_id', $item->product_id)
-                    ->value('quantity') ?? 0));
-                $maxReturnable = min($onVehicle, max(0, (float) $item->remainingQuantity()));
-
-                if ($returnQty <= 0 || $maxReturnable <= 0) {
-                    $totalLeftOnVehicle += $maxReturnable;
-                    continue;
-                }
-
-                if ($returnQty > $maxReturnable) {
-                    $returnQty = $maxReturnable;
-                }
-
-                // SAFE move: capped at what vehicle actually holds
-                $moved = Stock::move(
-                    $stockAssignment->to_location_id,
-                    $stockAssignment->from_location_id,
-                    $item->product_id,
-                    $returnQty
-                );
-
-                if ($moved <= 0) {
-                    $totalLeftOnVehicle += $maxReturnable;
-                    continue; // nothing physically there to return
-                }
-
-                $item->returned_quantity = ($item->returned_quantity ?? 0) + $moved;
-                $item->save();
-
-                $totalReturned += $moved;
-                $afterVehicle = max(0, (float) (Stock::where('location_id', $stockAssignment->to_location_id)
-                    ->where('product_id', $item->product_id)
-                    ->value('quantity') ?? 0));
-                $totalLeftOnVehicle += min($afterVehicle, max(0, (float) $item->remainingQuantity()));
-
-                StockMovement::create([
-                    'from_location_id' => $stockAssignment->to_location_id,
-                    'to_location_id'   => $stockAssignment->from_location_id,
-                    'product_id'       => $item->product_id,
-                    'quantity'         => $moved,
-                    'type'             => 'return',
-                    'reference_type'   => StockAssignment::class,
-                    'reference_id'     => $stockAssignment->id,
-                    'created_by'       => auth()->id(),
-                ]);
-            }
-
-            if ($totalLeftOnVehicle <= 0) {
-                $stockAssignment->update(['status' => 'returned']);
-            } elseif ($totalReturned > 0) {
-                $stockAssignment->update(['status' => 'partial_returned']);
-            }
-        });
+        app(\App\Services\StockAssignmentService::class)->processStockReturn(
+            $stockAssignment,
+            $items,
+            auth()->user()
+        );
 
         return redirect()->route('stock-assignments.show', $stockAssignment)
             ->with('success', 'Stock return processed successfully!');

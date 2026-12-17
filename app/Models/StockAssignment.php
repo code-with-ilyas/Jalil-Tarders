@@ -21,6 +21,7 @@ class StockAssignment extends Model
         'notes',
         'status',
         'created_by',
+        'client_ref', // Offline sync idempotency key (online assignment par null)
     ];
 
     protected $casts = [

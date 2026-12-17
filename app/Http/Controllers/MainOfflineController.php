@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\PurchasePaymentMail;
 use App\Mail\SaleInvoiceMail;
 use App\Models\Customer;
 use App\Models\Expense;
@@ -9,12 +10,23 @@ use App\Models\Location;
 use App\Models\OfflineSyncReview;
 use App\Models\Payment;
 use App\Models\Product;
+use App\Models\Purchase;
+use App\Models\PurchasePayment;
 use App\Models\Sale;
+use App\Models\SaleReturn;
+use App\Models\SaleReturnItem;
+use App\Models\StockAssignment;
+use App\Models\StockMovement;
+use App\Models\Supplier;
+use App\Models\Vehicle;
 use App\Models\SiteSetting;
 use App\Models\Stock;
 use App\Models\User;
 use App\Services\CustomerLedgerService;
+use App\Services\PurchaseService;
+use App\Services\SaleReturnService;
 use App\Services\SaleService;
+use App\Services\StockAssignmentService;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -37,7 +49,7 @@ use Illuminate\Support\Facades\Mail;
  */
 class MainOfflineController extends Controller
 {
-    public const SNAPSHOT_VERSION = 1;
+    public const SNAPSHOT_VERSION = 2;
 
     public const EXPENSE_CATEGORIES = ['Rent', 'Utilities', 'Salary', 'Transport', 'Food', 'Maintenance', 'Marketing', 'Other'];
 
@@ -127,15 +139,22 @@ class MainOfflineController extends Controller
             try {
                 $result = DB::transaction(function () use ($kind, $user, $clientRef, $payload, $clientCreatedAt, &$tempIdMap) {
                     return match ($kind) {
-                        'customer' => $this->syncCustomer($user, $clientRef, $payload, $tempIdMap),
-                        'sale'     => $this->syncSale($user, $clientRef, $payload, $clientCreatedAt, $tempIdMap),
-                        'payment'  => $this->syncPayment($user, $clientRef, $payload, $tempIdMap),
-                        'expense'  => $this->syncExpense($user, $clientRef, $payload, $clientCreatedAt),
-                        default    => [
+                        'customer'         => $this->syncCustomer($user, $clientRef, $payload, $tempIdMap),
+                        'sale'             => $this->syncSale($user, $clientRef, $payload, $clientCreatedAt, $tempIdMap),
+                        'payment'          => $this->syncPayment($user, $clientRef, $payload, $tempIdMap),
+                        'expense'          => $this->syncExpense($user, $clientRef, $payload, $clientCreatedAt),
+                        'supplier'         => $this->syncSupplier($user, $clientRef, $payload, $tempIdMap),
+                        'purchase'         => $this->syncPurchase($user, $clientRef, $payload, $clientCreatedAt, $tempIdMap),
+                        'purchase_payment' => $this->syncPurchasePayment($user, $clientRef, $payload, $clientCreatedAt),
+                        'sale_return'      => $this->syncSaleReturn($user, $clientRef, $payload),
+                        'stock_assignment' => $this->syncStockAssignment($user, $clientRef, $payload, $clientCreatedAt),
+                        'stock_return'     => $this->syncStockReturn($user, $clientRef, $payload),
+                        'stock_adjustment' => $this->syncStockAdjustment($user, $clientRef, $payload),
+                        default            => [
                             'client_ref' => $clientRef,
                             'kind'       => $kind,
                             'status'     => 'error',
-                            'message'    => 'Unknown kind — sirf sale, payment, customer, expense allowed hain.',
+                            'message'    => 'Unknown kind — allowed: sale, payment, customer, expense, supplier, purchase, purchase_payment, sale_return, stock_assignment, stock_return, stock_adjustment.',
                         ],
                     };
                 });
@@ -309,12 +328,18 @@ class MainOfflineController extends Controller
         $canSales    = $this->canDo($user, 'view sales') && $this->moduleOk($user, 'pos');
         $canBaqaya   = $this->canDo($user, ['view baqaya', 'view customers', 'view shops']) && $this->moduleOk($user, 'baqaya');
         $canExpenses = $this->canDo($user, 'view expenses') && $this->moduleOk($user, 'expenses');
+        // Phase 2
+        $canPurchases  = $this->canDo($user, 'view purchases') && $this->moduleOk($user, 'purchases');
+        $canReturns    = $this->canDo($user, 'view sale returns') && $this->moduleOk($user, 'returns');
+        $canInventory  = $this->canDo($user, 'view stock') && $this->moduleOk($user, 'inventory');
+        $canAssignments = $this->canDo($user, 'view assign-stock') && $this->moduleOk($user, 'fleet');
+        $needsCatalog  = $canSales || $canInventory || $canAssignments || $canReturns;
 
         $locations = collect();
         $products  = collect();
         $stock     = collect();
 
-        if ($canSales) {
+        if ($needsCatalog) {
             $locations = $this->accessibleLocations($user);
             $locationIds = $locations->pluck('id')->all();
 
@@ -378,6 +403,143 @@ class MainOfflineController extends Controller
             }
         }
 
+        // ── Phase 2 snapshot: suppliers, purchases, recent sales, fleet ──
+        $suppliers    = collect();
+        $purchases    = collect();
+        $recentSales  = collect();
+        $vehicles     = collect();
+        $assignments  = collect();
+
+        if ($canPurchases) {
+            $suppliers = Supplier::where('is_active', true)
+                ->withSum('purchases', 'due_amount')
+                ->orderBy('name')
+                ->get(['id', 'name', 'company_name', 'phone', 'email'])
+                ->map(fn ($sup) => [
+                    'id'           => $sup->id,
+                    'name'         => $sup->name,
+                    'company_name' => $sup->company_name ?? '',
+                    'phone'        => $sup->phone ?? '',
+                    'email'        => $sup->email ?? '',
+                    'due'          => max(0.0, round((float) ($sup->purchases_sum_due_amount ?? 0), 2)),
+                ])->values();
+
+            // Supplier payments ke liye recent purchases (60 din / 100 tak)
+            $purchases = Purchase::with('supplier:id,name')
+                ->where('purchase_date', '>=', now()->subDays(60)->toDateString())
+                ->latest('purchase_date')
+                ->limit(100)
+                ->get()
+                ->map(fn ($p) => [
+                    'id'            => $p->id,
+                    'purchase_no'   => $p->purchase_no,
+                    'supplier_id'   => $p->supplier_id,
+                    'supplier_name' => $p->supplier?->name ?? '',
+                    'purchase_date' => $p->purchase_date?->toDateString(),
+                    'total'         => (float) $p->total_amount,
+                    'paid'          => (float) $p->paid_amount,
+                    'due'           => (float) $p->due_amount,
+                    'items_summary' => $p->items_summary ?? '',
+                ])->values();
+        }
+
+        if ($canReturns) {
+            // Sale returns ke liye recent sales (60 din / 200 tak) —
+            // sirf wohi jinki koi item abhi returnable ho
+            $sales = Sale::with(['items.product', 'customer:id,name'])
+                ->where('created_at', '>=', now()->subDays(60))
+                ->latest()
+                ->limit(200)
+                ->get();
+
+            $returnedByItem = SaleReturnItem::whereIn('sale_item_id', $sales->flatMap(fn ($s) => $s->items->pluck('id')))
+                ->selectRaw('sale_item_id, SUM(quantity) as qty')
+                ->groupBy('sale_item_id')
+                ->pluck('qty', 'sale_item_id');
+
+            $recentSales = $sales->map(function ($sale) use ($returnedByItem) {
+                $items = $sale->items->map(function ($i) use ($returnedByItem) {
+                    $returned = (float) ($returnedByItem[$i->id] ?? 0);
+                    return [
+                        'sale_item_id'   => $i->id,
+                        'product_id'     => $i->product_id,
+                        'product_name'   => $i->product?->name ?? ('Product #' . $i->product_id),
+                        'quantity'       => (float) $i->quantity,
+                        'unit_price'     => (float) $i->unit_price,
+                        'returned_qty'   => $returned,
+                        'returnable_qty' => max(0.0, round((float) $i->quantity - $returned, 2)),
+                    ];
+                })->values();
+
+                return [
+                    'id'            => $sale->id,
+                    'invoice_no'    => $sale->invoice_no,
+                    'customer_id'   => $sale->customer_id,
+                    'customer_name' => $sale->customer?->name ?? 'Walk-in Customer',
+                    'location_id'   => $sale->location_id,
+                    'sale_date'     => $sale->created_at?->toDateString(),
+                    'total'         => (float) $sale->total_amount,
+                    'paid'          => (float) $sale->paid_amount,
+                    'due'           => (float) $sale->due_amount,
+                    'items'         => $items,
+                ];
+            })->filter(fn ($s) => collect($s['items'])->sum('returnable_qty') > 0)->values();
+        }
+
+        if ($canAssignments) {
+            $vehicles = Vehicle::where('is_active', true)
+                ->with(['location:id,name', 'driver:id,name'])
+                ->orderBy('plate_number')
+                ->get()
+                ->map(fn ($v) => [
+                    'id'            => $v->id,
+                    'name'          => $v->name ?? '',
+                    'plate_number'  => $v->plate_number,
+                    'location_id'   => $v->location_id,
+                    'location_name' => $v->location?->name ?? '',
+                    'driver_name'   => $v->driver?->name ?? ($v->driver_name ?? ''),
+                ])->values();
+
+            // Stock returns ke liye open assignments (100 tak)
+            $openAssignments = StockAssignment::with(['items.product', 'vehicle:id,plate_number', 'fromLocation:id,name'])
+                ->whereIn('status', ['completed', 'partial_returned'])
+                ->latest()
+                ->limit(100)
+                ->get();
+
+            $vehicleStock = Stock::whereIn('location_id', $openAssignments->pluck('to_location_id')->unique())
+                ->get()
+                ->groupBy(fn ($st) => $st->location_id . ':' . $st->product_id);
+
+            $assignments = $openAssignments->map(function ($a) use ($vehicleStock) {
+                return [
+                    'id'               => $a->id,
+                    'assignment_no'    => $a->assignment_no,
+                    'from_location_id' => $a->from_location_id,
+                    'from_name'        => $a->fromLocation?->name ?? '',
+                    'to_location_id'   => $a->to_location_id,
+                    'vehicle_id'       => $a->vehicle_id,
+                    'vehicle_plate'    => $a->vehicle?->plate_number ?? '',
+                    'status'           => $a->status,
+                    'assignment_date'  => $a->assignment_date?->toDateString(),
+                    'items'            => $a->items->map(function ($i) use ($a, $vehicleStock) {
+                        $onVehicle = (float) ($vehicleStock[$a->to_location_id . ':' . $i->product_id][0]->quantity ?? 0);
+                        $remaining = max(0.0, (float) $i->remainingQuantity());
+                        return [
+                            'assignment_item_id' => $i->id,
+                            'product_id'         => $i->product_id,
+                            'product_name'       => $i->product?->name ?? ('Product #' . $i->product_id),
+                            'quantity'           => (float) $i->quantity,
+                            'returned_quantity'  => (float) ($i->returned_quantity ?? 0),
+                            'remaining'          => round($remaining, 2),
+                            'on_vehicle'         => round($onVehicle, 2),
+                            'returnable'         => round(min($onVehicle, $remaining), 2),
+                        ];
+                    })->values(),
+                ];
+            })->values();
+        }
+
         return [
             'snapshot_version' => self::SNAPSHOT_VERSION,
             'server_time'      => now()->toIso8601String(),
@@ -404,8 +566,15 @@ class MainOfflineController extends Controller
                     'receive_payment' => $this->canDo($user, 'view baqaya') && $this->moduleOk($user, 'baqaya'),
                     'create_customer' => $canBaqaya,
                     'create_expense'  => $canExpenses,
-                    'view_stock'      => $this->canDo($user, 'view stock') && $this->moduleOk($user, 'inventory'),
+                    'view_stock'      => $canInventory,
                     'resolve_reviews' => $this->canDo($user, 'view stock'),
+                    'create_purchase'    => $canPurchases,
+                    'create_supplier'    => $canPurchases,
+                    'purchase_payment'   => $canPurchases,
+                    'create_sale_return' => $canReturns,
+                    'create_assignment'  => $canAssignments,
+                    'stock_return'       => $canAssignments,
+                    'stock_adjustment'   => $canInventory,
                 ],
             ],
             'locations' => $locations->map(fn ($l) => [
@@ -417,6 +586,17 @@ class MainOfflineController extends Controller
             'products'  => $products,
             'stock'     => $stock,
             'customers' => $customers,
+            'suppliers'    => $suppliers,
+            'purchases'    => $purchases,
+            'recent_sales' => $recentSales,
+            'vehicles'     => $vehicles,
+            'assignments'  => $assignments,
+            'purchase_payment_methods' => $canPurchases ? [
+                ['value' => 'cash', 'label' => 'Cash'],
+                ['value' => 'bank', 'label' => 'Bank Transfer'],
+                ['value' => 'cheque', 'label' => 'Cheque'],
+                ['value' => 'online', 'label' => 'Online'],
+            ] : [],
             'expense_categories'       => $canExpenses ? $expenseCategories : [],
             'expense_payment_methods'  => $canExpenses ? self::EXPENSE_PAYMENT_METHODS : [],
             'payment_methods'          => self::PAYMENT_METHODS,
@@ -651,6 +831,7 @@ class MainOfflineController extends Controller
         $shortfallDetails = [];
         foreach ($shortfalls as $sf) {
             OfflineSyncReview::create([
+                'type'          => OfflineSyncReview::TYPE_STOCK_SHORT,
                 'sale_id'       => $sale->id,
                 'product_id'    => $sf['product_id'],
                 'location_id'   => $sf['location_id'],
@@ -874,6 +1055,929 @@ class MainOfflineController extends Controller
             'server_id'  => $expense->id,
             'message'    => 'Expense sync ho gaya.',
         ];
+    }
+
+    // ==========================================
+    // Phase 2 helpers
+    // ==========================================
+
+    /** Admin Review row banayein (caller ke transaction ke andar). */
+    private function createReview(
+        string $type,
+        int $productId,
+        ?int $locationId,
+        float $requested,
+        float $available,
+        float $shortfall,
+        ?int $saleId = null,
+        ?string $referenceType = null,
+        ?int $referenceId = null
+    ): OfflineSyncReview {
+        return OfflineSyncReview::create([
+            'type'           => $type,
+            'sale_id'        => $saleId,
+            'reference_type' => $referenceType,
+            'reference_id'   => $referenceId,
+            'product_id'     => $productId,
+            'location_id'    => $locationId,
+            'requested_qty'  => round($requested, 2),
+            'available_qty'  => round($available, 2),
+            'shortfall_qty'  => round($shortfall, 2),
+            'status'         => OfflineSyncReview::STATUS_PENDING,
+        ]);
+    }
+
+    private function reviewDetails(array $rows): array
+    {
+        return collect($rows)->map(fn ($r) => [
+            'product_id'    => $r['product_id'],
+            'product_name'  => Product::find($r['product_id'])?->name ?? '',
+            'requested_qty' => $r['requested_qty'],
+            'available_qty' => $r['available_qty'],
+            'shortfall_qty' => $r['shortfall_qty'],
+        ])->values()->all();
+    }
+
+    private function normalizeName(string $name): string
+    {
+        return preg_replace('/\s+/', ' ', mb_strtolower(trim($name)));
+    }
+
+    /** Supplier resolve: [?int $id, ?string $error] */
+    private function resolveSupplierId(array $payload, array $tempIdMap): array
+    {
+        $rawId = $payload['supplier_id'] ?? null;
+
+        if (is_numeric($rawId) && (int) $rawId > 0) {
+            $supplier = Supplier::find((int) $rawId); // tenant scope
+            if (!$supplier) {
+                return [null, 'Supplier nahi mila — dusre account ka supplier sync nahi ho sakta.'];
+            }
+            return [$supplier->id, null];
+        }
+
+        $tempId = '';
+        if (is_string($rawId) && trim($rawId) !== '') {
+            $tempId = trim($rawId);
+        } elseif (!empty($payload['temp_supplier_id'])) {
+            $tempId = trim((string) $payload['temp_supplier_id']);
+        }
+
+        if ($tempId !== '') {
+            if (isset($tempIdMap[$tempId])) {
+                return [(int) $tempIdMap[$tempId], null];
+            }
+            return [null, 'Temp supplier nahi mila — supplier wali op purchase se pehle bhejein.'];
+        }
+
+        return [null, 'Supplier zaroori hai.'];
+    }
+
+    // ==========================================
+    // Op: supplier
+    // ==========================================
+    private function syncSupplier(User $user, string $clientRef, array $payload, array &$tempIdMap): array
+    {
+        if (!$this->canDo($user, 'view purchases') || !$this->moduleOk($user, 'purchases')) {
+            return $this->errorResult($clientRef, 'supplier', 'Permission denied: supplier banane ki ijazat nahi hai.');
+        }
+
+        $name        = trim((string) ($payload['name'] ?? ''));
+        $companyName = trim((string) ($payload['company_name'] ?? '')) ?: null;
+        $phone       = trim((string) ($payload['phone'] ?? '')) ?: null;
+        $email       = trim((string) ($payload['email'] ?? '')) ?: null;
+        $tempId      = trim((string) ($payload['temp_id'] ?? $payload['temp_supplier_id'] ?? ''));
+
+        if ($name === '' || mb_strlen($name) > 255) {
+            return $this->errorResult($clientRef, 'supplier', 'Supplier ka naam zaroori hai (max 255).');
+        }
+        if ($phone !== null && mb_strlen($phone) > 30) {
+            return $this->errorResult($clientRef, 'supplier', 'Supplier phone number bohat lamba hai.');
+        }
+        if ($email !== null && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return $this->errorResult($clientRef, 'supplier', 'Supplier email ghalat hai.');
+        }
+
+        // Dedupe: phone ho to (tenant, phone), warna (tenant, normalized name)
+        $existing = null;
+        if ($phone !== null) {
+            $existing = Supplier::where('phone', $phone)->first();
+        } else {
+            $target = $this->normalizeName($name);
+            $existing = Supplier::all()->first(fn ($sup) => $this->normalizeName($sup->name) === $target);
+        }
+
+        if ($existing) {
+            if ($tempId !== '') {
+                $tempIdMap[$tempId] = $existing->id;
+            }
+            return [
+                'client_ref' => $clientRef,
+                'kind'       => 'supplier',
+                'status'     => 'duplicate',
+                'temp_id'    => $tempId !== '' ? $tempId : null,
+                'server_id'  => $existing->id,
+                'message'    => 'Supplier pehle mojood hai — wahi supplier istemal hoga.',
+                'supplier'   => ['id' => $existing->id, 'name' => $existing->name, 'phone' => $existing->phone ?? ''],
+            ];
+        }
+
+        $supplier = Supplier::create([
+            'name'         => $name,
+            'company_name' => $companyName,
+            'phone'        => $phone,
+            'email'        => $email,
+            'address'      => isset($payload['address']) ? trim((string) $payload['address']) : null,
+            'notes'        => isset($payload['notes']) ? trim((string) $payload['notes']) : null,
+            'is_active'    => true,
+        ]);
+
+        if ($tempId !== '') {
+            $tempIdMap[$tempId] = $supplier->id;
+        }
+
+        return [
+            'client_ref' => $clientRef,
+            'kind'       => 'supplier',
+            'status'     => 'synced',
+            'temp_id'    => $tempId !== '' ? $tempId : null,
+            'server_id'  => $supplier->id,
+            'supplier'   => ['id' => $supplier->id, 'name' => $supplier->name, 'phone' => $supplier->phone ?? ''],
+        ];
+    }
+
+    // ==========================================
+    // Op: purchase
+    // ==========================================
+    private function syncPurchase(User $user, string $clientRef, array $payload, ?Carbon $clientCreatedAt, array $tempIdMap): array
+    {
+        if (!$this->canDo($user, 'view purchases') || !$this->moduleOk($user, 'purchases')) {
+            return $this->errorResult($clientRef, 'purchase', 'Permission denied: purchase banane ki ijazat nahi hai.');
+        }
+
+        $existing = Purchase::where('tenant_id', $user->tenant_id)
+            ->where('client_ref', $clientRef)
+            ->first();
+        if ($existing) {
+            return [
+                'client_ref'  => $clientRef,
+                'kind'        => 'purchase',
+                'status'      => 'duplicate',
+                'server_id'   => $existing->id,
+                'purchase_no' => $existing->purchase_no,
+                'message'     => 'Purchase pehle sync ho chuki hai.',
+            ];
+        }
+
+        [$supplierId, $supplierError] = $this->resolveSupplierId($payload, $tempIdMap);
+        if ($supplierError) {
+            return $this->errorResult($clientRef, 'purchase', $supplierError);
+        }
+
+        $rawItems = $payload['items'] ?? null;
+        if (!is_array($rawItems) || count($rawItems) === 0) {
+            return $this->errorResult($clientRef, 'purchase', 'Purchase mein kam az kam aik item zaroori hai.');
+        }
+
+        $items = [];
+        foreach ($rawItems as $raw) {
+            if (!is_array($raw)) {
+                return $this->errorResult($clientRef, 'purchase', 'Purchase item ghalat hai.');
+            }
+            $productName = trim((string) ($raw['product_name'] ?? ''));
+            $qty         = $raw['quantity'] ?? null;
+            $price       = $raw['unit_price'] ?? null;
+            if ($productName === '' || mb_strlen($productName) > 255) {
+                return $this->errorResult($clientRef, 'purchase', 'Item ka naam zaroori hai (max 255).');
+            }
+            if (!is_numeric($qty) || (float) $qty < 0.01) {
+                return $this->errorResult($clientRef, 'purchase', 'Item quantity ghalat hai (' . $productName . ').');
+            }
+            if (!is_numeric($price) || (float) $price < 0) {
+                return $this->errorResult($clientRef, 'purchase', 'Item price ghalat hai (' . $productName . ').');
+            }
+            $items[] = [
+                'product_name' => $productName,
+                'quantity'     => (float) $qty,
+                'unit'         => isset($raw['unit']) ? mb_substr(trim((string) $raw['unit']), 0, 30) : null,
+                'unit_price'   => (float) $price,
+            ];
+        }
+
+        $paidAmount = $payload['paid_amount'] ?? 0;
+        if (!is_numeric($paidAmount) || (float) $paidAmount < 0) {
+            return $this->errorResult($clientRef, 'purchase', 'Paid amount ghalat hai.');
+        }
+        $paymentMethod = trim((string) ($payload['payment_method'] ?? 'cash'));
+        if (!in_array($paymentMethod, ['cash', 'bank', 'cheque', 'online'], true)) {
+            $paymentMethod = 'cash';
+        }
+
+        $purchaseDate = null;
+        $dateSource = $clientCreatedAt;
+        if (!empty($payload['purchase_date'])) {
+            try {
+                $dateSource = Carbon::parse((string) $payload['purchase_date']);
+            } catch (\Throwable) {
+                return $this->errorResult($clientRef, 'purchase', 'Purchase date ghalat hai.');
+            }
+        }
+        $purchaseDate = $dateSource
+            ? ($dateSource->isFuture() ? today()->toDateString() : $dateSource->toDateString())
+            : today()->toDateString();
+
+        try {
+            $purchase = app(PurchaseService::class)->createPurchase([
+                'supplier_id'         => $supplierId,
+                'supplier_invoice_no' => isset($payload['supplier_invoice_no']) ? mb_substr(trim((string) $payload['supplier_invoice_no']), 0, 100) : null,
+                'purchase_date'       => $purchaseDate,
+                'notes'               => isset($payload['notes']) ? trim((string) $payload['notes']) : null,
+                'items'               => $items,
+            ], $user, [
+                'client_ref'           => $clientRef,
+                'paid_amount'          => (float) $paidAmount,
+                'payment_method'       => $paymentMethod,
+                'payment_reference_no' => isset($payload['payment_reference_no']) ? mb_substr(trim((string) $payload['payment_reference_no']), 0, 100) : null,
+            ]);
+        } catch (QueryException $e) {
+            $dup = Purchase::where('tenant_id', $user->tenant_id)
+                ->where('client_ref', $clientRef)
+                ->first();
+            if ($dup) {
+                return [
+                    'client_ref'  => $clientRef,
+                    'kind'        => 'purchase',
+                    'status'      => 'duplicate',
+                    'server_id'   => $dup->id,
+                    'purchase_no' => $dup->purchase_no,
+                    'message'     => 'Purchase pehle sync ho chuki hai.',
+                ];
+            }
+            throw $e;
+        }
+
+        return [
+            'client_ref'   => $clientRef,
+            'kind'         => 'purchase',
+            'status'       => 'synced',
+            'server_id'    => $purchase->id,
+            'purchase_no'  => $purchase->purchase_no,
+            'supplier_id'  => $purchase->supplier_id,
+            'total_amount' => (float) $purchase->total_amount,
+            'paid_amount'  => (float) $purchase->paid_amount,
+            'due_amount'   => (float) $purchase->due_amount,
+            'message'      => 'Purchase sync ho gayi.',
+        ];
+    }
+
+    // ==========================================
+    // Op: purchase_payment
+    // ==========================================
+    private function syncPurchasePayment(User $user, string $clientRef, array $payload, ?Carbon $clientCreatedAt): array
+    {
+        if (!$this->canDo($user, 'view purchases') || !$this->moduleOk($user, 'purchases')) {
+            return $this->errorResult($clientRef, 'purchase_payment', 'Permission denied: supplier payment ki ijazat nahi hai.');
+        }
+
+        $existing = PurchasePayment::where('tenant_id', $user->tenant_id)
+            ->where('client_ref', $clientRef)
+            ->first();
+        if ($existing) {
+            return [
+                'client_ref' => $clientRef,
+                'kind'       => 'purchase_payment',
+                'status'     => 'duplicate',
+                'server_id'  => $existing->id,
+                'message'    => 'Supplier payment pehle sync ho chuki hai.',
+            ];
+        }
+
+        // Purchase resolve: real id ya offline purchase ka client_ref
+        $purchase = null;
+        if (is_numeric($payload['purchase_id'] ?? null)) {
+            $purchase = Purchase::find((int) $payload['purchase_id']); // tenant scope
+        } elseif (!empty($payload['purchase_client_ref'])) {
+            $purchase = Purchase::where('tenant_id', $user->tenant_id)
+                ->where('client_ref', trim((string) $payload['purchase_client_ref']))
+                ->first();
+        }
+        if (!$purchase) {
+            return $this->errorResult($clientRef, 'purchase_payment', 'Purchase nahi mili — dusre account ki purchase sync nahi ho sakti.');
+        }
+
+        $amount = $payload['amount'] ?? null;
+        if (!is_numeric($amount) || (float) $amount < 0.01) {
+            return $this->errorResult($clientRef, 'purchase_payment', 'Payment amount ghalat hai.');
+        }
+        $amount = round((float) $amount, 2);
+
+        $method = trim((string) ($payload['payment_method'] ?? 'cash'));
+        if (!in_array($method, ['cash', 'bank', 'cheque', 'online'], true)) {
+            $method = 'cash';
+        }
+
+        $paidAt = now();
+        if (!empty($payload['paid_at'])) {
+            try {
+                $paidAt = Carbon::parse((string) $payload['paid_at']);
+            } catch (\Throwable) {
+                return $this->errorResult($clientRef, 'purchase_payment', 'Payment date ghalat hai.');
+            }
+        } elseif ($clientCreatedAt) {
+            $paidAt = $clientCreatedAt->isFuture() ? now() : $clientCreatedAt;
+        }
+
+        $dueBefore = (float) $purchase->due_amount;
+
+        try {
+            $payment = PurchasePayment::create([
+                'purchase_id'    => $purchase->id,
+                'supplier_id'    => $purchase->supplier_id,
+                'amount'         => $amount,
+                'payment_method' => $method,
+                'reference_no'   => isset($payload['reference_no']) ? mb_substr(trim((string) $payload['reference_no']), 0, 100) : null,
+                'paid_at'        => $paidAt,
+                'notes'          => isset($payload['notes']) && trim((string) $payload['notes']) !== ''
+                    ? mb_substr(trim((string) $payload['notes']), 0, 500)
+                    : 'Offline Supplier Payment',
+                'created_by'     => $user->id,
+                'client_ref'     => $clientRef,
+            ]);
+        } catch (QueryException $e) {
+            $dup = PurchasePayment::where('tenant_id', $user->tenant_id)
+                ->where('client_ref', $clientRef)
+                ->first();
+            if ($dup) {
+                return [
+                    'client_ref' => $clientRef,
+                    'kind'       => 'purchase_payment',
+                    'status'     => 'duplicate',
+                    'server_id'  => $dup->id,
+                    'message'    => 'Supplier payment pehle sync ho chuki hai.',
+                ];
+            }
+            throw $e;
+        }
+
+        $purchase->recalculate();
+        $purchase->refresh();
+
+        // Supplier email (online flow jaisa, best-effort) — commit ke baad
+        DB::afterCommit(fn () => $this->sendPurchasePaymentEmail($payment->fresh()));
+
+        $advance = round(max(0.0, $amount - $dueBefore), 2);
+
+        return [
+            'client_ref'   => $clientRef,
+            'kind'         => 'purchase_payment',
+            'status'       => 'synced',
+            'server_id'    => $payment->id,
+            'purchase_id'  => $purchase->id,
+            'supplier_due' => (float) $purchase->due_amount,
+            'advance'      => $advance,
+            'message'      => $advance > 0
+                ? 'Payment sync ho gayi — due se zyada raqam advance mein chali gayi hai.'
+                : 'Supplier payment sync ho gayi — due update kar diya gaya hai.',
+        ];
+    }
+
+    // ==========================================
+    // Op: sale_return
+    // ==========================================
+    private function syncSaleReturn(User $user, string $clientRef, array $payload): array
+    {
+        if (!$this->canDo($user, 'view sale returns') || !$this->moduleOk($user, 'returns')) {
+            return $this->errorResult($clientRef, 'sale_return', 'Permission denied: sale return ki ijazat nahi hai.');
+        }
+
+        $existing = SaleReturn::where('tenant_id', $user->tenant_id)
+            ->where('client_ref', $clientRef)
+            ->first();
+        if ($existing) {
+            return [
+                'client_ref' => $clientRef,
+                'kind'       => 'sale_return',
+                'status'     => 'duplicate',
+                'server_id'  => $existing->id,
+                'return_no'  => $existing->return_no,
+                'message'    => 'Sale return pehle sync ho chuka hai.',
+            ];
+        }
+
+        // Sale resolve: real id ya offline sale ka client_ref (usi batch ki sale bhi chalegi)
+        $sale = null;
+        if (is_numeric($payload['sale_id'] ?? null)) {
+            $sale = Sale::find((int) $payload['sale_id']); // tenant scope
+        } elseif (!empty($payload['sale_client_ref'])) {
+            $sale = Sale::where('tenant_id', $user->tenant_id)
+                ->where('client_ref', trim((string) $payload['sale_client_ref']))
+                ->first();
+        }
+        if (!$sale) {
+            return $this->errorResult($clientRef, 'sale_return', 'Sale nahi mili — dusre account ki sale return nahi ho sakti.');
+        }
+
+        // Driver sirf apni sales return kar sakta hai (online rule)
+        if ($user->hasRole('Driver') && (int) $sale->driver_id !== (int) $user->id) {
+            return $this->errorResult($clientRef, 'sale_return', 'Aap sirf apni sales return kar sakte hain.');
+        }
+
+        $rawItems = $payload['items'] ?? null;
+        if (!is_array($rawItems) || count($rawItems) === 0) {
+            return $this->errorResult($clientRef, 'sale_return', 'Return mein kam az kam aik item zaroori hai.');
+        }
+
+        $items = [];
+        foreach ($rawItems as $raw) {
+            if (!is_array($raw)) {
+                continue;
+            }
+            $qty = $raw['quantity'] ?? null;
+            if (!is_numeric($qty) || (float) $qty <= 0) {
+                continue;
+            }
+            $item = ['quantity' => (float) $qty];
+            if (is_numeric($raw['sale_item_id'] ?? null)) {
+                $item['sale_item_id'] = (int) $raw['sale_item_id'];
+            }
+            if (is_numeric($raw['product_id'] ?? null)) {
+                $item['product_id'] = (int) $raw['product_id'];
+            }
+            if (!isset($item['sale_item_id']) && !isset($item['product_id'])) {
+                return $this->errorResult($clientRef, 'sale_return', 'Return item ghalat hai.');
+            }
+            $items[] = $item;
+        }
+        if (count($items) === 0) {
+            return $this->errorResult($clientRef, 'sale_return', 'Return quantity durust likhein.');
+        }
+
+        $refundMethod = trim((string) ($payload['refund_method'] ?? ''));
+        if (!in_array($refundMethod, ['cash', 'bank', 'udhaar'], true)) {
+            $refundMethod = (float) $sale->due_amount > 0 ? 'udhaar' : 'cash';
+        }
+
+        try {
+            $result = app(SaleReturnService::class)->createReturn(
+                $sale,
+                $items,
+                $refundMethod,
+                isset($payload['notes']) ? mb_substr(trim((string) $payload['notes']), 0, 500) : null,
+                $user,
+                ['cap_excess' => true, 'client_ref' => $clientRef]
+            );
+        } catch (QueryException $e) {
+            $dup = SaleReturn::where('tenant_id', $user->tenant_id)
+                ->where('client_ref', $clientRef)
+                ->first();
+            if ($dup) {
+                return [
+                    'client_ref' => $clientRef,
+                    'kind'       => 'sale_return',
+                    'status'     => 'duplicate',
+                    'server_id'  => $dup->id,
+                    'return_no'  => $dup->return_no,
+                    'message'    => 'Sale return pehle sync ho chuka hai.',
+                ];
+            }
+            throw $e;
+        }
+
+        $saleReturn = $result['return'];
+        $excesses   = $result['excesses'];
+
+        foreach ($excesses as $ex) {
+            $this->createReview(
+                OfflineSyncReview::TYPE_RETURN_EXCESS,
+                $ex['product_id'],
+                $sale->location_id,
+                $ex['requested_qty'],
+                $ex['available_qty'],
+                $ex['shortfall_qty'],
+                $sale->id,
+                $saleReturn ? SaleReturn::class : null,
+                $saleReturn?->id
+            );
+        }
+
+        $hasExcess = count($excesses) > 0;
+
+        return [
+            'client_ref'   => $clientRef,
+            'kind'         => 'sale_return',
+            'status'       => $hasExcess ? 'review' : 'synced',
+            'server_id'    => $saleReturn?->id,
+            'return_no'    => $saleReturn?->return_no,
+            'sale_id'      => $sale->id,
+            'total_amount' => $result['total'],
+            'sale_due'     => (float) $sale->fresh()->due_amount,
+            'excesses'     => $this->reviewDetails($excesses),
+            'message'      => $hasExcess
+                ? ($saleReturn
+                    ? 'Return sync ho gaya lekin kuch quantity zyada thi — zyada hissa Admin Review mein gaya hai.'
+                    : 'Return quantity returnable se zyada thi — poora return Admin Review mein gaya hai.')
+                : 'Sale return sync ho gaya — stock aur baqaya update kar diye gaye hain.',
+        ];
+    }
+
+    // ==========================================
+    // Op: stock_assignment
+    // ==========================================
+    private function syncStockAssignment(User $user, string $clientRef, array $payload, ?Carbon $clientCreatedAt): array
+    {
+        if (!$this->canDo($user, 'view assign-stock') || !$this->moduleOk($user, 'fleet')) {
+            return $this->errorResult($clientRef, 'stock_assignment', 'Permission denied: stock assign karne ki ijazat nahi hai.');
+        }
+
+        // Dedupe: assignment client_ref ya usi ref ke movements (merged assignment case)
+        $existing = StockAssignment::where('tenant_id', $user->tenant_id)
+            ->where('client_ref', $clientRef)
+            ->first();
+        if (!$existing) {
+            $movement = StockMovement::where('tenant_id', $user->tenant_id)
+                ->where('client_ref', $clientRef)
+                ->where('reference_type', StockAssignment::class)
+                ->first();
+            if ($movement) {
+                $existing = StockAssignment::find($movement->reference_id);
+            }
+        }
+        if ($existing) {
+            return [
+                'client_ref'    => $clientRef,
+                'kind'          => 'stock_assignment',
+                'status'        => 'duplicate',
+                'server_id'     => $existing->id,
+                'assignment_no' => $existing->assignment_no,
+                'message'       => 'Stock assignment pehle sync ho chuki hai.',
+            ];
+        }
+
+        $fromLocationId = $payload['from_location_id'] ?? null;
+        if (!is_numeric($fromLocationId)) {
+            return $this->errorResult($clientRef, 'stock_assignment', 'Warehouse location zaroori hai.');
+        }
+        $fromLocation = Location::find((int) $fromLocationId); // tenant scope
+        if (!$fromLocation || !$fromLocation->is_active) {
+            return $this->errorResult($clientRef, 'stock_assignment', 'Warehouse location nahi mili — dusre account ki location sync nahi ho sakti.');
+        }
+
+        $vehicleId = $payload['vehicle_id'] ?? null;
+        if (!is_numeric($vehicleId)) {
+            return $this->errorResult($clientRef, 'stock_assignment', 'Vehicle zaroori hai.');
+        }
+        $vehicle = Vehicle::find((int) $vehicleId); // tenant scope
+        if (!$vehicle || !$vehicle->is_active) {
+            return $this->errorResult($clientRef, 'stock_assignment', 'Vehicle nahi mili — dusre account ki vehicle sync nahi ho sakti.');
+        }
+        if (!$vehicle->location_id) {
+            return $this->errorResult($clientRef, 'stock_assignment', 'Is gaari ki location set nahi hai. Pehle gaari ki location set karein.');
+        }
+        if ((int) $vehicle->location_id === (int) $fromLocation->id) {
+            return $this->errorResult($clientRef, 'stock_assignment', 'Warehouse aur gaari ki location aik jaisi nahi ho sakti.');
+        }
+
+        $rawItems = $payload['items'] ?? null;
+        if (!is_array($rawItems) || count($rawItems) === 0) {
+            return $this->errorResult($clientRef, 'stock_assignment', 'Assignment mein kam az kam aik item zaroori hai.');
+        }
+
+        $items = [];
+        foreach ($rawItems as $raw) {
+            if (!is_array($raw) || !is_numeric($raw['product_id'] ?? null)) {
+                return $this->errorResult($clientRef, 'stock_assignment', 'Item ka product ghalat hai.');
+            }
+            $product = Product::find((int) $raw['product_id']); // tenant scope
+            if (!$product) {
+                return $this->errorResult($clientRef, 'stock_assignment', 'Product nahi mila — dusre account ka product sync nahi ho sakta.');
+            }
+            $qty = $raw['quantity'] ?? null;
+            if (!is_numeric($qty) || (float) $qty < 0.01) {
+                return $this->errorResult($clientRef, 'stock_assignment', 'Item quantity ghalat hai (' . $product->name . ').');
+            }
+            $items[] = ['product_id' => $product->id, 'quantity' => (float) $qty];
+        }
+
+        $assignmentDate = today()->toDateString();
+        $dateSource = $clientCreatedAt;
+        if (!empty($payload['assignment_date'])) {
+            try {
+                $dateSource = Carbon::parse((string) $payload['assignment_date']);
+            } catch (\Throwable) {
+                return $this->errorResult($clientRef, 'stock_assignment', 'Assignment date ghalat hai.');
+            }
+        }
+        if ($dateSource) {
+            $assignmentDate = $dateSource->isFuture() ? today()->toDateString() : $dateSource->toDateString();
+        }
+
+        $result = app(StockAssignmentService::class)->assignStock([
+            'from_location_id' => $fromLocation->id,
+            'vehicle_id'       => $vehicle->id,
+            'assignment_date'  => $assignmentDate,
+            'items'            => $items,
+            'notes'            => isset($payload['notes']) ? mb_substr(trim((string) $payload['notes']), 0, 500) : null,
+        ], $user, [
+            'partial'    => true,
+            'client_ref' => $clientRef,
+        ]);
+
+        $assignment = $result['assignment'];
+        $shortfalls = $result['shortfalls'];
+
+        foreach ($shortfalls as $sf) {
+            $this->createReview(
+                OfflineSyncReview::TYPE_ASSIGNMENT_SHORT,
+                $sf['product_id'],
+                $fromLocation->id,
+                $sf['requested_qty'],
+                $sf['available_qty'],
+                $sf['shortfall_qty'],
+                null,
+                $assignment ? StockAssignment::class : null,
+                $assignment?->id
+            );
+        }
+
+        $hasShortfall = count($shortfalls) > 0;
+
+        return [
+            'client_ref'    => $clientRef,
+            'kind'          => 'stock_assignment',
+            'status'        => $hasShortfall ? 'review' : 'synced',
+            'server_id'     => $assignment?->id,
+            'assignment_no' => $assignment?->assignment_no,
+            'moved_total'   => $result['moved_total'],
+            'shortfalls'    => $this->reviewDetails($shortfalls),
+            'message'       => $hasShortfall
+                ? ($assignment
+                    ? 'Assignment sync ho gayi lekin warehouse stock kam tha — kami Admin Review mein gayi hai.'
+                    : 'Warehouse stock bilkul nahi tha — assignment Admin Review mein gayi hai.')
+                : 'Stock assignment sync ho gayi.',
+        ];
+    }
+
+    // ==========================================
+    // Op: stock_return
+    // ==========================================
+    private function syncStockReturn(User $user, string $clientRef, array $payload): array
+    {
+        if (!$this->canDo($user, 'view assign-stock') || !$this->moduleOk($user, 'fleet')) {
+            return $this->errorResult($clientRef, 'stock_return', 'Permission denied: stock return ki ijazat nahi hai.');
+        }
+
+        // Dedupe: is client_ref ke return movements pehle se hain?
+        $existingMovement = StockMovement::where('tenant_id', $user->tenant_id)
+            ->where('client_ref', $clientRef)
+            ->first();
+        if ($existingMovement) {
+            return [
+                'client_ref' => $clientRef,
+                'kind'       => 'stock_return',
+                'status'     => 'duplicate',
+                'server_id'  => $existingMovement->reference_id,
+                'message'    => 'Stock return pehle sync ho chuka hai.',
+            ];
+        }
+
+        // Assignment resolve: real id ya offline assignment ka client_ref
+        $assignment = null;
+        if (is_numeric($payload['assignment_id'] ?? null)) {
+            $assignment = StockAssignment::find((int) $payload['assignment_id']); // tenant scope
+        } elseif (!empty($payload['assignment_client_ref'])) {
+            $ref = trim((string) $payload['assignment_client_ref']);
+            $assignment = StockAssignment::where('tenant_id', $user->tenant_id)
+                ->where('client_ref', $ref)
+                ->first();
+            if (!$assignment) {
+                $movement = StockMovement::where('tenant_id', $user->tenant_id)
+                    ->where('client_ref', $ref)
+                    ->where('reference_type', StockAssignment::class)
+                    ->first();
+                if ($movement) {
+                    $assignment = StockAssignment::find($movement->reference_id);
+                }
+            }
+        }
+        if (!$assignment) {
+            return $this->errorResult($clientRef, 'stock_return', 'Assignment nahi mili — dusre account ki assignment sync nahi ho sakti.');
+        }
+        if ($assignment->status === 'returned') {
+            return $this->errorResult($clientRef, 'stock_return', 'Ye assignment pehle hi mukammal wapas ho chuki hai.');
+        }
+
+        $rawItems = $payload['items'] ?? null;
+        if (!is_array($rawItems) || count($rawItems) === 0) {
+            return $this->errorResult($clientRef, 'stock_return', 'Return mein kam az kam aik item zaroori hai.');
+        }
+
+        $items = [];
+        foreach ($rawItems as $raw) {
+            if (!is_array($raw)) {
+                continue;
+            }
+            $qty = $raw['quantity'] ?? null;
+            if (!is_numeric($qty) || (float) $qty <= 0) {
+                continue;
+            }
+            $item = ['quantity' => (float) $qty];
+            if (is_numeric($raw['assignment_item_id'] ?? null)) {
+                $item['assignment_item_id'] = (int) $raw['assignment_item_id'];
+            }
+            if (is_numeric($raw['product_id'] ?? null)) {
+                $item['product_id'] = (int) $raw['product_id'];
+            }
+            if (!isset($item['assignment_item_id']) && !isset($item['product_id'])) {
+                return $this->errorResult($clientRef, 'stock_return', 'Return item ghalat hai.');
+            }
+            $items[] = $item;
+        }
+        if (count($items) === 0) {
+            return $this->errorResult($clientRef, 'stock_return', 'Return quantity durust likhein.');
+        }
+
+        $result = app(StockAssignmentService::class)->processStockReturn(
+            $assignment,
+            $items,
+            $user,
+            ['client_ref' => $clientRef]
+        );
+
+        $excesses = $result['excesses'];
+        foreach ($excesses as $ex) {
+            $this->createReview(
+                OfflineSyncReview::TYPE_STOCK_RETURN_EXCESS,
+                $ex['product_id'],
+                $assignment->from_location_id,
+                $ex['requested_qty'],
+                $ex['available_qty'],
+                $ex['shortfall_qty'],
+                null,
+                StockAssignment::class,
+                $assignment->id
+            );
+        }
+
+        if ($result['moved_total'] <= 0 && count($excesses) === 0) {
+            return $this->errorResult($clientRef, 'stock_return', 'Gaari par wapas karne ke liye stock mojood nahi hai.');
+        }
+
+        $hasExcess = count($excesses) > 0;
+
+        return [
+            'client_ref'    => $clientRef,
+            'kind'          => 'stock_return',
+            'status'        => $hasExcess ? 'review' : 'synced',
+            'server_id'     => $assignment->id,
+            'assignment_no' => $assignment->assignment_no,
+            'moved_total'   => $result['moved_total'],
+            'excesses'      => $this->reviewDetails($excesses),
+            'message'       => $hasExcess
+                ? 'Stock return sync ho gaya lekin kuch quantity zyada thi — zyada hissa Admin Review mein gaya hai.'
+                : 'Stock return sync ho gaya — stock warehouse wapas aa gaya hai.',
+        ];
+    }
+
+    // ==========================================
+    // Op: stock_adjustment
+    // ==========================================
+    private function syncStockAdjustment(User $user, string $clientRef, array $payload): array
+    {
+        if (!$this->canDo($user, 'view stock') || !$this->moduleOk($user, 'inventory')) {
+            return $this->errorResult($clientRef, 'stock_adjustment', 'Permission denied: stock adjustment ki ijazat nahi hai.');
+        }
+
+        $existingMovement = StockMovement::where('tenant_id', $user->tenant_id)
+            ->where('client_ref', $clientRef)
+            ->first();
+        if ($existingMovement) {
+            return [
+                'client_ref' => $clientRef,
+                'kind'       => 'stock_adjustment',
+                'status'     => 'duplicate',
+                'server_id'  => $existingMovement->id,
+                'message'    => 'Stock adjustment pehle sync ho chuka hai.',
+            ];
+        }
+
+        $locationId = $payload['location_id'] ?? null;
+        if (!is_numeric($locationId)) {
+            return $this->errorResult($clientRef, 'stock_adjustment', 'Location zaroori hai.');
+        }
+        $location = Location::find((int) $locationId); // tenant scope
+        if (!$location || !$location->is_active) {
+            return $this->errorResult($clientRef, 'stock_adjustment', 'Location nahi mili — dusre account ki location sync nahi ho sakti.');
+        }
+
+        $productId = $payload['product_id'] ?? null;
+        if (!is_numeric($productId)) {
+            return $this->errorResult($clientRef, 'stock_adjustment', 'Product zaroori hai.');
+        }
+        $product = Product::find((int) $productId); // tenant scope
+        if (!$product) {
+            return $this->errorResult($clientRef, 'stock_adjustment', 'Product nahi mila — dusre account ka product sync nahi ho sakta.');
+        }
+
+        $type = trim((string) ($payload['type'] ?? ''));
+        if (!in_array($type, ['manual_in', 'manual_out'], true)) {
+            return $this->errorResult($clientRef, 'stock_adjustment', 'Adjustment type ghalat hai (manual_in ya manual_out).');
+        }
+
+        $qty = $payload['quantity'] ?? null;
+        if (!is_numeric($qty) || (float) $qty < 0.01) {
+            return $this->errorResult($clientRef, 'stock_adjustment', 'Adjustment quantity ghalat hai.');
+        }
+        $qty = round((float) $qty, 2);
+
+        $notes = isset($payload['notes']) && trim((string) $payload['notes']) !== ''
+            ? mb_substr(trim((string) $payload['notes']), 0, 500)
+            : 'Offline stock adjustment';
+
+        $stock = Stock::firstOrCreate(
+            ['location_id' => $location->id, 'product_id' => $product->id],
+            ['quantity' => 0]
+        );
+        $stock = Stock::where('id', $stock->id)->lockForUpdate()->first();
+
+        $applied  = $qty;
+        $excesses = [];
+
+        if ($type === 'manual_out' && $qty > (float) $stock->quantity + 0.0001) {
+            $available = (float) $stock->quantity;
+            $excesses[] = [
+                'product_id'    => $product->id,
+                'requested_qty' => $qty,
+                'available_qty' => round($available, 2),
+                'shortfall_qty' => round($qty - $available, 2),
+            ];
+            $applied = $available;
+        }
+
+        if ($applied > 0) {
+            if ($type === 'manual_in') {
+                $stock->increment('quantity', $applied);
+            } else {
+                $stock->decrement('quantity', $applied);
+            }
+
+            StockMovement::create([
+                'from_location_id' => $type === 'manual_out' ? $location->id : null,
+                'to_location_id'   => $type === 'manual_in' ? $location->id : null,
+                'product_id'       => $product->id,
+                'quantity'         => $applied,
+                'type'             => $type,
+                'created_by'       => $user->id,
+                'notes'            => $notes,
+                'client_ref'       => $clientRef,
+            ]);
+        }
+
+        foreach ($excesses as $ex) {
+            $this->createReview(
+                OfflineSyncReview::TYPE_ADJUSTMENT_SHORT,
+                $ex['product_id'],
+                $location->id,
+                $ex['requested_qty'],
+                $ex['available_qty'],
+                $ex['shortfall_qty']
+            );
+        }
+
+        $hasExcess = count($excesses) > 0;
+
+        return [
+            'client_ref'    => $clientRef,
+            'kind'          => 'stock_adjustment',
+            'status'        => $hasExcess ? 'review' : 'synced',
+            'server_id'     => $stock->id,
+            'applied_qty'   => round($applied, 2),
+            'current_stock' => (float) $stock->fresh()->quantity,
+            'excesses'      => $this->reviewDetails($excesses),
+            'message'       => $hasExcess
+                ? 'Adjustment sync ho gaya lekin stock kam tha — farq Admin Review mein gaya hai.'
+                : 'Stock adjustment sync ho gaya.',
+        ];
+    }
+
+    // ==========================================
+    // Supplier payment email — PurchasePaymentController wala pattern
+    // ==========================================
+    private function sendPurchasePaymentEmail(PurchasePayment $payment): bool
+    {
+        $email = $payment->supplier?->email;
+
+        if (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return false;
+        }
+
+        try {
+            Mail::to($email)->send(new PurchasePaymentMail($payment));
+            $payment->update(['email_sent_at' => now()]);
+            return true;
+        } catch (\Throwable $e) {
+            Log::warning("Offline Purchase Payment #{$payment->id}: Email failed — " . $e->getMessage());
+            return false;
+        }
     }
 
     // ==========================================

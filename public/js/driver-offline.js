@@ -130,6 +130,7 @@
         const pending = await getPending();
         const products = Array.isArray(data.products) ? data.products.map((p) => ({ ...p })) : [];
         const customers = Array.isArray(data.customers) ? data.customers.map((c) => ({ ...c })) : [];
+        const assignments = Array.isArray(data.assignments) ? data.assignments.map((a) => ({ ...a, items: (a.items || []).map((i) => ({ ...i })) })) : [];
 
         // Adjust stock locally for any still-pending offline sales so counts remain accurate
         pending.forEach((op) => {
@@ -138,6 +139,20 @@
                     const prod = products.find((p) => Number(p.id) === Number(it.product_id));
                     if (prod) {
                         prod.available_stock = Math.max(0, Number(prod.available_stock || 0) - Number(it.quantity || 0));
+                    }
+                });
+            } else if (op.kind === 'stock_return' && op.payload) {
+                (op.payload.items || []).forEach((it) => {
+                    const prod = products.find((p) => Number(p.id) === Number(it.product_id));
+                    if (prod) {
+                        prod.available_stock = Math.max(0, Number(prod.available_stock || 0) - Number(it.quantity || 0));
+                    }
+                    const asg = assignments.find((a) => Number(a.id) === Number(op.payload.assignment_id));
+                    const aItem = asg ? asg.items.find((i) => Number(i.assignment_item_id) === Number(it.assignment_item_id) || Number(i.product_id) === Number(it.product_id)) : null;
+                    if (aItem) {
+                        aItem.returnable = Math.max(0, Number(aItem.returnable || 0) - Number(it.quantity || 0));
+                        aItem.on_vehicle = Math.max(0, Number(aItem.on_vehicle || 0) - Number(it.quantity || 0));
+                        aItem.returned_quantity = Number(aItem.returned_quantity || 0) + Number(it.quantity || 0);
                     }
                 });
             } else if (op.kind === 'customer' && op.payload) {
@@ -160,6 +175,7 @@
             vehicle: data.vehicle || null,
             products,
             customers,
+            assignments,
             server_time: data.server_time || new Date().toISOString(),
             updated_at: Date.now()
         });
@@ -179,7 +195,7 @@
     }
 
     async function enqueue(kind, payload, summary, customRef) {
-        const clientRef = customRef || genRef(kind === 'sale' ? 'OFF' : kind === 'payment' ? 'OFFPAY' : 'OFFCUST');
+        const clientRef = customRef || genRef(kind === 'sale' ? 'OFF' : kind === 'payment' ? 'OFFPAY' : kind === 'stock_return' ? 'OFFRET' : 'OFFCUST');
         const entry = {
             client_ref: clientRef,
             kind,
@@ -192,6 +208,24 @@
         await idbPut(STORE_QUEUE, entry);
         if (kind === 'sale' && Array.isArray(payload?.items)) {
             await applyLocalSaleDeduction(payload.items);
+        }
+        if (kind === 'stock_return' && Array.isArray(payload?.items)) {
+            await applyLocalSaleDeduction(payload.items);
+            const snap = await getSnapshot();
+            if (snap && Array.isArray(snap.assignments)) {
+                const asg = snap.assignments.find((a) => Number(a.id) === Number(payload.assignment_id));
+                if (asg) {
+                    payload.items.forEach((it) => {
+                        const aItem = asg.items.find((i) => Number(i.assignment_item_id) === Number(it.assignment_item_id) || Number(i.product_id) === Number(it.product_id));
+                        if (aItem) {
+                            aItem.returnable = Math.max(0, Number(aItem.returnable || 0) - Number(it.quantity || 0));
+                            aItem.on_vehicle = Math.max(0, Number(aItem.on_vehicle || 0) - Number(it.quantity || 0));
+                            aItem.returned_quantity = Number(aItem.returned_quantity || 0) + Number(it.quantity || 0);
+                        }
+                    });
+                    await idbPut(STORE_SNAP, snap);
+                }
+            }
         }
         await updateBar();
         window.dispatchEvent(new CustomEvent('jt-offline-queue-changed', { detail: entry }));
@@ -313,8 +347,13 @@
             let uploadedCount = 0;
             const tempMap = {};
 
+            let reviewCount = 0;
             for (const r of (data.results || [])) {
-                if (r.status === 'synced' || r.status === 'duplicate') {
+                if (r.status === 'review') {
+                    reviewCount++;
+                    uploadedCount++;
+                    await idbDelete(STORE_QUEUE, r.client_ref);
+                } else if (r.status === 'synced' || r.status === 'duplicate') {
                     uploadedCount++;
                     if (r.kind === 'customer' && r.temp_id && r.server_id) {
                         tempMap[r.temp_id] = r.server_id;
@@ -347,6 +386,9 @@
                 writeTs('jt_offline_boot_at');
             }
 
+            if (reviewCount > 0) {
+                notify('warning', 'Stock return upload ho gaya, zyada quantity Admin Review mein gayi hai.');
+            }
             if (uploadedCount > 0) {
                 notify('success', `✓ ${uploadedCount} offline record(s) server par upload ho gaye!`);
                 window.dispatchEvent(new CustomEvent('jt-driver-synced', { detail: { count: uploadedCount, data } }));
@@ -536,6 +578,81 @@
     window.addEventListener('offline', () => {
         updateBar();
     });
+
+    // ---------------------------------------------------------------
+    // Offline stock return — return forms intercept (sirf offline par)
+    // ---------------------------------------------------------------
+    function assignmentIdFromAction(form) {
+        const action = form.getAttribute('action') || '';
+        const m = action.match(/\/driver\/stock\/(\d+)\//);
+        return m ? Number(m[1]) : null;
+    }
+
+    async function handleOfflineStockReturn(form) {
+        const assignmentId = assignmentIdFromAction(form);
+        if (!assignmentId) return;
+        const items = [];
+        form.querySelectorAll('input[name^="quantities["]').forEach((input) => {
+            const m = input.name.match(/quantities\[(\d+)\]/);
+            const qty = parseFloat(input.value || '0');
+            if (m && qty > 0) {
+                items.push({ assignment_item_id: Number(m[1]), quantity: qty });
+            }
+        });
+        if (items.length === 0) {
+            notify('error', 'Return quantity likhein.');
+            return;
+        }
+        // product_id bhi sath bhejein (snapshot se) taake local stock adjust ho
+        const snap = await getSnapshot();
+        const asg = snap && Array.isArray(snap.assignments) ? snap.assignments.find((a) => Number(a.id) === assignmentId) : null;
+        if (asg) {
+            items.forEach((it) => {
+                const aItem = asg.items.find((i) => Number(i.assignment_item_id) === it.assignment_item_id);
+                if (aItem) it.product_id = aItem.product_id;
+            });
+        }
+        await enqueue('stock_return', { assignment_id: assignmentId, items }, { assignment_id: assignmentId });
+        notify('success', 'Stock return offline save ho gaya — net aane par upload hoga.');
+        window.location.href = '/driver/stock';
+    }
+
+    async function handleOfflineFullReturn(form) {
+        const assignmentId = assignmentIdFromAction(form);
+        if (!assignmentId) return;
+        const snap = await getSnapshot();
+        const asg = snap && Array.isArray(snap.assignments) ? snap.assignments.find((a) => Number(a.id) === assignmentId) : null;
+        if (!asg) {
+            notify('error', 'Assignment data device mein nahi hai — net par page khol kar phir try karein.');
+            return;
+        }
+        const items = asg.items
+            .filter((i) => Number(i.returnable || 0) > 0)
+            .map((i) => ({ assignment_item_id: i.assignment_item_id, product_id: i.product_id, quantity: Number(i.returnable) }));
+        if (items.length === 0) {
+            notify('error', 'Gaari par wapas karne ke liye stock nahi hai.');
+            return;
+        }
+        await enqueue('stock_return', { assignment_id: assignmentId, items }, { assignment_id: assignmentId, full: true });
+        notify('success', 'Poora stock return offline save ho gaya — net aane par upload hoga.');
+        window.location.href = '/driver/stock';
+    }
+
+    document.addEventListener('submit', function (e) {
+        const form = e.target;
+        if (!(form instanceof HTMLFormElement)) return;
+        if (navigator.onLine) return;
+        const action = form.getAttribute('action') || '';
+        if (form.id === 'driver-return-form') {
+            e.preventDefault();
+            e.stopPropagation();
+            handleOfflineStockReturn(form);
+        } else if (/\/driver\/stock\/\d+\/fullReturn/.test(action)) {
+            e.preventDefault();
+            e.stopPropagation();
+            handleOfflineFullReturn(form);
+        }
+    }, true);
 
     registerServiceWorker();
 

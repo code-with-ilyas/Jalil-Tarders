@@ -2,8 +2,8 @@
     <x-slot name="header">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
-                <h2 class="font-black text-2xl text-[#0A2540] tracking-tight">Offline Review — Stock Shortfall</h2>
-                <p class="text-sm text-slate-500 mt-1">Offline sale sync par stock kam parne ki list — stock add karke Resolve karein ya note ke sath Dismiss karein</p>
+                <h2 class="font-black text-2xl text-[#0A2540] tracking-tight">Offline Review — Stock Farq</h2>
+                <p class="text-sm text-slate-500 mt-1">Offline sync par stock/quantity ke farq ki list — type ke hisaab se stock theek karke Resolve karein ya note ke sath Dismiss karein</p>
             </div>
         </div>
     </x-slot>
@@ -79,19 +79,20 @@
             @if($reviews->isEmpty())
                 <div class="p-10 text-center">
                     <p class="font-black text-[#0A2540]">Is list mein koi review nahi hai.</p>
-                    <p class="text-sm text-slate-500 mt-1">Offline sale par stock kam pare to kami yahan nazar aayegi.</p>
+                    <p class="text-sm text-slate-500 mt-1">Offline sync par stock ya quantity ka farq pare to yahan nazar aayega.</p>
                 </div>
             @else
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-200 text-left">
-                                <th class="px-4 py-3 font-black text-[#0A2540] text-xs uppercase tracking-wider">Sale</th>
+                                <th class="px-4 py-3 font-black text-[#0A2540] text-xs uppercase tracking-wider">Reference</th>
+                                <th class="px-4 py-3 font-black text-[#0A2540] text-xs uppercase tracking-wider">Type</th>
                                 <th class="px-4 py-3 font-black text-[#0A2540] text-xs uppercase tracking-wider">Product</th>
                                 <th class="px-4 py-3 font-black text-[#0A2540] text-xs uppercase tracking-wider">Location</th>
                                 <th class="px-4 py-3 font-black text-[#0A2540] text-xs uppercase tracking-wider text-right">Manga Gaya</th>
                                 <th class="px-4 py-3 font-black text-[#0A2540] text-xs uppercase tracking-wider text-right">Available Tha</th>
-                                <th class="px-4 py-3 font-black text-[#E11D2E] text-xs uppercase tracking-wider text-right">Shortfall (Kami)</th>
+                                <th class="px-4 py-3 font-black text-[#E11D2E] text-xs uppercase tracking-wider text-right">Farq (Review Qty)</th>
                                 <th class="px-4 py-3 font-black text-[#0A2540] text-xs uppercase tracking-wider">Date</th>
                                 <th class="px-4 py-3 font-black text-[#0A2540] text-xs uppercase tracking-wider">Status / Action</th>
                             </tr>
@@ -105,9 +106,14 @@
                                                 {{ $review->sale->invoice_no }}
                                             </a>
                                             <div class="text-xs text-slate-500 mt-1">{{ $review->sale->customer?->name ?? 'Walk-in Customer' }}</div>
+                                        @elseif($review->referenceLabel())
+                                            <span class="font-mono font-black text-xs text-[#0A2540] bg-blue-50 px-2 py-1 rounded border border-slate-200">{{ $review->referenceLabel() }}</span>
                                         @else
-                                            <span class="text-xs text-slate-400">Sale delete ho chuki</span>
+                                            <span class="text-xs text-slate-400">—</span>
                                         @endif
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-black uppercase tracking-wider whitespace-nowrap">{{ $review->typeLabel() }}</span>
                                     </td>
                                     <td class="px-4 py-3">
                                         <span class="font-bold text-[#0A2540]">{{ $review->product?->name ?? 'Product #' . $review->product_id }}</span>
@@ -129,7 +135,12 @@
                                                 <div class="flex gap-2">
                                                     <button type="submit"
                                                             class="px-3 py-2 rounded-lg bg-[#00A651] hover:bg-[#007A3D] text-white text-xs font-black transition shadow-sm">
-                                                        Stock Add karke Resolve
+                                                        @switch($review->type)
+                                                            @case('return_excess') Zyada Maal Stock Mein Qabool Karen @break
+                                                            @case('stock_return_excess') Zyada Stock Warehouse Layen @break
+                                                            @case('adjustment_short') Note ke Sath Resolve @break
+                                                            @default Stock Add karke Resolve
+                                                        @endswitch
                                                     </button>
                                                 </div>
                                             </form>
@@ -170,8 +181,8 @@
         </div>
 
         <p class="text-xs text-slate-500 font-medium">
-            Note: <strong>Resolve</strong> karne par shortfall quantity usi location ke stock mein add ho jati hai (stock adjustment record ke sath).
-            <strong>Dismiss</strong> par stock change nahi hota — sirf note ke sath review band hota hai. Sale dono sooraton mein record rehti hai.
+            Note: <strong>Resolve</strong> type ke hisaab se stock theek karta hai — sale/assignment ki kami par stock add, zyada return par maal stock mein qabool, zyada stock return par maal warehouse, aur adjustment farq par sirf note ke sath band.
+            <strong>Dismiss</strong> par stock change nahi hota — sirf note ke sath review band hota hai. Asal record (sale/return/assignment) dono sooraton mein rehta hai.
         </p>
     </div>
 </x-app-layout>
