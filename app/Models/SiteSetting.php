@@ -212,6 +212,31 @@ class SiteSetting extends Model
         ]);
     }
 
+    /**
+     * Main-system (POS / office) Offline Mode ka Super Admin global toggle.
+     * Default OFF — row na ho to band. Main offline sirf tab chalta hai
+     * jab yeh global toggle ON ho AUR tenant ka 'offline' module bhi ON ho.
+     */
+    public static function isMainOfflineEnabled(): bool
+    {
+        if (!Schema::hasTable('site_settings')) {
+            return false;
+        }
+
+        $val = static::whereNull('tenant_id')
+            ->where('key', 'main_offline_pwa_enabled')
+            ->value('value');
+
+        return in_array((string) $val, ['1', 'true'], true);
+    }
+
+    public static function setMainOfflineEnabled(bool $enabled): void
+    {
+        static::setForTenant(null, [
+            'main_offline_pwa_enabled' => $enabled ? '1' : '0',
+        ]);
+    }
+
     public static function getPlatformBrand(): array
     {
         $name    = self::DEFAULT_SETTINGS['platform_name'];

@@ -63,6 +63,14 @@
         ? \App\Models\SiteSetting::getPlatformTheme()
         : \App\Models\SiteSetting::getThemeForTenant($tenant?->id);
     $driverOfflineEnabled = $isDriverRole && \App\Models\SiteSetting::isDriverOfflineEnabled();
+    // Main Offline (Phase 1): Super Admin global toggle + tenant 'offline' module dono ON hon tabhi true.
+    // Client-side offline shell isi flag ko parh kar activate hoti hai.
+    $mainOfflineEnabled = !$isSuperAdmin && !$isDriverRole && $tenant
+        && \App\Models\SiteSetting::isMainOfflineEnabled()
+        && $tenant->offlineEnabled();
+    $offlinePendingReviews = ($mainOfflineEnabled && $canPerm('view stock'))
+        ? \App\Models\OfflineSyncReview::pendingCountForTenant($tenant->id)
+        : 0;
 @endphp
 
 <head>
@@ -74,6 +82,14 @@
         <meta name="theme-color" content="#0A2540">
         <meta name="mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-capable" content="yes">
+    @endif
+    @if($mainOfflineEnabled)
+        {{-- Main Offline client shell ke liye flag + endpoints --}}
+        <meta name="main-offline-enabled" content="1">
+        <meta name="main-offline-bootstrap-url" content="{{ route('offline.bootstrap') }}">
+        <meta name="main-offline-sync-url" content="{{ route('offline.sync') }}">
+        <meta name="main-offline-tenant-id" content="{{ $tenant->id }}">
+        <meta name="main-offline-user-id" content="{{ $authUser->id }}">
     @endif
 
     <title>{{ $brandFullName }} — {{ $panelLabel }}</title>
@@ -636,6 +652,22 @@
                     </span>
                     <span>Sales History</span>
                 </a>
+
+                @if($canModule('offline') && $canPerm('view stock'))
+                <a href="{{ route('offline-reviews.index') }}"
+                    class="nav-link {{ request()->routeIs('offline-reviews.*') ? 'active' : '' }}">
+                    <span class="nav-link-icon-wrap">
+                        <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                        </svg>
+                    </span>
+                    <span class="flex items-center gap-2">Offline Reviews
+                        @if($offlinePendingReviews > 0)
+                            <span class="px-2 py-0.5 rounded-full bg-[#E11D2E] text-white text-[10px] font-black">{{ $offlinePendingReviews }}</span>
+                        @endif
+                    </span>
+                </a>
+                @endif
                 @endif
 
                 {{-- 2. OVERVIEW --}}
@@ -1363,6 +1395,11 @@
                         }).catch(function(){});
                     }
                 </script>
+            @endif
+
+            @if($mainOfflineEnabled)
+                <div id="main-offline-slot"></div>
+                <script src="{{ asset('js/main-offline.js') }}?v=1"></script>
             @endif
 
             @if(isset($tenantGraceWarning))

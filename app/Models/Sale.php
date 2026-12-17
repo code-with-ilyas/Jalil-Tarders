@@ -14,6 +14,7 @@ class Sale extends Model
         'tenant_id',
         'branch_id',
         'invoice_no',
+        'client_ref',          // Offline sync idempotency key (online sale par null)
         'customer_id',
         'customer_phone',      // ⭐ NEW
         'customer_email',      // ⭐ NEW
@@ -79,6 +80,17 @@ class Sale extends Model
     public function returns()
     {
         return $this->hasMany(SaleReturn::class);
+    }
+
+    public function offlineReviews()
+    {
+        return $this->hasMany(OfflineSyncReview::class);
+    }
+
+    /** Kya yeh sale offline mode se sync hui thi? */
+    public function isOfflineSale(): bool
+    {
+        return !empty($this->client_ref);
     }
 
     // ============================================

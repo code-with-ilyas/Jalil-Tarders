@@ -121,37 +121,75 @@
         </div>
         @endif
 
-        {{-- Driver Offline App (PWA & Auto-Sync) Master Toggle --}}
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-lg overflow-hidden">
-            <div class="h-1 bg-gradient-to-r from-[#0A2540] via-[#00A651] to-[#E11D2E]"></div>
-            <div class="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div class="space-y-1 min-w-0">
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <h3 class="font-black text-base text-[#0A2540]">Driver Offline App (PWA &amp; Auto-Sync)</h3>
-                        @if($offlinePwaEnabled)
-                            <span class="px-3 py-0.5 rounded-full bg-green-50 text-[#00A651] border border-green-200 text-[10px] font-black uppercase tracking-wider">
-                                Enabled (ON)
-                            </span>
-                        @else
-                            <span class="px-3 py-0.5 rounded-full bg-red-50 text-[#E11D2E] border border-red-200 text-[10px] font-black uppercase tracking-wider">
-                                Disabled (OFF)
-                            </span>
-                        @endif
-                    </div>
-                    <p class="text-xs text-slate-600 font-medium">
-                        Jab yeh option <strong>ON</strong> ho ga tabhi drivers mobile me app install, bina internet (offline) billing/payment save aur net aane par auto-upload use kar sakeinge. <strong>OFF</strong> hone par offline mode completely band rehta hai.
-                    </p>
-                </div>
+        {{-- Offline Master Toggles: Driver Offline + Main Offline (dono alag alag) --}}
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
 
-                <form method="POST" action="{{ route('admin.toggle-offline-pwa') }}" class="shrink-0">
-                    @csrf
-                    <button type="submit"
-                            class="px-5 py-2.5 rounded-xl font-black text-xs text-white transition shadow-md {{ $offlinePwaEnabled ? 'bg-[#E11D2E] hover:bg-[#B80A1A]' : 'bg-[#00A651] hover:bg-[#007A3D]' }}"
-                            style="background-color: {{ $offlinePwaEnabled ? '#E11D2E' : '#00A651' }};">
-                        {{ $offlinePwaEnabled ? 'Turn OFF Offline Mode' : 'Turn ON Offline Mode' }}
-                    </button>
-                </form>
+            {{-- Driver Offline App (PWA & Auto-Sync) Master Toggle --}}
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-lg overflow-hidden">
+                <div class="h-1 bg-gradient-to-r from-[#0A2540] via-[#00A651] to-[#E11D2E]"></div>
+                <div class="p-5 flex flex-col gap-4 h-full">
+                    <div class="space-y-1 min-w-0 flex-1">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h3 class="font-black text-base text-[#0A2540]">Driver Offline (PWA &amp; Auto-Sync)</h3>
+                            @if($offlinePwaEnabled)
+                                <span class="px-3 py-0.5 rounded-full bg-green-50 text-[#00A651] border border-green-200 text-[10px] font-black uppercase tracking-wider">
+                                    Enabled (ON)
+                                </span>
+                            @else
+                                <span class="px-3 py-0.5 rounded-full bg-red-50 text-[#E11D2E] border border-red-200 text-[10px] font-black uppercase tracking-wider">
+                                    Disabled (OFF)
+                                </span>
+                            @endif
+                        </div>
+                        <p class="text-xs text-slate-600 font-medium">
+                            Jab yeh option <strong>ON</strong> ho ga tabhi drivers mobile me app install, bina internet (offline) billing/payment save aur net aane par auto-upload use kar sakeinge. <strong>OFF</strong> hone par driver offline mode completely band rehta hai.
+                        </p>
+                    </div>
+
+                    <form method="POST" action="{{ route('admin.toggle-offline-pwa') }}" class="shrink-0">
+                        @csrf
+                        <button type="submit"
+                                class="px-5 py-2.5 rounded-xl font-black text-xs text-white transition shadow-md {{ $offlinePwaEnabled ? 'bg-[#E11D2E] hover:bg-[#B80A1A]' : 'bg-[#00A651] hover:bg-[#007A3D]' }}"
+                                style="background-color: {{ $offlinePwaEnabled ? '#E11D2E' : '#00A651' }};">
+                            {{ $offlinePwaEnabled ? 'Turn OFF Driver Offline' : 'Turn ON Driver Offline' }}
+                        </button>
+                    </form>
+                </div>
             </div>
+
+            {{-- Main Offline (POS & Office Sync) Master Toggle --}}
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-lg overflow-hidden">
+                <div class="h-1 bg-gradient-to-r from-[#0A2540] via-[#123A62] to-[#00A651]"></div>
+                <div class="p-5 flex flex-col gap-4 h-full">
+                    <div class="space-y-1 min-w-0 flex-1">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h3 class="font-black text-base text-[#0A2540]">Main Offline (POS &amp; Office Sync)</h3>
+                            @if($mainOfflineEnabled)
+                                <span class="px-3 py-0.5 rounded-full bg-green-50 text-[#00A651] border border-green-200 text-[10px] font-black uppercase tracking-wider">
+                                    Enabled (ON)
+                                </span>
+                            @else
+                                <span class="px-3 py-0.5 rounded-full bg-red-50 text-[#E11D2E] border border-red-200 text-[10px] font-black uppercase tracking-wider">
+                                    Disabled (OFF)
+                                </span>
+                            @endif
+                        </div>
+                        <p class="text-xs text-slate-600 font-medium">
+                            Main system (counter POS / office) ke liye offline billing. Yeh global toggle <strong>ON</strong> karne ke sath har client ke liye uske modules mein <strong>Offline Mode</strong> bhi ON karna hoga — main offline sirf tab chalta hai jab <strong>dono ON</strong> hon. Stock kam parne par sale record ho jati hai aur kami client ke Admin Review mein jati hai.
+                        </p>
+                    </div>
+
+                    <form method="POST" action="{{ route('admin.toggle-main-offline-pwa') }}" class="shrink-0">
+                        @csrf
+                        <button type="submit"
+                                class="px-5 py-2.5 rounded-xl font-black text-xs text-white transition shadow-md {{ $mainOfflineEnabled ? 'bg-[#E11D2E] hover:bg-[#B80A1A]' : 'bg-[#00A651] hover:bg-[#007A3D]' }}"
+                                style="background-color: {{ $mainOfflineEnabled ? '#E11D2E' : '#00A651' }};">
+                            {{ $mainOfflineEnabled ? 'Turn OFF Main Offline' : 'Turn ON Main Offline' }}
+                        </button>
+                    </form>
+                </div>
+            </div>
+
         </div>
 
         {{-- Recent Registered Clients --}}

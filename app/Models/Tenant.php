@@ -57,7 +57,18 @@ class Tenant extends Model
             'label' => 'System Settings & Backups',
             'desc'  => 'Automated Task Schedule & Database Backups',
         ],
+        'offline' => [
+            'label' => 'Offline Mode',
+            'desc'  => 'Main System Offline Billing — bina internet sale/payment/expense, net aane par auto-sync (Super Admin global toggle bhi ON hona zaroori hai)',
+        ],
     ];
+
+    /**
+     * Yeh modules default OFF rehte hain — sirf tab ON hote hain jab
+     * Super Admin tenant ke enabled_modules mein explicitly shamil kare.
+     * Baqi modules legacy behaviour rakhte hain (khali list = sab ON).
+     */
+    public const OPT_IN_MODULES = ['offline'];
 
     protected $fillable = [
         'name',
@@ -108,7 +119,9 @@ class Tenant extends Model
 
     public static function defaultModules(): array
     {
-        return array_keys(self::AVAILABLE_MODULES);
+        // Opt-in modules (offline) default list mein nahi aate —
+        // naye tenant ke liye bhi Offline Mode OFF se shuru hota hai.
+        return array_values(array_diff(array_keys(self::AVAILABLE_MODULES), self::OPT_IN_MODULES));
     }
 
     public function isLifetime(): bool
@@ -183,11 +196,28 @@ class Tenant extends Model
     public function hasModule(string $module): bool
     {
         $modules = $this->enabled_modules;
+
+        // Opt-in modules (offline) sirf explicit list mein hon to ON —
+        // legacy tenants (khali/null enabled_modules) ke liye bhi OFF.
+        if (in_array($module, self::OPT_IN_MODULES, true)) {
+            return is_array($modules) && in_array($module, $modules, true);
+        }
+
         if (!is_array($modules) || empty($modules)) {
             return true;
         }
 
         return in_array($module, $modules, true);
+    }
+
+    /**
+     * Kya is tenant ke liye Main Offline Mode ka module ON hai?
+     * (Super Admin global toggle alag se SiteSetting::isMainOfflineEnabled()
+     * se check hota hai — main offline ke liye dono ON hona zaroori hai.)
+     */
+    public function offlineEnabled(): bool
+    {
+        return $this->hasModule('offline');
     }
 
     public function statusLabel(): string

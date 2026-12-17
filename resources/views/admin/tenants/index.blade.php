@@ -264,7 +264,7 @@
                         <div id="create-modules-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                             @foreach($availableModules as $modKey => $modInfo)
                                 <label class="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-white hover:border-[#00A651] transition cursor-pointer">
-                                    <input type="checkbox" name="enabled_modules[]" value="{{ $modKey }}" checked
+                                    <input type="checkbox" name="enabled_modules[]" value="{{ $modKey }}" {{ in_array($modKey, \App\Models\Tenant::OPT_IN_MODULES, true) ? '' : 'checked' }}
                                            class="mt-0.5 rounded border-slate-300 text-[#00A651] focus:ring-[#00A651]">
                                     <div class="min-w-0">
                                         <div class="font-bold text-xs text-[#0A2540]">{{ $modInfo['label'] }}</div>
@@ -319,7 +319,7 @@
                 @forelse($tenants as $tenant)
                     @php
                         $status = $tenant->statusLabel();
-                        $enabledCount = is_array($tenant->enabled_modules) ? count($tenant->enabled_modules) : count($availableModules);
+                        $enabledCount = collect(array_keys($availableModules))->filter(fn ($k) => $tenant->hasModule($k))->count();
                         $tenantInitials = strtoupper(substr($tenant->name ?: 'C', 0, 2));
                         $modContainerId = 'tenant-modules-' . $tenant->id;
                     @endphp

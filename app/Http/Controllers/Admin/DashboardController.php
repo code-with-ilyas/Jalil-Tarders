@@ -31,6 +31,7 @@ class DashboardController extends Controller
 
         $recentTenants = $tenants->take(10);
         $offlinePwaEnabled = SiteSetting::isDriverOfflineEnabled();
+        $mainOfflineEnabled = SiteSetting::isMainOfflineEnabled();
 
         return view('admin.dashboard', compact(
             'totalClients',
@@ -45,7 +46,8 @@ class DashboardController extends Controller
             'expiringSoonAlerts',
             'expiredAlerts',
             'recentTenants',
-            'offlinePwaEnabled'
+            'offlinePwaEnabled',
+            'mainOfflineEnabled'
         ));
     }
 
@@ -59,6 +61,19 @@ class DashboardController extends Controller
             $next
                 ? 'Driver Offline Mode (PWA & Auto-Sync) ON kar diya gaya hai!'
                 : 'Driver Offline Mode (PWA & Auto-Sync) OFF kar diya gaya hai.'
+        );
+    }
+
+    public function toggleMainOfflinePwa()
+    {
+        $next = !SiteSetting::isMainOfflineEnabled();
+        SiteSetting::setMainOfflineEnabled($next);
+
+        return back()->with(
+            'success',
+            $next
+                ? 'Main Offline Mode (POS & Office Sync) ON kar diya gaya hai! Note: har client ke liye uska Offline Mode module bhi ON karna hoga.'
+                : 'Main Offline Mode (POS & Office Sync) OFF kar diya gaya hai.'
         );
     }
 

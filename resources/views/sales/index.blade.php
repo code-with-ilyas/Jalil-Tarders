@@ -163,6 +163,7 @@
                             </div>
                             <div class="mt-1.5 flex items-center gap-2">
                                 <span class="sidx-badge-due">{{ $sale->paid_amount > 0 ? 'PARTIAL DUE' : 'UNPAID SALE' }}</span>
+                                @if($sale->client_ref)<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-black uppercase tracking-wider">Offline</span>@endif
                                 <span class="text-[10px] font-bold uppercase text-slate-400">{{ $sale->type }}</span>
                             </div>
                             <div class="mt-3 flex items-end justify-between gap-2">
@@ -217,6 +218,7 @@
                             </div>
                             <div class="mt-1.5 flex items-center gap-2">
                                 <span class="sidx-badge-paid">SALE · CLEARED</span>
+                                @if($sale->client_ref)<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-black uppercase tracking-wider">Offline</span>@endif
                                 <span class="text-[10px] font-bold uppercase text-slate-400">{{ $sale->type }}</span>
                             </div>
                             <div class="mt-3 flex items-end justify-between gap-2">
@@ -438,7 +440,7 @@
                             @forelse($dueSales as $sale)
                             <tr class="hover:bg-slate-50 transition-colors">
                                 <td class="px-4 py-3 text-xs font-black text-[#0A2540] tabular-nums">{{ $dueSales->firstItem() + $loop->index }}</td>
-                                <td class="px-4 py-3"><span class="font-mono font-black text-xs text-[#0A2540] bg-blue-50 px-2 py-1 rounded border border-slate-200">{{ $sale->invoice_no }}</span></td>
+                                <td class="px-4 py-3"><span class="font-mono font-black text-xs text-[#0A2540] bg-blue-50 px-2 py-1 rounded border border-slate-200">{{ $sale->invoice_no }}</span>@if($sale->client_ref)<span class="ml-1.5 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-black uppercase tracking-wider">Offline</span>@endif</td>
                                 <td class="px-4 py-3">
                                     <div class="font-bold text-sm text-gray-900">{{ $sale->customer->name ?? 'Walk-in' }}</div>
                                     <div class="text-[10px] text-slate-500 uppercase font-black tracking-wider">{{ $sale->type }}</div>
@@ -523,7 +525,7 @@
                             @forelse($clearedSales as $sale)
                             <tr class="hover:bg-slate-50 transition-colors">
                                 <td class="px-4 py-3 text-xs font-black text-[#0A2540] tabular-nums">{{ $clearedSales->firstItem() + $loop->index }}</td>
-                                <td class="px-4 py-3"><span class="font-mono font-black text-xs text-[#0A2540] bg-blue-50 px-2 py-1 rounded border border-slate-200">{{ $sale->invoice_no }}</span></td>
+                                <td class="px-4 py-3"><span class="font-mono font-black text-xs text-[#0A2540] bg-blue-50 px-2 py-1 rounded border border-slate-200">{{ $sale->invoice_no }}</span>@if($sale->client_ref)<span class="ml-1.5 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-black uppercase tracking-wider">Offline</span>@endif</td>
                                 <td class="px-4 py-3">
                                     <div class="font-bold text-sm text-gray-900">{{ $sale->customer->name ?? 'Walk-in' }}</div>
                                     <div class="text-[10px] text-slate-500 uppercase font-black tracking-wider">{{ $sale->type }}</div>

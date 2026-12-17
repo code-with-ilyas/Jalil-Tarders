@@ -22,6 +22,7 @@ class Expense extends Model
         'reference',
         'notes',
         'created_by',
+        'client_ref', // Offline sync idempotency key (online expense par null)
     ];
 
     protected $casts = [

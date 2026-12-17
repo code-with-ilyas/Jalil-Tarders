@@ -6,6 +6,19 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    @php
+        $posMainOfflineEnabled = auth()->check() && !auth()->user()->isSuperAdmin() && auth()->user()->tenant
+            && \App\Models\SiteSetting::isMainOfflineEnabled()
+            && auth()->user()->tenant->offlineEnabled();
+    @endphp
+    @if($posMainOfflineEnabled)
+        {{-- Main Offline client shell ke liye flag + endpoints (POS page standalone hai, layout flag yahan alag se) --}}
+        <meta name="main-offline-enabled" content="1">
+        <meta name="main-offline-bootstrap-url" content="{{ route('offline.bootstrap') }}">
+        <meta name="main-offline-sync-url" content="{{ route('offline.sync') }}">
+        <meta name="main-offline-tenant-id" content="{{ auth()->user()->tenant_id }}">
+        <meta name="main-offline-user-id" content="{{ auth()->id() }}">
+    @endif
 
     <title>New Sale (POS) - {{ $posBrand['full_name'] }}</title>
     <link rel="icon" type="image/png" href="{{ $posBrand['favicon_url'] }}">
@@ -2358,6 +2371,7 @@
         }
 
         let cart = [];
+        let mPayMode = 'cash';
         let flashIdx = -1;
         let allowLeave = false;
         let currentLocationStock = {};
@@ -3267,8 +3281,9 @@
 
         // ═══════════════════════════════════════════════════════════════
         // MOBILE POS SYNC HELPERS (<= 900px)
+        // (mPayMode upar cart ke sath declare hai — renderCart() is se pehle
+        // chalta hai, warna TDZ error se totals/balance ruk jate thay)
         // ═══════════════════════════════════════════════════════════════
-        let mPayMode = 'cash';
 
         function mOpenSheet(id) {
             document.getElementById(id)?.classList.add('open');
@@ -3496,6 +3511,10 @@
             });
         })();
     </script>
+
+    @if($posMainOfflineEnabled)
+        <script src="{{ asset('js/main-offline.js') }}?v=1"></script>
+    @endif
 </body>
 
 </html>
