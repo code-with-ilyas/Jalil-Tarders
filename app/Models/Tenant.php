@@ -61,6 +61,10 @@ class Tenant extends Model
             'label' => 'Offline Mode',
             'desc'  => 'Main System Offline Billing — bina internet sale/payment/expense, net aane par auto-sync (Super Admin global toggle bhi ON hona zaroori hai)',
         ],
+        'shop_orders' => [
+            'label' => 'Shop Orders (Driver Order Booking)',
+            'desc'  => 'Driver mobile se shop orders, admin live board, confirm karke sale banana',
+        ],
     ];
 
     /**
