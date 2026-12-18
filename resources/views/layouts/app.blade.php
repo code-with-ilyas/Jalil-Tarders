@@ -71,6 +71,10 @@
     $offlinePendingReviews = ($mainOfflineEnabled && $canPerm('view stock'))
         ? \App\Models\OfflineSyncReview::pendingCountForTenant($tenant->id)
         : 0;
+    // Shop Orders (Phase 1): sidebar badge ke liye pending orders ki tadaad.
+    $shopOrdersPending = (!$isSuperAdmin && !$isDriverRole && $tenant && $canModule('shop_orders') && $canPerm('view shop orders'))
+        ? \App\Models\ShopOrder::pendingCountForTenant($tenant->id)
+        : 0;
 @endphp
 
 <head>
@@ -768,6 +772,20 @@
                         </svg>
                     </span>
                     <span>Sale Returns</span>
+                </a>
+                @endif
+
+                @if($canPerm('view shop orders') && $canModule('shop_orders'))
+                <a href="{{ route('shop-orders.index') }}"
+                    class="nav-link {{ request()->routeIs('shop-orders.*') ? 'active' : '' }}">
+                    <span class="nav-link-icon-wrap">
+                        <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                        </svg>
+                    </span>
+                    <span class="flex items-center gap-2">Shop Orders
+                        <span id="shop-orders-pending-badge" class="px-2 py-0.5 rounded-full bg-[#E11D2E] text-white text-[10px] font-black" @if($shopOrdersPending === 0) style="display:none" @endif>{{ $shopOrdersPending }}</span>
+                    </span>
                 </a>
                 @endif
 

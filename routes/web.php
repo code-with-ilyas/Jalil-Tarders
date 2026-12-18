@@ -35,6 +35,7 @@ use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SaleController;
 use App\Http\Controllers\SaleReturnController;
 use App\Http\Controllers\SalesReportController;
+use App\Http\Controllers\ShopOrderController;
 use App\Http\Controllers\StockAssignmentController;
 use App\Http\Controllers\StockController;
 use App\Http\Controllers\SupplierController;
@@ -174,6 +175,38 @@ Route::middleware(['auth', 'tenant.active', 'station.access', 'password.changed'
     Route::middleware(['role_or_permission:Admin|view sale returns', 'station.access:module,returns'])->group(function () {
         Route::resource('sale-returns', SaleReturnController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update', 'destroy']);
         Route::get('sale-returns/{saleReturn}/print', [SaleReturnController::class, 'print'])->name('sale-returns.print');
+    });
+
+    // SHOP ORDERS — driver/office order booking, admin Live Board
+    Route::middleware(['station.access:module,shop_orders'])->group(function () {
+        Route::middleware(['role_or_permission:Admin|view shop orders'])->group(function () {
+            Route::get('shop-orders', [ShopOrderController::class, 'index'])->name('shop-orders.index');
+            Route::get('shop-orders/live', [ShopOrderController::class, 'live'])->name('shop-orders.live');
+            Route::get('shop-orders/{shopOrder}/print', [ShopOrderController::class, 'print'])->name('shop-orders.print');
+        });
+
+        Route::middleware(['role_or_permission:Admin|create shop orders'])->group(function () {
+            Route::get('shop-orders/create', [ShopOrderController::class, 'create'])->name('shop-orders.create');
+            Route::post('shop-orders', [ShopOrderController::class, 'store'])->name('shop-orders.store');
+        });
+
+        Route::middleware(['role_or_permission:Admin|view shop orders'])->group(function () {
+            Route::get('shop-orders/{shopOrder}', [ShopOrderController::class, 'show'])->name('shop-orders.show');
+        });
+
+        Route::middleware(['role_or_permission:Admin|edit shop orders'])->group(function () {
+            Route::get('shop-orders/{shopOrder}/edit', [ShopOrderController::class, 'edit'])->name('shop-orders.edit');
+            Route::put('shop-orders/{shopOrder}', [ShopOrderController::class, 'update'])->name('shop-orders.update');
+            Route::post('shop-orders/{shopOrder}/confirm', [ShopOrderController::class, 'confirm'])->name('shop-orders.confirm');
+            Route::post('shop-orders/{shopOrder}/dispatch', [ShopOrderController::class, 'dispatch'])->name('shop-orders.dispatch');
+            Route::post('shop-orders/{shopOrder}/deliver', [ShopOrderController::class, 'deliver'])->name('shop-orders.deliver');
+            Route::post('shop-orders/{shopOrder}/cancel', [ShopOrderController::class, 'cancel'])->name('shop-orders.cancel');
+            Route::post('shop-orders/{shopOrder}/convert-to-sale', [ShopOrderController::class, 'convertToSale'])->name('shop-orders.convert');
+        });
+
+        Route::middleware(['role_or_permission:Admin|delete shop orders'])->group(function () {
+            Route::delete('shop-orders/{shopOrder}', [ShopOrderController::class, 'destroy'])->name('shop-orders.destroy');
+        });
     });
 
     // CUSTOMERS, BAQAYA & PAYMENTS
