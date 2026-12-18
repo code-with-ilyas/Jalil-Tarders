@@ -19,6 +19,9 @@
         <span class="px-2.5 py-1 rounded-full {{ $order->statusBadgeClass() }} text-[10px] font-black uppercase tracking-wider whitespace-nowrap">
             {{ $order->status === \App\Models\ShopOrder::STATUS_PENDING ? '● ' : '' }}{{ $order->statusLabel() }}
         </span>
+        @if($order->agingBadge())
+            <span class="ml-1 px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-black uppercase tracking-wider whitespace-nowrap">{{ $order->agingBadge() }}</span>
+        @endif
     </td>
     <td class="px-4 py-3 text-slate-500 text-xs whitespace-nowrap">{{ $order->created_at?->diffForHumans() }}</td>
     <td class="px-4 py-3 whitespace-nowrap">

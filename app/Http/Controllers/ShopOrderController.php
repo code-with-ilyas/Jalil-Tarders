@@ -57,10 +57,11 @@ class ShopOrderController extends Controller
         $orders = $query->paginate(25)->withQueryString();
 
         $summary = [
-            'pending'    => ShopOrder::where('status', ShopOrder::STATUS_PENDING)->count(),
-            'confirmed'  => ShopOrder::where('status', ShopOrder::STATUS_CONFIRMED)->count(),
-            'dispatched' => ShopOrder::where('status', ShopOrder::STATUS_DISPATCHED)->count(),
-            'todayValue' => (float) ShopOrder::whereDate('created_at', today())
+            'pending'      => ShopOrder::where('status', ShopOrder::STATUS_PENDING)->count(),
+            'pendingAging' => ShopOrder::pendingAgingCount(),
+            'confirmed'    => ShopOrder::where('status', ShopOrder::STATUS_CONFIRMED)->count(),
+            'dispatched'   => ShopOrder::where('status', ShopOrder::STATUS_DISPATCHED)->count(),
+            'todayValue'   => (float) ShopOrder::whereDate('created_at', today())
                 ->where('status', '!=', ShopOrder::STATUS_CANCELLED)
                 ->sum('total'),
         ];
@@ -86,9 +87,10 @@ class ShopOrderController extends Controller
             ->get();
 
         return response()->json([
-            'pending_count' => ShopOrder::where('status', ShopOrder::STATUS_PENDING)->count(),
-            'latest_id'     => (int) (ShopOrder::max('id') ?? 0),
-            'new_orders'    => $newOrders->map(fn (ShopOrder $o) => $this->orderPayload($o))->values(),
+            'pending_count'       => ShopOrder::where('status', ShopOrder::STATUS_PENDING)->count(),
+            'pending_aging_count' => ShopOrder::pendingAgingCount(),
+            'latest_id'           => (int) (ShopOrder::max('id') ?? 0),
+            'new_orders'          => $newOrders->map(fn (ShopOrder $o) => $this->orderPayload($o))->values(),
         ]);
     }
 
@@ -462,6 +464,7 @@ class ShopOrderController extends Controller
             'status'       => $order->status,
             'status_label' => $order->statusLabel(),
             'badge_class'  => $order->statusBadgeClass(),
+            'aging_badge'  => $order->agingBadge(),
             'created_human' => $order->created_at?->diffForHumans(),
             'show_url'     => route('shop-orders.show', $order),
             'next_action'  => $nextAction,

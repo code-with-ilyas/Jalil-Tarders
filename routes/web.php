@@ -37,6 +37,7 @@ use App\Http\Controllers\SaleController;
 use App\Http\Controllers\SaleReturnController;
 use App\Http\Controllers\SalesReportController;
 use App\Http\Controllers\ShopOrderController;
+use App\Http\Controllers\ShopOrderReportController;
 use App\Http\Controllers\StockAssignmentController;
 use App\Http\Controllers\StockController;
 use App\Http\Controllers\SupplierController;
@@ -183,6 +184,8 @@ Route::middleware(['auth', 'tenant.active', 'station.access', 'password.changed'
         Route::middleware(['role_or_permission:Admin|view shop orders'])->group(function () {
             Route::get('shop-orders', [ShopOrderController::class, 'index'])->name('shop-orders.index');
             Route::get('shop-orders/live', [ShopOrderController::class, 'live'])->name('shop-orders.live');
+            Route::get('shop-orders/reports', [ShopOrderReportController::class, 'index'])->name('shop-orders.reports');
+            Route::get('shop-orders/reports/export', [ShopOrderReportController::class, 'export'])->name('shop-orders.reports.export');
             Route::get('shop-orders/{shopOrder}/print', [ShopOrderController::class, 'print'])->name('shop-orders.print');
         });
 

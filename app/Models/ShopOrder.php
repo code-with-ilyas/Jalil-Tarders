@@ -170,6 +170,33 @@ class ShopOrder extends Model
         return (float) $qty;
     }
 
+    /**
+     * Pending order 24 ghante se purana ho to aging badge ka text,
+     * warna null. 24–48 ghante: "1+ Din Purana", us se zyada: "{n} Din Purana".
+     */
+    public function agingBadge(): ?string
+    {
+        if ($this->status !== self::STATUS_PENDING || !$this->created_at) {
+            return null;
+        }
+
+        if ($this->created_at->gt(now()->subDay())) {
+            return null;
+        }
+
+        $days = (int) $this->created_at->diffInDays(now());
+
+        return $days >= 2 ? "⏰ {$days} Din Purana" : '⏰ 1+ Din Purana';
+    }
+
+    /** 24 ghante se purane pending orders ki tadaad (board summary ke liye). */
+    public static function pendingAgingCount(): int
+    {
+        return static::where('status', self::STATUS_PENDING)
+            ->where('created_at', '<=', now()->subDay())
+            ->count();
+    }
+
     /** Items ke total se order total dobara calculate karke save karein. */
     public function recalculateTotal(): void
     {
