@@ -9,6 +9,7 @@
                 <span class="px-3 py-1.5 rounded-full bg-[#E11D2E] text-white text-xs font-black flex items-center gap-2">
                     <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span> LIVE • har 15 sec refresh
                 </span>
+                <a href="{{ route('shop-orders.reports') }}" class="px-4 py-2 rounded-lg bg-white border-2 border-[#0A2540] text-[#0A2540] hover:bg-[#0A2540] hover:text-white text-sm font-black transition shadow-sm">📊 Reports</a>
                 @can('create shop orders')
                     <a href="{{ route('shop-orders.create') }}" class="px-4 py-2 rounded-lg bg-[#00A651] hover:bg-[#007A3D] text-white text-sm font-black transition shadow-sm">＋ Naya Order</a>
                 @endcan
@@ -32,7 +33,13 @@
                 <div class="p-5">
                     <p class="text-xs font-black uppercase tracking-widest text-red-700">Naye Orders</p>
                     <h3 class="text-2xl font-black text-[#E11D2E] mt-2" id="card-pending">{{ $summary['pending'] }}</h3>
-                    <p class="text-xs text-gray-500 mt-1">Action chahiye — confirm karein</p>
+                    <p class="text-xs text-gray-500 mt-1" id="card-pending-sub">
+                        @if($summary['pendingAging'] > 0)
+                            <span class="text-amber-700 font-bold">⏰ {{ $summary['pendingAging'] }} order 1+ din purane hain — pehle confirm karein</span>
+                        @else
+                            Action chahiye — confirm karein
+                        @endif
+                    </p>
                 </div>
             </div>
             <div class="bg-white rounded-2xl border border-slate-200 shadow-lg overflow-hidden">
@@ -180,7 +187,9 @@
                 + '<td class="px-4 py-3 text-slate-600">' + esc(o.driver || '—') + '</td>'
                 + '<td class="px-4 py-3 text-slate-600">' + o.items_count + ' items • ' + o.pieces + ' pcs</td>'
                 + '<td class="px-4 py-3 text-right font-black text-[#0A2540]">' + fmtMoney(o.total) + '</td>'
-                + '<td class="px-4 py-3"><span class="px-2.5 py-1 rounded-full ' + esc(o.badge_class) + ' text-[10px] font-black uppercase tracking-wider whitespace-nowrap">' + (o.status === 'pending' ? '● ' : '') + esc(o.status_label) + '</span></td>'
+                + '<td class="px-4 py-3"><span class="px-2.5 py-1 rounded-full ' + esc(o.badge_class) + ' text-[10px] font-black uppercase tracking-wider whitespace-nowrap">' + (o.status === 'pending' ? '● ' : '') + esc(o.status_label) + '</span>'
+                + (o.aging_badge ? ' <span class="ml-1 px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-black uppercase tracking-wider whitespace-nowrap">' + esc(o.aging_badge) + '</span>' : '')
+                + '</td>'
                 + '<td class="px-4 py-3 text-slate-500 text-xs whitespace-nowrap">' + esc(o.created_human) + '</td>'
                 + '<td class="px-4 py-3 whitespace-nowrap">' + action + '</td></tr>';
         }
@@ -191,6 +200,12 @@
                 .then(function (data) {
                     if (!data) return;
                     if (pendingCard) pendingCard.textContent = data.pending_count;
+                    var pendingSub = document.getElementById('card-pending-sub');
+                    if (pendingSub && typeof data.pending_aging_count !== 'undefined') {
+                        pendingSub.innerHTML = data.pending_aging_count > 0
+                            ? '<span class="text-amber-700 font-bold">⏰ ' + data.pending_aging_count + ' order 1+ din purane hain — pehle confirm karein</span>'
+                            : 'Action chahiye — confirm karein';
+                    }
                     if (sidebarBadge) {
                         sidebarBadge.textContent = data.pending_count;
                         sidebarBadge.style.display = data.pending_count > 0 ? '' : 'none';

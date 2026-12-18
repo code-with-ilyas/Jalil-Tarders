@@ -897,6 +897,70 @@
             </div>
         </div>
 
+        {{-- ═════════════ SHOP ORDERS CARDS ═════════════ --}}
+        @if($shopOrders)
+            <div>
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <h3 class="text-base sm:text-lg font-black text-[#0A2540]">🧾 Shop Orders</h3>
+                    <div class="flex items-center gap-2">
+                        <a href="{{ route('shop-orders.index') }}" class="text-[11px] font-bold text-[#0A2540] bg-white border border-slate-200 hover:border-[#0A2540] px-3 py-1 rounded-full transition">Live Board →</a>
+                        <a href="{{ route('shop-orders.reports') }}" class="text-[11px] font-bold text-white bg-[#00A651] hover:bg-[#007A3D] px-3 py-1 rounded-full transition">📊 Reports →</a>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                    {{-- Naye Orders (RED) --}}
+                    <a href="{{ route('shop-orders.index', ['status' => 'pending']) }}" class="jt-hero-card bg-[#E11D2E] p-3.5 sm:p-5 shadow-lg shadow-red-200 text-center flex flex-col items-center justify-center">
+                        <div class="mb-1">
+                            <svg class="w-6 h-6 sm:w-7 sm:h-7 text-red-100 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                            </svg>
+                        </div>
+                        <div class="text-[11px] sm:text-xs font-semibold text-red-100 tracking-wide">Naye Orders</div>
+                        <div class="text-base sm:text-2xl font-black text-white tabular-nums mt-1 leading-tight">{{ number_format($shopOrders['pending']) }}</div>
+                        <div class="mt-1 text-[10px] sm:text-[11px] font-semibold text-red-100">
+                            {{ $shopOrders['pending'] > 0 ? 'Action chahiye — confirm karein' : 'Sab orders confirm hain' }}
+                        </div>
+                    </a>
+
+                    {{-- Aaj ke Orders (NAVY) --}}
+                    <a href="{{ route('shop-orders.index', ['date' => 'today']) }}" class="jt-hero-card bg-[#0A2540] p-3.5 sm:p-5 shadow-lg shadow-slate-300 text-center flex flex-col items-center justify-center">
+                        <div class="mb-1">
+                            <svg class="w-6 h-6 sm:w-7 sm:h-7 text-blue-200 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+                            </svg>
+                        </div>
+                        <div class="text-[11px] sm:text-xs font-semibold text-blue-100 tracking-wide">Aaj ke Orders</div>
+                        <div class="text-base sm:text-2xl font-black text-white tabular-nums mt-1 leading-tight">PKR {{ number_format($shopOrders['todayValue'], 0) }}</div>
+                        <div class="mt-1 text-[10px] sm:text-[11px] font-semibold text-blue-200">↗ {{ number_format($shopOrders['todayCount']) }} orders aaj</div>
+                    </a>
+
+                    {{-- Dispatch / Raste Mein (AMBER) --}}
+                    <a href="{{ route('shop-orders.index', ['status' => 'dispatched']) }}" class="jt-hero-card bg-amber-500 p-3.5 sm:p-5 shadow-lg shadow-amber-200 text-center flex flex-col items-center justify-center">
+                        <div class="mb-1">
+                            <svg class="w-6 h-6 sm:w-7 sm:h-7 text-amber-100 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0"/>
+                            </svg>
+                        </div>
+                        <div class="text-[11px] sm:text-xs font-semibold text-amber-100 tracking-wide">Dispatch / Raste Mein</div>
+                        <div class="text-base sm:text-2xl font-black text-white tabular-nums mt-1 leading-tight">{{ number_format($shopOrders['dispatched']) }}</div>
+                        <div class="mt-1 text-[10px] sm:text-[11px] font-semibold text-amber-100">Maal raste mein hai</div>
+                    </a>
+
+                    {{-- Is Mahine Orders ki Value (GREEN) --}}
+                    <a href="{{ route('shop-orders.reports') }}" class="jt-hero-card bg-[#00A651] p-3.5 sm:p-5 shadow-lg shadow-green-200 text-center flex flex-col items-center justify-center">
+                        <div class="mb-1">
+                            <svg class="w-6 h-6 sm:w-7 sm:h-7 text-green-100 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+                            </svg>
+                        </div>
+                        <div class="text-[11px] sm:text-xs font-semibold text-green-100 tracking-wide">Is Mahine Orders ki Value</div>
+                        <div class="text-base sm:text-2xl font-black text-white tabular-nums mt-1 leading-tight">PKR {{ number_format($shopOrders['monthValue'], 0) }}</div>
+                        <div class="mt-1 text-[10px] sm:text-[11px] font-semibold text-green-100">Delivered: PKR {{ number_format($shopOrders['monthDeliveredValue'], 0) }}</div>
+                    </a>
+                </div>
+            </div>
+        @endif
+
         {{-- ═════════════ ROW 3: MAIN IMAGE-STYLE 2-COLUMN DASHBOARD ═════════════ --}}
         <div class="jt-split-grid">
 

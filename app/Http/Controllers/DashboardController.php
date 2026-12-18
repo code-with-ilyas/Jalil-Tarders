@@ -10,6 +10,7 @@ use App\Models\MonthlyStockReport;
 use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\Sale;
+use App\Models\ShopOrder;
 use App\Models\Stock;
 use App\Models\StockAssignment;
 use App\Models\Unit;
@@ -535,6 +536,30 @@ class DashboardController extends Controller
         }
 
         // ==========================================
+        // SHOP ORDERS CARDS (module ON + permission ho tab hi)
+        // ==========================================
+
+        $shopOrders = null;
+
+        if (($user->tenant?->hasModule('shop_orders') ?? false)
+            && ($isAdmin || $user->can('view shop orders'))) {
+            $shopOrders = [
+                'pending'            => ShopOrder::where('status', ShopOrder::STATUS_PENDING)->count(),
+                'todayCount'         => ShopOrder::whereDate('created_at', $today)->count(),
+                'todayValue'         => (float) ShopOrder::whereDate('created_at', $today)
+                    ->where('status', '!=', ShopOrder::STATUS_CANCELLED)
+                    ->sum('total'),
+                'dispatched'         => ShopOrder::where('status', ShopOrder::STATUS_DISPATCHED)->count(),
+                'monthValue'         => (float) ShopOrder::where('created_at', '>=', $thisMonth)
+                    ->where('status', '!=', ShopOrder::STATUS_CANCELLED)
+                    ->sum('total'),
+                'monthDeliveredValue' => (float) ShopOrder::where('created_at', '>=', $thisMonth)
+                    ->where('status', ShopOrder::STATUS_DELIVERED)
+                    ->sum('total'),
+            ];
+        }
+
+        // ==========================================
         // SECONDARY SALES KPI STRIP
         // ==========================================
 
@@ -770,6 +795,9 @@ class DashboardController extends Controller
             'kpiSales',
             'kpiStock',
             'kpiProfit',
+
+            // Shop Orders cards
+            'shopOrders',
 
             // Misc
             'customerCount',
