@@ -14,6 +14,7 @@ use App\Http\Controllers\CustomerStatementController;
 use App\Http\Controllers\DailyReportController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DriverController;
+use App\Http\Controllers\DriverShopOrderController;
 use App\Http\Controllers\DriverMonitorController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\HomeController;
@@ -377,6 +378,15 @@ Route::middleware(['auth', 'tenant.active', 'station.access', 'password.changed'
 
         Route::get('/pos', [DriverController::class, 'pos'])->name('pos');
         Route::post('/pos', [DriverController::class, 'storeSale'])->name('pos.store');
+
+        // SHOP ORDERS — driver shop se order leta hai, admin ko Live Board par milta hai
+        Route::get('/orders', [DriverShopOrderController::class, 'index'])->name('orders');
+        Route::get('/orders/create', [DriverShopOrderController::class, 'create'])->name('orders.create');
+        Route::post('/orders', [DriverShopOrderController::class, 'store'])->name('orders.store');
+        Route::get('/orders/{shopOrder}', [DriverShopOrderController::class, 'show'])->name('orders.show');
+        Route::get('/orders/{shopOrder}/edit', [DriverShopOrderController::class, 'edit'])->name('orders.edit');
+        Route::put('/orders/{shopOrder}', [DriverShopOrderController::class, 'update'])->name('orders.update');
+        Route::post('/orders/{shopOrder}/cancel', [DriverShopOrderController::class, 'cancel'])->name('orders.cancel');
 
         Route::get('/stock', [DriverController::class, 'returns'])->name('stock.index');
         Route::get('/stock/{stockAssignment}', [DriverController::class, 'showAssignment'])->name('stock.show');

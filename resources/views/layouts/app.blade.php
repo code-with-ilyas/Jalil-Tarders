@@ -1415,7 +1415,7 @@
 
             @if($driverOfflineEnabled)
                 <div id="drv-offline-slot"></div>
-                <script src="{{ asset('js/driver-offline.js') }}?v=6"></script>
+                <script src="{{ asset('js/driver-offline.js') }}?v=7"></script>
             @elseif($isDriverRole)
                 <script>
                     if ('serviceWorker' in navigator) {
@@ -1464,7 +1464,7 @@
 
             @if($driverOfflineEnabled)
                 <div id="drv-offline-slot"></div>
-                <script src="{{ asset('js/driver-offline.js') }}?v=6"></script>
+                <script src="{{ asset('js/driver-offline.js') }}?v=7"></script>
             @elseif($isDriverRole)
                 <script>
                     if ('serviceWorker' in navigator) {

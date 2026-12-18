@@ -33,6 +33,12 @@
                    class="inline-flex items-center gap-1.5 bg-[#0A2540] hover:bg-[#123A62] text-white px-4 py-2 rounded-full font-bold text-xs sm:text-sm shadow-md shadow-slate-300 transition">
                     My Sales
                 </a>
+                @if($shopOrdersEnabled ?? false)
+                <a href="{{ route('driver.orders') }}"
+                   class="inline-flex items-center gap-1.5 bg-[#00A651] hover:bg-[#007A3D] text-white px-4 py-2 rounded-full font-black text-xs sm:text-sm shadow-md shadow-green-200 transition">
+                    📋 Mere Orders
+                </a>
+                @endif
             </div>
         </div>
     </x-slot>
@@ -427,7 +433,34 @@
                     </div>
                 </div>
 
-                {{-- 2.5 COMPACT 2x2 DRIVER SUMMARY BOXES (JALIL TRADERS BRAND COLORS) --}}
+                {{-- 2.5 SHOP ORDERS CARD (Phase 2) --}}
+                @if($shopOrdersEnabled)
+                <div class="v-card p-4 border-t-2 border-t-[#00A651]">
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="w-1 h-4 rounded-full bg-[#00A651]"></span>
+                            <span class="text-xs font-black uppercase tracking-wide text-[#0A2540]">Shop Orders</span>
+                            <span id="drv-orders-sync-badge" class="hidden text-[10px] font-black bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full"></span>
+                        </div>
+                        <span class="text-[11px] font-bold text-slate-500">Aaj: {{ $shopOrdersSummary['todayCount'] }} orders · Rs {{ number_format($shopOrdersSummary['todayValue']) }}</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <a href="{{ route('driver.orders') }}" class="relative block bg-[#0A2540] hover:bg-[#123A62] text-white rounded-2xl px-4 py-3.5 transition">
+                            <div class="font-black text-sm">📋 Mere Orders</div>
+                            <div class="text-[11px] font-semibold text-blue-200 mt-0.5">Status dekhein</div>
+                            @if($shopOrdersSummary['pendingCount'] > 0)
+                                <span class="absolute top-2.5 right-2.5 bg-[#E11D2E] text-white text-[10px] font-black px-2 py-0.5 rounded-full">{{ $shopOrdersSummary['pendingCount'] }} naya</span>
+                            @endif
+                        </a>
+                        <a href="{{ route('driver.orders.create') }}" class="block bg-[#00A651] hover:bg-[#007A3D] text-white rounded-2xl px-4 py-3.5 transition shadow-md shadow-green-200">
+                            <div class="font-black text-sm">＋ Naya Order Lo</div>
+                            <div class="text-[11px] font-semibold text-green-100 mt-0.5">Shop se order lein</div>
+                        </a>
+                    </div>
+                </div>
+                @endif
+
+                {{-- 2.6 COMPACT 2x2 DRIVER SUMMARY BOXES (JALIL TRADERS BRAND COLORS) --}}
                 <div class="v-kpi-grid">
                     <div class="v-kpi-box is-navy">
                         <div class="text-[10px] font-black uppercase tracking-wider text-blue-200">Today's Sales</div>

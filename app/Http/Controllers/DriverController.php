@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Mail\SaleInvoiceMail;
+use App\Models\Product;
 use App\Models\Sale;
 use App\Models\Stock;
 use App\Models\StockAssignment;
@@ -159,6 +160,22 @@ class DriverController extends Controller
             })
             ->values();
 
+        // Shop Orders (Phase 2): dashboard card ke liye counts
+        $shopOrdersEnabled = $user->tenant && $user->tenant->hasModule('shop_orders');
+        $shopOrdersSummary = null;
+        if ($shopOrdersEnabled) {
+            $shopOrdersSummary = [
+                'todayCount'   => \App\Models\ShopOrder::where('driver_id', $user->id)
+                    ->whereDate('created_at', today())->count(),
+                'pendingCount' => \App\Models\ShopOrder::where('driver_id', $user->id)
+                    ->where('status', \App\Models\ShopOrder::STATUS_PENDING)->count(),
+                'todayValue'   => (float) \App\Models\ShopOrder::where('driver_id', $user->id)
+                    ->whereDate('created_at', today())
+                    ->where('status', '!=', \App\Models\ShopOrder::STATUS_CANCELLED)
+                    ->sum('total'),
+            ];
+        }
+
         return view('driver.dashboard', compact(
             'user',
             'vehicle',
@@ -174,7 +191,9 @@ class DriverController extends Controller
             'creditCustomers',
             'recentSales',
             'transactions',
-            'parties'
+            'parties',
+            'shopOrdersEnabled',
+            'shopOrdersSummary'
         ));
     }
 
@@ -504,7 +523,7 @@ class DriverController extends Controller
         $request->validate([
             'operations'              => 'required|array|min:1|max:200',
             'operations.*.client_ref' => 'required|string|max:64',
-            'operations.*.kind'       => 'required|in:customer,sale,payment,stock_return',
+            'operations.*.kind'       => 'required|in:customer,sale,payment,stock_return,shop_order,shop_order_update,shop_order_cancel',
             'operations.*.payload'    => 'required|array',
         ]);
 
@@ -780,6 +799,167 @@ class DriverController extends Controller
                             ? 'Stock return sync ho gaya, zyada quantity Admin Review mein gayi hai.'
                             : 'Stock returned to warehouse.',
                     ];
+                } elseif (in_array($kind, ['shop_order', 'shop_order_update', 'shop_order_cancel'], true)) {
+                    // ── Shop Orders (Phase 2) ─────────────────────────────
+                    // Driver offline shop order — admin ko Live Board par milta hai.
+                    $moduleOn = $user->tenant && $user->tenant->hasModule('shop_orders');
+                    if (!$moduleOn) {
+                        $results[] = ['client_ref' => $clientRef, 'kind' => $kind, 'status' => 'rejected', 'message' => 'Shop Orders module band hai — admin se rabta karein.'];
+                        continue;
+                    }
+
+                    if ($kind === 'shop_order') {
+                        $existing = \App\Models\ShopOrder::where('client_ref', $clientRef)->first();
+                        if ($existing) {
+                            $results[] = [
+                                'client_ref' => $clientRef,
+                                'kind'       => $kind,
+                                'status'     => 'duplicate',
+                                'server_id'  => $existing->id,
+                                'order_no'   => $existing->order_no,
+                                'order'      => $this->shopOrderPayload($existing->load(['customer', 'items'])),
+                            ];
+                            continue;
+                        }
+
+                        // Shop resolve: customer_id ya isi batch ke temp customer se
+                        $resolvedCustId = $payload['customer_id'] ?? null;
+                        $tempCid        = (string) ($payload['temp_customer_id'] ?? '');
+                        if (!$resolvedCustId && $tempCid !== '' && isset($tempCustomerMap[$tempCid])) {
+                            $resolvedCustId = $tempCustomerMap[$tempCid];
+                        }
+                        if (!$resolvedCustId && !empty($payload['temp_customer_name'])) {
+                            $foundByName = \App\Models\Customer::where('name', $payload['temp_customer_name'])->first();
+                            $resolvedCustId = $foundByName?->id;
+                        }
+                        $customer = $resolvedCustId ? \App\Models\Customer::find($resolvedCustId) : null;
+                        if (!$customer) {
+                            $results[] = ['client_ref' => $clientRef, 'kind' => $kind, 'status' => 'error', 'message' => 'Shop nahi mili — order dobara bhejein.'];
+                            continue;
+                        }
+
+                        $itemsCheck = $this->validateShopOrderItems($payload['items'] ?? []);
+                        if (isset($itemsCheck['error'])) {
+                            $results[] = ['client_ref' => $clientRef, 'kind' => $kind, 'status' => 'error', 'message' => $itemsCheck['error']];
+                            continue;
+                        }
+
+                        $order = DB::transaction(function () use ($customer, $itemsCheck, $payload, $user, $clientRef) {
+                            $order = \App\Models\ShopOrder::create([
+                                'order_no'      => \App\Models\ShopOrder::generateOrderNo($user->tenant_id),
+                                'customer_id'   => $customer->id,
+                                'driver_id'     => $user->id,
+                                'source'        => 'driver',
+                                'status'        => \App\Models\ShopOrder::STATUS_PENDING,
+                                'notes'         => $payload['notes'] ?? null,
+                                'delivery_date' => $this->parseSyncDate($payload['delivery_date'] ?? null),
+                                'client_ref'    => $clientRef,
+                                'created_by'    => $user->id,
+                            ]);
+                            $this->syncShopOrderItems($order, $itemsCheck['items']);
+                            $order->recalculateTotal();
+
+                            // Order ka waqt wahi rakhein jab driver ne liya tha
+                            $clientTime = $this->parseSyncDateTime($payload['client_created_at'] ?? null);
+                            if ($clientTime) {
+                                $order->forceFill(['created_at' => $clientTime])->saveQuietly();
+                            }
+
+                            return $order;
+                        });
+
+                        $syncedCount++;
+                        $results[] = [
+                            'client_ref' => $clientRef,
+                            'kind'       => $kind,
+                            'status'     => 'synced',
+                            'server_id'  => $order->id,
+                            'order_no'   => $order->order_no,
+                            'message'    => "Order {$order->order_no} admin ko mil gaya hai.",
+                            'order'      => $this->shopOrderPayload($order->load(['customer', 'items'])),
+                        ];
+                    } else {
+                        // update / cancel — order resolve karein (id ya client_ref)
+                        $order = null;
+                        if (is_numeric($payload['order_id'] ?? null)) {
+                            $order = \App\Models\ShopOrder::find((int) $payload['order_id']);
+                        }
+                        if (!$order && !empty($payload['order_client_ref'])) {
+                            $order = \App\Models\ShopOrder::where('client_ref', (string) $payload['order_client_ref'])->first();
+                        }
+                        if (!$order) {
+                            $results[] = ['client_ref' => $clientRef, 'kind' => $kind, 'status' => 'error', 'message' => 'Order server par nahi mila.'];
+                            continue;
+                        }
+                        if ((int) $order->driver_id !== (int) $user->id) {
+                            $results[] = ['client_ref' => $clientRef, 'kind' => $kind, 'status' => 'error', 'message' => 'Order aap ka nahi hai.'];
+                            continue;
+                        }
+                        if ($order->status !== \App\Models\ShopOrder::STATUS_PENDING) {
+                            $results[] = [
+                                'client_ref' => $clientRef,
+                                'kind'       => $kind,
+                                'status'     => 'rejected',
+                                'server_id'  => $order->id,
+                                'order_no'   => $order->order_no,
+                                'message'    => $kind === 'shop_order_cancel'
+                                    ? 'Admin ne order confirm kar diya hai — cancel nahi ho saka.'
+                                    : 'Admin ne order confirm kar diya hai — tabdeeli nahi ho saki.',
+                                'order'      => $this->shopOrderPayload($order->load(['customer', 'items'])),
+                            ];
+                            continue;
+                        }
+
+                        if ($kind === 'shop_order_cancel') {
+                            $order->update([
+                                'status'           => \App\Models\ShopOrder::STATUS_CANCELLED,
+                                'cancelled_at'     => now(),
+                                'cancelled_reason' => trim((string) ($payload['reason'] ?? '')) ?: 'Driver ne cancel kiya',
+                            ]);
+                            $syncedCount++;
+                            $results[] = [
+                                'client_ref' => $clientRef,
+                                'kind'       => $kind,
+                                'status'     => 'synced',
+                                'server_id'  => $order->id,
+                                'order_no'   => $order->order_no,
+                                'message'    => "Order {$order->order_no} cancel ho gaya hai.",
+                                'order'      => $this->shopOrderPayload($order->fresh()->load(['customer', 'items'])),
+                            ];
+                        } else {
+                            $itemsCheck = $this->validateShopOrderItems($payload['items'] ?? []);
+                            if (isset($itemsCheck['error'])) {
+                                $results[] = ['client_ref' => $clientRef, 'kind' => $kind, 'status' => 'error', 'message' => $itemsCheck['error']];
+                                continue;
+                            }
+
+                            DB::transaction(function () use ($order, $itemsCheck, $payload) {
+                                $updates = [];
+                                if (array_key_exists('notes', $payload)) {
+                                    $updates['notes'] = $payload['notes'];
+                                }
+                                if (array_key_exists('delivery_date', $payload)) {
+                                    $updates['delivery_date'] = $this->parseSyncDate($payload['delivery_date']);
+                                }
+                                if ($updates) {
+                                    $order->update($updates);
+                                }
+                                $this->syncShopOrderItems($order, $itemsCheck['items']);
+                                $order->recalculateTotal();
+                            });
+
+                            $syncedCount++;
+                            $results[] = [
+                                'client_ref' => $clientRef,
+                                'kind'       => $kind,
+                                'status'     => 'synced',
+                                'server_id'  => $order->id,
+                                'order_no'   => $order->order_no,
+                                'message'    => "Order {$order->order_no} update ho gaya hai.",
+                                'order'      => $this->shopOrderPayload($order->fresh()->load(['customer', 'items'])),
+                            ];
+                        }
+                    }
                 }
             } catch (\Throwable $e) {
                 $results[] = [
@@ -802,7 +982,7 @@ class DriverController extends Controller
             (int) ($statusCounts['synced'] ?? 0),
             (int) ($statusCounts['duplicate'] ?? 0),
             (int) ($statusCounts['review'] ?? 0),
-            (int) ($statusCounts['error'] ?? 0)
+            (int) ($statusCounts['error'] ?? 0) + (int) ($statusCounts['rejected'] ?? 0)
         );
 
         return response()->json([
@@ -883,15 +1063,181 @@ class DriverController extends Controller
                 })->values();
         }
 
+        // ── Shop Orders (Phase 2): shops, order-products, mere orders ──
+        $shopOrdersEnabled = $user->tenant && $user->tenant->hasModule('shop_orders');
+        $shopOrdersBlock   = null;
+        if ($shopOrdersEnabled) {
+            $shops = \App\Models\Customer::where('is_active', true)
+                ->withSum('sales', 'due_amount')
+                ->orderBy('name')
+                ->limit(500)
+                ->get(['id', 'name', 'phone', 'area'])
+                ->map(fn ($c) => [
+                    'id'    => $c->id,
+                    'name'  => $c->name,
+                    'phone' => $c->phone ?? '',
+                    'area'  => $c->area ?? '',
+                    'due'   => max(0, (float) ($c->sales_sum_due_amount ?? 0)),
+                ])->values();
+
+            // Order ke liye saare active products (gaari stock se bandhe nahi).
+            // cost_price kabhi snapshot mein nahi jata.
+            $orderProducts = Product::with('prices')->where('is_active', true)
+                ->orderBy('name')->limit(1000)->get()
+                ->map(fn ($p) => [
+                    'id'    => $p->id,
+                    'name'  => $p->name,
+                    'sku'   => $p->sku,
+                    'price' => (float) $p->retailPrice(),
+                    'unit'  => $p->unit,
+                ])->values();
+
+            $myOrders = \App\Models\ShopOrder::where('driver_id', $user->id)
+                ->with(['customer', 'items', 'convertedSale'])
+                ->latest('id')
+                ->limit(50)
+                ->get()
+                ->map(fn ($o) => $this->shopOrderPayload($o))
+                ->values();
+
+            $shopOrdersBlock = [
+                'shops'     => $shops,
+                'products'  => $orderProducts,
+                'my_orders' => $myOrders,
+            ];
+        }
+
         return [
             'driver'      => ['id' => $user->id, 'name' => $user->name, 'pin' => $user->offlinePinVerifier()],
             'vehicle'     => $vehicle ? ['id' => $vehicle->id, 'plate_number' => $vehicle->plate_number, 'location_id' => $vehicle->location_id] : null,
             'products'    => $products,
             'customers'   => $customers,
             'assignments' => $assignments,
+            'shop_orders_enabled' => (bool) $shopOrdersEnabled,
+            'shop_orders' => $shopOrdersBlock,
             'csrf_token'  => csrf_token(),
             'server_time' => now()->toIso8601String(),
         ];
+    }
+
+    // ── Shop Orders sync helpers ─────────────────────────────────
+
+    /**
+     * Offline order items validate karein. Har product is tenant ka
+     * hona chahiye — doosre tenant ka product_id reject hoga.
+     * Price: driver ka bataya rate, na ho to retail price.
+     */
+    private function validateShopOrderItems($rawItems): array
+    {
+        if (!is_array($rawItems) || count($rawItems) === 0) {
+            return ['error' => 'Order mein koi product nahi hai.'];
+        }
+
+        $items = [];
+        foreach ($rawItems as $raw) {
+            if (!is_array($raw)) {
+                continue;
+            }
+            $qty = $raw['qty'] ?? null;
+            if (!is_numeric($qty) || (float) $qty <= 0) {
+                continue;
+            }
+            $product = null;
+            if (is_numeric($raw['product_id'] ?? null)) {
+                $product = Product::find((int) $raw['product_id']);
+                if (!$product) {
+                    return ['error' => 'Kuch products is shop ke nahi hain — order dobara bhejein.'];
+                }
+            }
+            if (!$product) {
+                continue;
+            }
+            $price = (isset($raw['price']) && is_numeric($raw['price']) && (float) $raw['price'] >= 0)
+                ? round((float) $raw['price'], 2)
+                : round((float) $product->retailPrice(), 2);
+
+            $items[] = [
+                'product' => $product,
+                'qty'     => round((float) $qty, 2),
+                'price'   => $price,
+            ];
+        }
+
+        if (count($items) === 0) {
+            return ['error' => 'Order mein koi product nahi hai.'];
+        }
+
+        return ['items' => $items];
+    }
+
+    private function syncShopOrderItems(\App\Models\ShopOrder $order, array $items): void
+    {
+        $order->items()->delete();
+
+        foreach ($items as $row) {
+            $order->items()->create([
+                'product_id'   => $row['product']->id,
+                'product_name' => $row['product']->name,
+                'qty'          => $row['qty'],
+                'price'        => $row['price'],
+                'total'        => round($row['qty'] * $row['price'], 2),
+            ]);
+        }
+    }
+
+    private function shopOrderPayload(\App\Models\ShopOrder $order): array
+    {
+        return [
+            'id'            => $order->id,
+            'order_no'      => $order->order_no,
+            'client_ref'    => $order->client_ref,
+            'customer_id'   => $order->customer_id,
+            'shop_name'     => $order->customer?->name ?? '',
+            'status'        => $order->status,
+            'status_label'  => $order->statusLabel(),
+            'total'         => (float) $order->total,
+            'items_count'   => $order->itemsCount(),
+            'pieces'        => $order->totalPieces(),
+            'notes'         => $order->notes ?? '',
+            'delivery_date' => $order->delivery_date?->toDateString(),
+            'created_at'    => $order->created_at?->toIso8601String(),
+            'sale_invoice'  => $order->convertedSale?->invoice_no,
+            'items'         => $order->items->map(fn ($i) => [
+                'product_id'   => $i->product_id,
+                'product_name' => $i->product_name,
+                'qty'          => (float) $i->qty,
+                'price'        => (float) $i->price,
+                'total'        => (float) $i->total,
+            ])->values(),
+        ];
+    }
+
+    private function parseSyncDate($value): ?string
+    {
+        if (empty($value)) {
+            return null;
+        }
+        try {
+            return \Carbon\Carbon::parse($value)->toDateString();
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    private function parseSyncDateTime($value): ?\Carbon\Carbon
+    {
+        if (empty($value)) {
+            return null;
+        }
+        try {
+            // Device UTC time bhejta hai — app timezone mein badal kar rakhein
+            // warna order ka waqt ghanton peeche chala jata hai.
+            $time = \Carbon\Carbon::parse($value)->setTimezone(config('app.timezone'));
+            // Mustaqbil ka waqt (device clock ghalat) qabool nahi
+            return $time->isFuture() ? now() : $time;
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     // ==========================================
