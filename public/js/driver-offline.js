@@ -4,9 +4,10 @@
     if (window.JTDriverOffline) return;
 
     const DB_NAME = 'jt_driver_offline_v1';
-    const DB_VERSION = 1;
+    const DB_VERSION = 2;
     const STORE_SNAP = 'snapshot';
     const STORE_QUEUE = 'queue';
+    const STORE_ORDERS = 'shop_orders';
 
     let dbPromise = null;
     let isSyncing = false;
@@ -34,6 +35,9 @@
                 if (!db.objectStoreNames.contains(STORE_QUEUE)) {
                     db.createObjectStore(STORE_QUEUE, { keyPath: 'client_ref' });
                 }
+                if (!db.objectStoreNames.contains(STORE_ORDERS)) {
+                    db.createObjectStore(STORE_ORDERS, { keyPath: 'client_ref' });
+                }
             };
             req.onsuccess = (e) => resolve(e.target.result);
             req.onerror = (e) => reject(e.target.error || new Error('IDB error'));
@@ -53,9 +57,12 @@
 
     async function idbPut(storeName, val) {
         const db = await openDb();
+        // Alpine reactive proxies structured-clone nahi hote — hamesha
+        // plain JSON copy store karein (saara offline data JSON-safe hai).
+        const safeVal = JSON.parse(JSON.stringify(val));
         return new Promise((resolve, reject) => {
             const tx = db.transaction(storeName, 'readwrite');
-            tx.objectStore(storeName).put(val);
+            tx.objectStore(storeName).put(safeVal);
             tx.oncomplete = () => resolve(true);
             tx.onerror = () => reject(tx.error);
         });
@@ -133,6 +140,13 @@
         const products = Array.isArray(data.products) ? data.products.map((p) => ({ ...p })) : [];
         const customers = Array.isArray(data.customers) ? data.customers.map((c) => ({ ...c })) : [];
         const assignments = Array.isArray(data.assignments) ? data.assignments.map((a) => ({ ...a, items: (a.items || []).map((i) => ({ ...i })) })) : [];
+        // Shop Orders (Phase 2): shops/products snapshot
+        const shopOrdersBlock = (data.shop_orders && typeof data.shop_orders === 'object')
+            ? {
+                shops: Array.isArray(data.shop_orders.shops) ? data.shop_orders.shops.map((s) => ({ ...s })) : [],
+                products: Array.isArray(data.shop_orders.products) ? data.shop_orders.products.map((p) => ({ ...p })) : []
+            }
+            : null;
 
         // Adjust stock locally for any still-pending offline sales so counts remain accurate
         pending.forEach((op) => {
@@ -168,6 +182,17 @@
                     due: 0,
                     is_offline: true
                 });
+                // Nayi offline shop order wali list mein bhi dikhe
+                if (shopOrdersBlock) {
+                    shopOrdersBlock.shops.unshift({
+                        id: null,
+                        temp_id: op.payload.temp_id,
+                        name: op.payload.name,
+                        phone: op.payload.phone || '',
+                        area: '',
+                        due: 0
+                    });
+                }
             }
         });
 
@@ -178,10 +203,120 @@
             products,
             customers,
             assignments,
+            shop_orders_enabled: Boolean(data.shop_orders_enabled),
+            shop_orders: shopOrdersBlock,
             server_time: data.server_time || new Date().toISOString(),
             updated_at: Date.now()
         });
         window.dispatchEvent(new CustomEvent('jt-bootstrap-updated', { detail: { products, customers } }));
+
+        // Shop Orders: server ke my_orders ko local records mein merge karein.
+        // Jo local orders abhi sync nahi hue (pending/rejected), woh mehfooz rehte hain.
+        if (data.shop_orders && Array.isArray(data.shop_orders.my_orders)) {
+            const serverOrders = data.shop_orders.my_orders;
+            const serverKeys = new Set();
+            for (const so of serverOrders) {
+                const key = so.client_ref || ('srv-' + so.id);
+                serverKeys.add(key);
+                const existing = await getLocalShopOrder(key);
+                const rec = serverOrderToRecord(so);
+                // Agar local tabdeeli/cancel abhi queue mein hai to server
+                // status se overwrite na karein — sync result faisla karega.
+                if (existing && existing.sync_state === 'pending') {
+                    rec.items = existing.items;
+                    rec.total = existing.total;
+                    rec.notes = existing.notes;
+                    rec.delivery_date = existing.delivery_date;
+                    rec.sync_state = 'pending';
+                    rec.pending_action = existing.pending_action || null;
+                }
+                if (existing && existing.sync_state === 'rejected') {
+                    rec.sync_state = 'rejected';
+                    rec.reject_reason = existing.reject_reason;
+                }
+                await idbPut(STORE_ORDERS, rec);
+            }
+            // Server par jo synced record ab nahi raha (50 se purana) use hata dein;
+            // pending/rejected local records kabhi nahi hat-te.
+            const locals = await getLocalShopOrders();
+            for (const loc of locals) {
+                if (loc.sync_state === 'synced' && !serverKeys.has(loc.client_ref)) {
+                    await idbDelete(STORE_ORDERS, loc.client_ref);
+                }
+            }
+            window.dispatchEvent(new CustomEvent('jt-shop-orders-changed', { detail: {} }));
+        }
+    }
+
+    // ---------------------------------------------------------------
+    // Shop Orders — local records (Mere Orders offline rendering)
+    // ---------------------------------------------------------------
+    function serverOrderToRecord(so) {
+        return {
+            client_ref: so.client_ref || ('srv-' + so.id),
+            server_id: so.id,
+            order_no: so.order_no || null,
+            customer_id: so.customer_id || null,
+            temp_customer_id: null,
+            shop_name: so.shop_name || '',
+            items: (so.items || []).map((i) => ({ ...i })),
+            total: Number(so.total || 0),
+            notes: so.notes || '',
+            delivery_date: so.delivery_date || null,
+            status: so.status || 'pending',
+            sync_state: 'synced',
+            reject_reason: null,
+            pending_action: null,
+            sale_invoice: so.sale_invoice || null,
+            created_at: so.created_at ? Date.parse(so.created_at) : Date.now(),
+            updated_at: Date.now()
+        };
+    }
+
+    async function getLocalShopOrders() {
+        try {
+            const rows = await idbGetAll(STORE_ORDERS);
+            return rows.sort((a, b) => (b.created_at || 0) - (a.created_at || 0));
+        } catch (_) {
+            return [];
+        }
+    }
+
+    async function getLocalShopOrder(clientRef) {
+        if (!clientRef) return null;
+        try {
+            return await idbGet(STORE_ORDERS, clientRef);
+        } catch (_) {
+            return null;
+        }
+    }
+
+    async function upsertLocalShopOrder(record) {
+        if (!record || !record.client_ref) return null;
+        record.updated_at = Date.now();
+        await idbPut(STORE_ORDERS, record);
+        window.dispatchEvent(new CustomEvent('jt-shop-orders-changed', { detail: { record } }));
+        return record;
+    }
+
+    async function deleteLocalShopOrder(clientRef) {
+        if (!clientRef) return;
+        await idbDelete(STORE_ORDERS, clientRef);
+        window.dispatchEvent(new CustomEvent('jt-shop-orders-changed', { detail: {} }));
+    }
+
+    async function saveServerShopOrder(order) {
+        if (!order) return null;
+        const rec = serverOrderToRecord(order);
+        const existing = await getLocalShopOrder(rec.client_ref);
+        if (existing && existing.created_at) rec.created_at = existing.created_at;
+        return upsertLocalShopOrder(rec);
+    }
+
+    async function removeQueued(clientRef) {
+        if (!clientRef) return;
+        await idbDelete(STORE_QUEUE, clientRef);
+        await updateBar();
     }
 
     async function applyLocalSaleDeduction(items) {
@@ -197,7 +332,7 @@
     }
 
     async function enqueue(kind, payload, summary, customRef) {
-        const clientRef = customRef || genRef(kind === 'sale' ? 'OFF' : kind === 'payment' ? 'OFFPAY' : kind === 'stock_return' ? 'OFFRET' : 'OFFCUST');
+        const clientRef = customRef || genRef(kind === 'sale' ? 'OFF' : kind === 'payment' ? 'OFFPAY' : kind === 'stock_return' ? 'OFFRET' : kind === 'shop_order' ? 'SOFF' : kind === 'shop_order_update' ? 'SOFFU' : kind === 'shop_order_cancel' ? 'SOFFC' : 'OFFCUST');
         const entry = {
             client_ref: clientRef,
             kind,
@@ -351,6 +486,41 @@
 
             let reviewCount = 0;
             for (const r of (data.results || [])) {
+                const isShopOrderOp = String(r.kind || '').indexOf('shop_order') === 0;
+                if (isShopOrderOp && (r.status === 'synced' || r.status === 'duplicate')) {
+                    uploadedCount++;
+                    if (r.order) {
+                        await saveServerShopOrder(r.order);
+                    }
+                    await idbDelete(STORE_QUEUE, r.client_ref);
+                    if (r.message) notify('success', r.message);
+                    continue;
+                }
+                if (isShopOrderOp && r.status === 'rejected') {
+                    // Admin ne confirm kar diya / module band — op queue se
+                    // hata dein, driver ko wajah batayein, local record par
+                    // server ki halat laga dein.
+                    const queuedOp = pending.find((p) => p.client_ref === r.client_ref);
+                    let rec = null;
+                    if (r.order) {
+                        rec = serverOrderToRecord(r.order);
+                    } else if (queuedOp && queuedOp.payload && queuedOp.payload.order_client_ref) {
+                        rec = await getLocalShopOrder(queuedOp.payload.order_client_ref);
+                    } else if (queuedOp && queuedOp.kind === 'shop_order') {
+                        rec = await getLocalShopOrder(r.client_ref);
+                    }
+                    if (rec) {
+                        rec.sync_state = 'rejected';
+                        rec.reject_reason = r.message || 'Sync nahi ho saka.';
+                        rec.pending_action = null;
+                        rec.updated_at = Date.now();
+                        await idbPut(STORE_ORDERS, rec);
+                    }
+                    await idbDelete(STORE_QUEUE, r.client_ref);
+                    notify('warning', r.message || 'Order sync nahi ho saka.');
+                    window.dispatchEvent(new CustomEvent('jt-shop-orders-changed', { detail: {} }));
+                    continue;
+                }
                 if (r.status === 'review') {
                     reviewCount++;
                     uploadedCount++;
@@ -450,6 +620,14 @@
         const online = navigator.onLine;
         const count = pending.length;
         const canInstall = Boolean(deferredInstallPrompt) && !installDismissed;
+
+        // Dashboard "Shop Orders" card ka sync badge
+        const ordersBadge = document.getElementById('drv-orders-sync-badge');
+        if (ordersBadge) {
+            const orderOps = pending.filter((op) => String(op.kind || '').indexOf('shop_order') === 0).length;
+            ordersBadge.textContent = orderOps > 0 ? ('⏳ ' + orderOps + ' sync baqi') : '';
+            ordersBadge.style.display = orderOps > 0 ? '' : 'none';
+        }
 
         if (online && count === 0 && !canInstall && !sessionExpired && !isSyncing) {
             bar.style.display = 'none';
@@ -754,7 +932,7 @@
                             setTimeout(() => {
                                 target.postMessage({
                                     type: 'WARM_PAGES',
-                                    urls: ['/driver/dashboard', '/driver/pos', '/driver/sales', '/driver/stock']
+                                    urls: ['/driver/dashboard', '/driver/pos', '/driver/sales', '/driver/stock', '/driver/orders', '/driver/orders/create']
                                 });
                             }, 2500);
                         }
@@ -882,12 +1060,18 @@
         ready: openDb().catch(() => null),
         genRef,
         enqueue,
+        removeQueued,
         getPending,
         getSnapshot,
         saveBootstrap,
         refreshBootstrap,
         syncNow,
         updateBar,
+        getLocalShopOrders,
+        getLocalShopOrder,
+        upsertLocalShopOrder,
+        deleteLocalShopOrder,
+        saveServerShopOrder,
         installApp: triggerInstall,
         dismissInstall,
         lockNow: showPinLock,

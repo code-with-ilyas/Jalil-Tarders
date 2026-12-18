@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v6';
+const CACHE_VERSION = 'v7';
 const PAGES_CACHE = `jt-driver-pages-${CACHE_VERSION}`;
 const ASSETS_CACHE = `jt-driver-assets-${CACHE_VERSION}`;
 let isWarmingPages = false;
@@ -43,7 +43,9 @@ const PRECACHE_PAGES = [
     '/driver/dashboard',
     '/driver/pos',
     '/driver/sales',
-    '/driver/stock'
+    '/driver/stock',
+    '/driver/orders',
+    '/driver/orders/create'
 ];
 
 self.addEventListener('install', (event) => {

@@ -34,7 +34,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
     <script src="{{ asset('js/thermal-printer.js') }}?v=2"></script>
     @if($driverOfflineEnabled)
-        <script src="{{ asset('js/driver-offline.js') }}?v=6"></script>
+        <script src="{{ asset('js/driver-offline.js') }}?v=7"></script>
     @else
         <script>
             if ('serviceWorker' in navigator) {
