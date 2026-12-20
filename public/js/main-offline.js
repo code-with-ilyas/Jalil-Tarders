@@ -679,6 +679,29 @@
         return bootFetchPromise;
     }
 
+    // Net wapas aane par snapshot taaza karen — queue khali ho tab bhi.
+    // Pehle khali queue par syncNow foran wapas aa jata tha, is liye online
+    // mein daali gayi nayi entries (stock/products/prices) agla page khulne
+    // tak device par nahi aati theen. Ab reconnect par bootstrap dobara
+    // download hota hai. Queue ko haath nahi lagta — sirf snapshot badalta
+    // hai; pending ops hon to syncNow wala rasta hi chalta hai (woh bhi
+    // fresh bootstrap lata hai). 30 second ka throttle + in-flight dedupe
+    // (bootFetchPromise) repeated online events ko spam nahi banne dete.
+    let lastReconnectRefreshAt = 0;
+    async function refreshOnReconnect() {
+        if (!navigator.onLine || !origFetch || isSyncing) return;
+        const pending = ownPending(await getPending());
+        if (pending.length > 0) {
+            await syncNow(false);
+            return;
+        }
+        const now = Date.now();
+        if (now - lastReconnectRefreshAt < 30000) return;
+        lastReconnectRefreshAt = now;
+        await refreshBootstrap(true);
+        await updateBar();
+    }
+
     function orderOps(rows) {
         return rows.slice().sort((a, b) => {
             const ka = KIND_ORDER[a.kind] ?? 9;
@@ -2390,7 +2413,15 @@
     window.addEventListener('online', () => {
         updateBar();
         renderOfflinePanels();
-        setTimeout(() => { syncNow(false); }, 900);
+        setTimeout(() => { refreshOnReconnect(); }, 900);
+    });
+
+    // Tab/app dobara samne aaye aur net mojood ho to snapshot taaza karen
+    // (30s throttle andar mojood hai, is liye har switch par fetch nahi hota).
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && navigator.onLine) {
+            refreshOnReconnect();
+        }
     });
 
     window.addEventListener('offline', () => {
@@ -2434,6 +2465,7 @@
         getPending,
         getSnapshot,
         refreshBootstrap,
+        refreshOnReconnect,
         syncNow,
         updateBar,
         printOfflineReceipt,
