@@ -413,6 +413,27 @@
         return bootFetchPromise;
     }
 
+    // Net wapas aane par snapshot taaza karen — queue khali ho tab bhi.
+    // Pehle khali queue par syncNow foran wapas aa jata tha, is liye online
+    // mein daali gayi nayi entries (stock/products/prices/orders) agla page
+    // khulne tak device par nahi aati theen. Pending ops hon to syncNow
+    // wala rasta hi chalta hai; queue ko refresh haath nahi lagata.
+    // 30 second ka throttle + in-flight dedupe spam rokta hai.
+    let lastReconnectRefreshAt = 0;
+    async function refreshOnReconnect() {
+        if (!navigator.onLine || isSyncing) return;
+        const pending = await getPending();
+        if (pending.length > 0) {
+            await syncNow(false);
+            return;
+        }
+        const now = Date.now();
+        if (now - lastReconnectRefreshAt < 30000) return;
+        lastReconnectRefreshAt = now;
+        await refreshBootstrap(true);
+        await updateBar();
+    }
+
     async function syncNow(silent) {
         if (isSyncing) return { syncing: true };
         const pending = await getPending();
@@ -962,8 +983,16 @@
     window.addEventListener('online', () => {
         updateBar();
         setTimeout(() => {
-            syncNow(false);
+            refreshOnReconnect();
         }, 900);
+    });
+
+    // Tab/app dobara samne aaye aur net mojood ho to snapshot taaza karen
+    // (30s throttle andar mojood hai).
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && navigator.onLine) {
+            refreshOnReconnect();
+        }
     });
 
     window.addEventListener('offline', () => {
@@ -1065,6 +1094,7 @@
         getSnapshot,
         saveBootstrap,
         refreshBootstrap,
+        refreshOnReconnect,
         syncNow,
         updateBar,
         getLocalShopOrders,
