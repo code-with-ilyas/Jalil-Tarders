@@ -50,8 +50,12 @@ class Branch extends Model
             return $this->tenant ? $this->tenant->hasModule($module) : true;
         }
 
+        // Khali list ([]) bhi null ki tarah hai — Tenant wali legacy
+        // semantics: khali list ka matlab "sab ON" nahi, balke branch
+        // tenant ki setting follow karti hai. Sirf bhari hui explicit
+        // list hi branch-level faisla karti hai.
         $modules = $this->enabled_modules;
-        if (is_array($modules)) {
+        if (is_array($modules) && !empty($modules)) {
             return in_array($module, $modules, true);
         }
 
