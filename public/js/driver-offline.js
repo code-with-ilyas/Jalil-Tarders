@@ -646,7 +646,7 @@
         const ordersBadge = document.getElementById('drv-orders-sync-badge');
         if (ordersBadge) {
             const orderOps = pending.filter((op) => String(op.kind || '').indexOf('shop_order') === 0).length;
-            ordersBadge.textContent = orderOps > 0 ? ('⏳ ' + orderOps + ' sync baqi') : '';
+            ordersBadge.textContent = orderOps > 0 ? ('⏳ ' + orderOps + ' to sync') : '';
             ordersBadge.style.display = orderOps > 0 ? '' : 'none';
         }
 
@@ -668,38 +668,38 @@
             bg = '#0A2540';
             border = '#E11D2E';
             dotColor = '#E11D2E';
-            title = 'OFFLINE MODE';
+            title = 'You are offline — changes will sync automatically';
             sub = count > 0
-                ? `${count} bill/payment upload baqi`
-                : 'Bills phone me save hongi';
+                ? `${count} pending`
+                : 'Bills will be saved on this phone';
         } else if (sessionExpired) {
             bg = '#7C2D12';
             border = '#EA580C';
             dotColor = '#FACC15';
-            title = 'Login Zaroori Hai';
-            sub = `${count} offline item(s) mehfooz hain`;
+            title = 'Session expired — please log in again';
+            sub = `${count} offline item(s) saved on this device`;
         } else if (isSyncing) {
             bg = '#0A2540';
             border = '#00A651';
             dotColor = '#FACC15';
-            title = 'Uploading...';
-            sub = `${count} item(s) server par ja rahe hain`;
+            title = `Syncing… ${count} pending`;
+            sub = 'Sending records to the server';
         } else if (count > 0) {
             bg = '#0A2540';
             border = '#F59E0B';
             dotColor = '#F59E0B';
-            title = `${count} Pending Upload`;
-            sub = 'Net ON hai — Upload karein';
+            title = `${count} pending — Sync now`;
+            sub = 'You are online — sync now';
         } else if (canInstall) {
             bg = '#0A2540';
             border = '#00A651';
             dotColor = '#00A651';
             title = 'Jalil Traders Driver App';
-            sub = 'Offline use ke liye install karein';
+            sub = 'Install for offline use';
         }
 
         const actionBtn = sessionExpired
-            ? `<a href="/login" style="background:#ffffff;color:#0A2540;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:900;text-decoration:none;white-space:nowrap;">Login Karein</a>`
+            ? `<a href="/login" style="background:#ffffff;color:#0A2540;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:900;text-decoration:none;white-space:nowrap;">Log in</a>`
             : (online && count > 0 && !isSyncing)
                 ? `<button type="button" onclick="window.JTDriverOffline.syncNow(false)" style="background:#00A651;color:#fff;border:0;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:900;cursor:pointer;white-space:nowrap;">↑ Sync Now (${count})</button>`
                 : '';
