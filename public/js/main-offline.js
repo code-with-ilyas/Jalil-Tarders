@@ -153,7 +153,7 @@
         const ts = readTs('jt_main_last_sync');
         if (!ts) return '';
         const d = new Date(ts);
-        return 'Aakhri sync: ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+        return 'Last sync: ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
     }
 
     function notify(type, msg) {
@@ -933,52 +933,57 @@
         const online = navigator.onLine;
         const lastSync = lastSyncLabel();
 
+        // Saaf halat (online, sab sync, data tayyar): koi patti nahi —
+        // screen bilkul saaf aur professional rehti hai.
+        const clean = online && count === 0 && snapshotReady && !sessionExpired && !offlineDisabled && !isSyncing;
+        if (clean) {
+            bar.style.display = 'none';
+            bar.innerHTML = '';
+            document.documentElement.classList.remove('jt-mo-bar-on');
+            return;
+        }
+
         let bg = '#0A2540';
         let border = '#123A62';
         let dot = '#00A651';
-        let title = 'Offline tayyar hai';
-        let sub = 'Net band ho to bhi sale/payment ho sakegi' + (lastSync ? ' · ' + lastSync : '');
+        let title = 'Preparing offline data…';
+        let sub = 'Products and customers are being saved on this device';
         let action = '';
 
         if (sessionExpired) {
             bg = '#7F1D1D'; border = '#E11D2E'; dot = '#FACC15';
-            title = 'Session khatam — dobara login karen, data mehfooz hai';
-            sub = count > 0 ? count + ' record device mein mehfooz hain' : 'Login ke baad offline data sync ho jayega';
-            action = '<a href="/login" style="background:#fff;color:#7F1D1D;padding:6px 14px;border-radius:999px;font-size:11px;font-weight:900;text-decoration:none;white-space:nowrap;">Login karen</a>';
+            title = 'Session expired — please log in again. Your data is safe.';
+            sub = count > 0 ? count + ' record(s) saved on this device' : 'Offline data will sync after you log in';
+            action = '<a href="/login" style="background:#fff;color:#7F1D1D;padding:6px 14px;border-radius:999px;font-size:11px;font-weight:900;text-decoration:none;white-space:nowrap;">Log in</a>';
         } else if (offlineDisabled) {
             bg = '#334155'; border = '#64748B'; dot = '#94A3B8';
-            title = 'Offline mode band hai';
-            sub = count > 0 ? count + ' record device mein mehfooz hain — Admin se rabta karen' : 'Admin ne offline mode OFF kiya hua hai';
+            title = 'Offline mode is off';
+            sub = count > 0 ? count + ' record(s) saved on this device — please contact your admin' : 'Offline mode has been turned off by the admin';
         } else if (isSyncing) {
             bg = '#0A2540'; border = '#00A651'; dot = '#FACC15';
-            title = 'Sync ho raha hai...';
-            sub = count + ' record server par ja rahe hain';
+            title = 'Syncing… ' + count + ' pending';
+            sub = 'Sending records to the server';
         } else if (!online) {
             bg = '#B45309'; border = '#92400E'; dot = '#FDE68A';
-            title = 'OFFLINE MODE — kaam device mein save ho raha hai';
-            sub = (count > 0 ? count + ' record sync baqi hain' : 'Abhi koi pending record nahi') + (lastSync ? ' · ' + lastSync : '');
+            title = 'You are offline — changes will sync automatically';
+            sub = (count > 0 ? count + ' pending' : 'No pending changes') + (lastSync ? ' · ' + lastSync : '');
         } else if (count > 0) {
             bg = '#0A2540'; border = '#F59E0B'; dot = '#F59E0B';
-            title = count + ' record sync baqi hain';
+            title = count + ' pending — Sync now';
             sub = failed.length > 0
-                ? failed.length + ' record sync nahi hue: ' + String(failed[0].last_error || '').slice(0, 90)
-                : 'Net ON hai — abhi sync karen' + (lastSync ? ' · ' + lastSync : '');
-            action = '<button type="button" onclick="window.JTMainOffline.syncNow(false)" style="background:#00A651;color:#fff;border:0;padding:6px 14px;border-radius:999px;font-size:11px;font-weight:900;cursor:pointer;white-space:nowrap;">Abhi Sync karen (' + count + ')</button>';
-        } else if (!snapshotReady) {
-            bg = '#0A2540'; border = '#123A62'; dot = '#FACC15';
-            title = 'Offline data tayyar ho raha hai...';
-            sub = 'Products/customers device mein save ho rahe hain';
+                ? failed.length + ' record(s) could not sync: ' + String(failed[0].last_error || '').slice(0, 90)
+                : 'You are online — sync now' + (lastSync ? ' · ' + lastSync : '');
+            action = '<button type="button" onclick="window.JTMainOffline.syncNow(false)" style="background:#00A651;color:#fff;border:0;padding:6px 14px;border-radius:999px;font-size:11px;font-weight:900;cursor:pointer;white-space:nowrap;">Sync now (' + count + ')</button>';
         }
 
-        const slim = online && count === 0 && !sessionExpired && !offlineDisabled && !isSyncing && snapshotReady;
         bar.style.display = 'block';
         bar.innerHTML =
-            '<div style="background:' + bg + ';color:#fff;border-bottom:2px solid ' + border + ';padding:' + (slim ? '4px 14px' : '8px 14px') + ';display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:Figtree,sans-serif;">' +
+            '<div style="background:' + bg + ';color:#fff;border-bottom:2px solid ' + border + ';padding:6px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:Figtree,sans-serif;">' +
                 '<div style="display:flex;align-items:center;gap:8px;min-width:0;">' +
                     '<span style="width:9px;height:9px;border-radius:999px;background:' + dot + ';flex-shrink:0;display:inline-block;"></span>' +
                     '<div style="min-width:0;line-height:1.25;">' +
-                        '<div style="font-size:' + (slim ? '11px' : '12.5px') + ';font-weight:900;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(title) + '</div>' +
-                        (slim ? '' : '<div style="font-size:10.5px;color:#E2E8F0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(sub) + '</div>') +
+                        '<div style="font-size:12px;font-weight:900;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(title) + '</div>' +
+                        '<div style="font-size:10.5px;color:#E2E8F0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(sub) + '</div>' +
                     '</div>' +
                 '</div>' +
                 '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">' + action + '</div>' +
