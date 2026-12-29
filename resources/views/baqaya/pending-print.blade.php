@@ -147,8 +147,23 @@
     </div>
 </div>
 
+@php $baqayaUrl = route('baqaya.index', array_filter(['search' => $search])); @endphp
 <script>
     // Direct print: page khulte hi print dialog aye, new tab nahi.
+    // Print ho jaye ya cancel, us ke baad khud Baqaya Udhar page par wapas.
+    var baqayaUrl = @json($baqayaUrl);
+    var printDone = false;
+
+    function backToBaqaya() {
+        if (printDone) return;
+        printDone = true;
+        window.location.href = baqayaUrl;
+    }
+
+    window.addEventListener('afterprint', function () {
+        setTimeout(backToBaqaya, 300);
+    });
+
     window.addEventListener('load', function () {
         setTimeout(function () { window.print(); }, 350);
     });
