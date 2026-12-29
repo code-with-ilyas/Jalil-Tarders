@@ -1955,7 +1955,7 @@
 
             <!-- Customer — Barcode aur Products ke darmiyan, top par -->
             <div class="flex-1 top-customer-wrap flex items-center gap-2">
-                <select name="customer_id" id="customer_id" class="w-full searchable-select pos-nav-field" data-next="sale_type" aria-label="Customer">
+                <select name="customer_id" id="customer_id" class="w-full searchable-select pos-nav-field" data-next="product_select" aria-label="Customer">
                     <option value="">Walk-in Customer</option>
                     @foreach($customers as $customer)
                     <option value="{{ $customer->id }}" data-phone="{{ $customer->phone }}" data-email="{{ $customer->email }}" data-due="{{ max(0, (float) ($customer->sales_sum_due_amount ?? 0)) }}">{{ $customer->name }} ({{ $customer->type }})</option>
@@ -2545,15 +2545,38 @@
                 $('#customer_email').val(email || '');
             });
 
+            // Customer select hote hi cursor next field Products par jump kare
+            $('#customer_id').on('select2:select', function() {
+                setTimeout(focusProductsField, 50);
+            });
+
             $('.pos-nav-field').on('keydown', function(e) {
                 if (e.key === 'Enter') {
+                    // Dropdown khula ho to Enter value select karega,
+                    // select2:select se cursor khud next field par jayega.
+                    const s2 = $(this).data('select2');
+                    if (s2 && s2.isOpen()) return;
                     e.preventDefault();
-                    if (!$(this).hasClass('select2-hidden-accessible')) {
-                        const nextId = $(this).data('next');
-                        if (nextId === 'complete-btn') $('#complete-btn').focus();
-                        else focusField(nextId);
-                    }
+                    const nextId = $(this).data('next');
+                    if (nextId === 'complete-btn') $('#complete-btn').focus();
+                    else if (nextId === 'product_select') focusProductsField();
+                    else focusField(nextId);
                 }
+            });
+
+            // Select2 mein focus selection box par hota hai, hidden select par nahi —
+            // wahan Enter dabane par bhi cursor next field par jump kare.
+            $(document).on('keydown', '.select2-container', function(e) {
+                if (e.key !== 'Enter') return;
+                const field = $(this).prev('select.pos-nav-field');
+                if (!field.length) return;
+                const s2 = field.data('select2');
+                if (s2 && s2.isOpen()) return;
+                e.preventDefault();
+                const nextId = field.data('next');
+                if (nextId === 'complete-btn') $('#complete-btn').focus();
+                else if (nextId === 'product_select') focusProductsField();
+                else focusField(nextId);
             });
 
             document.addEventListener('keydown', function(e) {
@@ -2810,6 +2833,17 @@
                 if (el.hasClass('select2-hidden-accessible')) el.select2('open');
                 else el.focus();
             }
+        }
+
+        // Customer ke baad next field Products hai — desktop par
+        // Products dropdown khulega, mobile par Add Items par cursor jayega.
+        function focusProductsField() {
+            const mobileBtn = document.querySelector('.m-add-items-btn');
+            if (mobileBtn && mobileBtn.offsetParent !== null) {
+                mobileBtn.focus();
+                return;
+            }
+            focusField('product_select');
         }
 
         function quickPay(amount) {
@@ -3193,6 +3227,7 @@
                         if (document.getElementById('new_customer_email')) document.getElementById('new_customer_email').value = '';
                         document.getElementById('quick-add-customer').classList.add('hidden');
                         toastr.success('Customer added!');
+                        focusProductsField();
                     } else {
                         toastr.error(response.message || 'Error.');
                     }
@@ -3525,6 +3560,7 @@
             if (mLabel) mLabel.textContent = name || 'Walk-in Customer';
             if (mBal)   mBal.textContent = 'Rs. ' + fmt(due || 0);
             mCloseSheet('m-customer-sheet');
+            focusProductsField();
         }
         function mQuickAddCustomer() {
             const name = document.getElementById('m-new-cname').value.trim();

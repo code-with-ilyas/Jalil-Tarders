@@ -70,6 +70,16 @@ class PosQuantityPopupTest extends TestCase
             ->assertSee('class="qty-popup-input"', false)
             ->assertDontSee('id="qty-input" class="qty-input"', false)
             ->assertSee('width: 56px;', false)
-            ->assertSee('.qty-popup-input { flex: 1;', false);
+            ->assertSee('.qty-popup-input { flex: 1;', false)
+            // Customer select/Enter ke baad cursor next field Products par jump
+            ->assertSee('id="customer_id" class="w-full searchable-select pos-nav-field" data-next="product_select"', false)
+            ->assertDontSee('id="customer_id" class="w-full searchable-select pos-nav-field" data-next="sale_type"', false)
+            ->assertSee("$('#customer_id').on('select2:select', function() {", false)
+            ->assertSee('setTimeout(focusProductsField, 50);', false)
+            ->assertSee('function focusProductsField()', false)
+            ->assertSee("focusField('product_select');", false)
+            // Select2 selection box par Enter bhi next field par jump kare
+            ->assertSee("$(document).on('keydown', '.select2-container', function(e) {", false)
+            ->assertSee("const field = $(this).prev('select.pos-nav-field');", false);
     }
 }
