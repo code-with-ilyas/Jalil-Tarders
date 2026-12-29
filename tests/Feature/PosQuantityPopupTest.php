@@ -65,6 +65,11 @@ class PosQuantityPopupTest extends TestCase
             ->assertSee('function confirmQtyPopup(qty)', false)
             ->assertSee('addProductToCart(product.id, value)', false)
             // Esc / Cancel se popup band, item add nahi
-            ->assertSee('function closeQtyPopup()', false);
+            ->assertSee('function closeQtyPopup()', false)
+            // Cart quantity normal size, value saaf — popup style cart par nahi
+            ->assertSee('class="qty-popup-input"', false)
+            ->assertDontSee('id="qty-input" class="qty-input"', false)
+            ->assertSee('width: 56px;', false)
+            ->assertSee('.qty-popup-input { flex: 1;', false);
     }
 }

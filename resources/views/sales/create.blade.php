@@ -625,12 +625,18 @@
             transform: scale(.88);
         }
 
+        /* Cart quantity — normal compact size, value saaf center mein.
+           Popup wali quantity ka class alag hai (.qty-popup-input),
+           warna popup ki bari style cart par lag jati thi. */
         .qty-input {
-            width: 44px;
-            height: 24px;
+            width: 56px;
+            flex: 0 0 56px;
+            height: 26px;
+            padding: 0 2px;
             text-align: center;
             font-weight: 900;
-            font-size: 13px;
+            font-size: 14px;
+            line-height: 26px;
             border: 2px solid transparent;
             border-radius: 99px;
             background: transparent;
@@ -1159,7 +1165,7 @@
         .qty-num:hover, .qty-num.selected { background: #00A651; border-color: #00A651; color: #fff; }
         .qty-custom-label { text-align: left; color: #64748b; font-size: 14px; font-weight: 800; margin-bottom: 8px; }
         .qty-custom-row { display: flex; gap: 14px; }
-        .qty-input { flex: 1; min-width: 0; height: 58px; border: 3px solid #00A651; border-radius: 12px; padding: 0 16px; font-size: 24px; font-weight: 900; color: var(--navy); outline: none; }
+        .qty-popup-input { flex: 1; min-width: 0; height: 58px; border: 3px solid #00A651; border-radius: 12px; padding: 0 16px; font-size: 24px; font-weight: 900; color: var(--navy); outline: none; }
         .qty-add-btn { height: 58px; padding: 0 26px; border: 0; border-radius: 12px; background: var(--navy); color: #fff; font-size: 18px; font-weight: 900; cursor: pointer; white-space: nowrap; }
         .qty-cancel-btn { margin-top: 14px; background: none; border: 0; color: #E11D2E; font-size: 14px; font-weight: 900; cursor: pointer; }
         .qty-hint { color: #64748b; font-size: 13px; font-weight: 600; margin-top: 10px; }
@@ -2342,7 +2348,7 @@
             </div>
             <div class="qty-custom-label">Ya quantity khud likhen:</div>
             <div class="qty-custom-row">
-                <input type="number" id="qty-input" class="qty-input" min="0" step="any" value="1"
+                <input type="number" id="qty-input" class="qty-popup-input" min="0" step="any" value="1"
                        onkeydown="if(event.key==='Enter'){event.preventDefault();confirmQtyPopup();} if(event.key==='Escape'){event.preventDefault();closeQtyPopup();}"
                        oninput="paintQtySelection(this.value)">
                 <button type="button" class="qty-add-btn" onclick="confirmQtyPopup()">Add to Cart</button>
