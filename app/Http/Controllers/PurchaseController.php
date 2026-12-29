@@ -51,7 +51,7 @@ class PurchaseController extends Controller
         // Product one-time entry hai — purchase mein dropdown se select hoga,
         // save par stock Main Warehouse mein automatic plus ho jayega.
         $products = Product::where('is_active', true)->orderBy('name')
-            ->get(['id', 'name', 'sku', 'unit', 'cost_price']);
+            ->get(['id', 'name', 'sku', 'unit', 'wholesale_unit', 'unit_size', 'cost_price']);
 
         return view('purchases.create', compact('suppliers', 'selectedSupplierId', 'products'));
     }
@@ -76,6 +76,8 @@ class PurchaseController extends Controller
                 return back()->withInput()->with('error', 'Har item mein product dropdown se select karein.');
             }
         }
+
+        $this->validateItemUnits($request->items);
 
         $service = app(\App\Services\PurchaseService::class);
         $service->createPurchase([
@@ -114,7 +116,7 @@ class PurchaseController extends Controller
 
         $suppliers = Supplier::where('is_active', true)->orderBy('name')->get();
         $products = Product::where('is_active', true)->orderBy('name')
-            ->get(['id', 'name', 'sku', 'unit', 'cost_price']);
+            ->get(['id', 'name', 'sku', 'unit', 'wholesale_unit', 'unit_size', 'cost_price']);
 
         $purchase->load('items');
 
@@ -150,6 +152,8 @@ class PurchaseController extends Controller
             }
         }
 
+        $this->validateItemUnits($request->items);
+
         $newTotal = collect($request->items)->sum(fn ($i) => (float) $i['quantity'] * (float) $i['unit_price']);
         $alreadyPaid = (float) $purchase->payments()->sum('amount');
         if (round($newTotal, 2) < round($alreadyPaid, 2)) {
@@ -172,6 +176,43 @@ class PurchaseController extends Controller
         }
 
         return redirect()->route('purchases.index')->with('success', $message);
+    }
+
+    /**
+     * Server par unit lazmi product ke wholesale/retail unit se match kare —
+     * galat unit aye to purchase rukegi, chup chaap galat stock nahi banega.
+     * Pieces wali base unit mein decimal quantity bhi nahi chalegi
+     * (kg mein decimal chalega).
+     */
+    private function validateItemUnits(array $items): void
+    {
+        foreach ($items as $item) {
+            $product = !empty($item['product_id'])
+                ? Product::find((int) $item['product_id'])
+                : (!empty($item['product_name']) ? Product::findByPurchaseName($item['product_name']) : null);
+            if (!$product) {
+                continue;
+            }
+            $unit = mb_strtolower(trim((string) ($item['unit'] ?? '')));
+            $allowed = array_filter([
+                mb_strtolower(trim((string) $product->unit)),
+                mb_strtolower(trim((string) $product->wholesale_unit)),
+            ]);
+            if ($unit !== '' && !in_array($unit, $allowed, true)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'items' => 'Product ' . $product->name . ' ki unit galat hai — sirf '
+                        . implode(' ya ', $allowed) . ' select karein, taake stock sahi convert ho.',
+                ]);
+            }
+            if ($product->baseIsPieces()) {
+                $baseQty = $product->toBaseQuantity((float) $item['quantity'], $unit !== '' ? $unit : $product->wholesale_unit);
+                if (abs($baseQty - round($baseQty)) > 0.001) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'items' => 'Product ' . $product->name . ' pieces mein hai — decimal pieces nahi chalenge, poori quantity likhein.',
+                    ]);
+                }
+            }
+        }
     }
 
     public function destroy(Purchase $purchase)

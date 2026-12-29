@@ -79,7 +79,7 @@
                     </button>
                 </div>
 
-                <p class="px-5 py-2 text-xs font-semibold text-slate-500">Product dropdown se select karein — save karne par stock <span class="font-black text-[#0A2540]">Main Warehouse</span> mein automatic plus ho jayega, manual stock dalne ki zaroorat nahi.</p>
+                <p class="px-5 py-2 text-xs font-semibold text-slate-500">Product dropdown se select karein — save karne par stock <span class="font-black text-[#0A2540]">Main Warehouse</span> mein automatic plus ho jayega, manual stock dalne ki zaroorat nahi. Quantity <span class="font-black text-[#0A2540]">carton/wholesale unit</span> mein likhein — stock pieces/kg mein automatic convert ho kar plus hoga (masalan 10 carton x 12 = 120 pcs).</p>
                 <div class="overflow-x-auto">
                     <table class="w-full">
                         <thead>
@@ -87,8 +87,8 @@
                                 <th class="px-3 py-2.5 text-left text-[10px] font-black uppercase text-white w-10">#</th>
                                 <th class="px-3 py-2.5 text-left text-[10px] font-black uppercase text-white">Product *</th>
                                 <th class="px-3 py-2.5 text-left text-[10px] font-black uppercase text-white w-24">Qty *</th>
-                                <th class="px-3 py-2.5 text-left text-[10px] font-black uppercase text-white w-20">Unit</th>
-                                <th class="px-3 py-2.5 text-left text-[10px] font-black uppercase text-white w-28">Unit Price *</th>
+                                <th class="px-3 py-2.5 text-left text-[10px] font-black uppercase text-white w-40">Unit Select</th>
+                                <th class="px-3 py-2.5 text-left text-[10px] font-black uppercase text-white w-32">Price / Unit *</th>
                                 <th class="px-3 py-2.5 text-right text-[10px] font-black uppercase text-white w-28">Total</th>
                                 <th class="px-3 py-2.5 text-center text-[10px] font-black uppercase text-white w-12"></th>
                             </tr>
@@ -114,9 +114,11 @@
                                                class="w-full px-3 py-2 rounded-lg border-2 border-slate-200 focus:border-[#E11D2E] outline-none bg-slate-50 focus:bg-white font-bold text-sm text-right tabular-nums">
                                     </td>
                                     <td class="px-3 py-2">
-                                        <input type="text" :name="'items[' + index + '][unit]'" x-model="row.unit"
-                                               placeholder="kg"
-                                               class="w-full px-3 py-2 rounded-lg border-2 border-slate-200 focus:border-[#E11D2E] outline-none bg-slate-50 focus:bg-white font-medium text-sm">
+                                        <select :name="'items[' + index + '][unit]'" x-model="row.unit" @change="changeUnit(row)"
+                                                class="w-full px-3 py-2 rounded-lg border-2 border-slate-200 focus:border-[#E11D2E] outline-none bg-slate-50 focus:bg-white font-bold text-sm">
+                                            <option :value="row.wholesale_unit" x-text="'Wholesale (' + (row.wholesale_unit || 'carton') + ')'"></option>
+                                            <option :value="row.retail_unit" x-text="'Retail (' + (row.retail_unit || 'pcs') + ')'"></option>
+                                        </select>
                                     </td>
                                     <td class="px-3 py-2">
                                         <input type="number" step="0.01" min="0" :name="'items[' + index + '][unit_price]'" x-model.number="row.unit_price" @input="calcRow(row)" required
@@ -130,6 +132,9 @@
                                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path></svg>
                                         </button>
                                     </td>
+                                </tr>
+                                <tr x-show="row.product_id" class="bg-blue-50">
+                                    <td colspan="7" class="px-3 py-1.5 text-xs font-bold text-[#0A2540]" x-text="stockText(row)"></td>
                                 </tr>
                             </template>
                         </tbody>
@@ -190,7 +195,9 @@
                                 unit: item.unit || '',
                                 unit_price: parseFloat(item.unit_price) || 0,
                                 total: (parseFloat(item.quantity) || 0) * (parseFloat(item.unit_price) || 0),
+                                wholesale_unit: '', retail_unit: '', unit_size: 1, cost_price: 0,
                             });
+                            this.enrichRow(this.rows[this.rows.length - 1]);
                         });
                     } else {
                         this.addRow();
@@ -205,6 +212,7 @@
                         unit: '',
                         unit_price: 0,
                         total: 0,
+                        wholesale_unit: '', retail_unit: '', unit_size: 1, cost_price: 0,
                     });
                 },
                 removeRow(index) {
@@ -212,16 +220,43 @@
                         this.rows.splice(index, 1);
                     }
                 },
+                enrichRow(row) {
+                    const product = this.products.find(p => p.id === parseInt(row.product_id));
+                    if (product) {
+                        row.wholesale_unit = product.wholesale_unit || product.unit || '';
+                        row.retail_unit = product.unit || '';
+                        row.unit_size = product.unit_size || 1;
+                        row.cost_price = product.cost_price || 0;
+                        if (!row.unit) row.unit = row.wholesale_unit;
+                    }
+                },
                 selectProduct(row) {
                     const product = this.products.find(p => p.id === parseInt(row.product_id));
                     if (product) {
                         row.product_name = product.name;
-                        row.unit = product.wholesale_unit || product.unit || '';
-                        if (!row.unit_price && product.cost_price > 0) row.unit_price = Math.round(product.cost_price * (product.unit_size || 1) * 100) / 100;
+                        this.enrichRow(row);
+                        row.unit = row.wholesale_unit;
+                        if (product.cost_price > 0) row.unit_price = Math.round(product.cost_price * (product.unit_size || 1) * 100) / 100;
                         this.calcRow(row);
                     } else {
                         row.product_name = '';
                     }
+                },
+                changeUnit(row) {
+                    if (row.cost_price > 0) {
+                        const factor = (row.unit === row.wholesale_unit && row.wholesale_unit !== row.retail_unit) ? (row.unit_size || 1) : 1;
+                        row.unit_price = Math.round(row.cost_price * factor * 100) / 100;
+                    }
+                    this.calcRow(row);
+                },
+                stockText(row) {
+                    const qty = parseFloat(row.quantity) || 0;
+                    const isWholesale = row.unit === row.wholesale_unit && row.wholesale_unit !== row.retail_unit;
+                    const factor = isWholesale ? (row.unit_size || 1) : 1;
+                    const base = Math.round(qty * factor * 100) / 100;
+                    return this.fmt(qty) + ' ' + (row.unit || '') + (isWholesale ? ' x ' + this.fmt(row.unit_size || 1) : '')
+                        + ' = ' + this.fmt(base) + ' ' + (row.retail_unit || '') + ' stock Main Warehouse mein plus hoga'
+                        + ' · Price per ' + (row.unit || 'unit') + ' hai.';
                 },
                 calcRow(row) {
                     row.total = (parseFloat(row.quantity) || 0) * (parseFloat(row.unit_price) || 0);
