@@ -25,9 +25,11 @@ use Illuminate\Support\Facades\Schema;
 
 class BackupController extends Controller
 {
-    public function index()
+    public function index(\Illuminate\Http\Request $request)
     {
-        $backups = Backup::latest()->paginate(15);
+        $search = trim((string) $request->get('search', ''));
+        $backups = Backup::when($search !== '', fn ($q) => $q->where('file_name', 'LIKE', "%{$search}%"))
+            ->latest()->paginate(100)->withQueryString();
 
         $backups->getCollection()->transform(function (Backup $backup) {
             $path = storage_path('app/' . $backup->file_path);
@@ -62,7 +64,7 @@ class BackupController extends Controller
 
         $activityLogs = ActivityLog::whereDate('created_at', $backupDate)
             ->latest()
-            ->paginate(50);
+            ->paginate(100);
 
         $todayAddedItems = ActivityLog::whereDate('created_at', $backupDate)
             ->where('action', 'created')

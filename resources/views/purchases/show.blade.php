@@ -9,7 +9,7 @@
                 @can('view purchase returns')
                     <a href="{{ route('purchase-returns.create', ['purchase_id' => $purchase->id]) }}" class="px-4 py-2 bg-[#E11D2E] hover:bg-[#B80A1A] text-white rounded-lg font-bold text-sm transition">Return Items</a>
                 @endcan
-                @if($purchase->payments()->count() === 0 && $purchase->returns()->count() === 0)
+                @if($purchase->status !== 'paid' && (float) $purchase->due_amount > 0 && $purchase->returns()->count() === 0)
                     <a href="{{ route('purchases.edit', $purchase) }}" class="px-4 py-2 bg-[#0A2540] hover:bg-[#123A62] text-white rounded-lg font-bold text-sm transition">Edit</a>
                 @endif
                 <a href="{{ route('purchases.index') }}" class="px-4 py-2 bg-white border-2 border-slate-200 text-[#0A2540] hover:bg-gray-50 rounded-lg font-bold text-sm transition">Back</a>

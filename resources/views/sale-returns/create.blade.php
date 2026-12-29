@@ -38,7 +38,7 @@
             <form method="GET" action="{{ route('sale-returns.create') }}" class="flex flex-col sm:flex-row gap-3 sm:items-center">
                 <div class="flex-1 w-full">
                     <label class="block text-xs font-black text-[#0A2540] uppercase tracking-widest mb-1.5">Original Invoice Number</label>
-                    <input type="text" name="invoice_no" value="{{ $invoiceNo }}" placeholder="e.g. INV-..."
+                    <input type="text" name="invoice_no" value="{{ $invoiceNo }}" placeholder="e.g. INV-01"
                            class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-[#E11D2E] focus:ring-4 focus:ring-red-200 outline-none font-semibold text-sm transition bg-slate-50 focus:bg-white text-gray-900" required>
                 </div>
                 <button type="submit" class="w-full sm:w-auto sm:mt-5 bg-[#0A2540] hover:bg-[#123A62] text-white px-8 py-3 rounded-xl font-black text-sm transition-all duration-300 shadow-lg shadow-slate-300">
@@ -179,6 +179,17 @@
                     </button>
                 </div>
             </form>
+        @if(!empty($invoiceMatches) && $invoiceMatches->count())
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-lg p-4 mb-4">
+                <div class="font-black text-sm text-[#0A2540] mb-2">Matching invoices — select karein</div>
+                <div class="flex flex-wrap gap-2">
+                    @foreach($invoiceMatches as $match)
+                        <a href="{{ route('sale-returns.create', ['invoice_no' => $match->invoice_no]) }}" class="px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 font-mono text-xs font-bold text-[#0A2540] hover:bg-slate-100">{{ $match->invoice_no }} · {{ $match->customer->name ?? 'Walk-in' }} · Rs. {{ number_format($match->total_amount, 0) }}</a>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+
         @elseif($invoiceNo)
             <div class="bg-red-50 border-l-4 border-red-500 text-red-700 p-4 rounded-lg font-bold text-sm flex items-start gap-2">
                 <svg class="w-5 h-5 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

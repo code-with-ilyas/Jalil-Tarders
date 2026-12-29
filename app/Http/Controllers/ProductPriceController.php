@@ -11,7 +11,7 @@ class ProductPriceController extends Controller
     public function index()
     {
         // Saare products unki prices ke sath load karein
-        $products = Product::with('prices')->latest()->paginate(10);
+        $products = Product::with('prices')->latest()->paginate(100);
         return view('prices.index', compact('products'));
     }
 

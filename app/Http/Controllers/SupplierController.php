@@ -21,7 +21,7 @@ class SupplierController extends Controller
             });
         }
 
-        $suppliers = $query->latest()->paginate(20)->withQueryString();
+        $suppliers = $query->latest()->paginate(100)->withQueryString();
 
         // AJAX partial for live search
         if ($request->ajax() || $request->wantsJson() || $request->has('ajax')) {

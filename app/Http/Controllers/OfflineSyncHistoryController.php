@@ -27,6 +27,14 @@ class OfflineSyncHistoryController extends Controller
 
         $query = OfflineSyncLog::with('user')->latest();
 
+        $search = trim((string) $request->get('search', ''));
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('source', 'LIKE', "%{$search}%")
+                  ->orWhereHas('user', fn ($u) => $u->where('name', 'LIKE', "%{$search}%")->orWhere('email', 'LIKE', "%{$search}%"));
+            });
+        }
+
         if (!empty($filters['user_id'])) {
             $query->where('user_id', (int) $filters['user_id']);
         }
@@ -40,7 +48,7 @@ class OfflineSyncHistoryController extends Controller
             $query->whereDate('created_at', '<=', $filters['date_to']);
         }
 
-        $logs = $query->paginate(25)->withQueryString();
+        $logs = $query->paginate(100)->withQueryString();
 
         $devices = OfflineDevice::with('user')
             ->orderByDesc('last_seen_at')

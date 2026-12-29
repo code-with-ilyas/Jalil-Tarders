@@ -7,11 +7,13 @@ use Illuminate\Http\Request;
 
 class ExpenseController extends Controller
 {
-    public function index()
+    public function index(\Illuminate\Http\Request $request)
     {
-        $expenses = Expense::latest('expense_date')
+        $search = trim((string) $request->get('search', ''));
+        $expenses = Expense::when($search !== '', fn ($q) => $q->where(fn ($sub) => $sub->where('title', 'LIKE', "%{$search}%")->orWhere('category', 'LIKE', "%{$search}%")->orWhere('reference', 'LIKE', "%{$search}%")->orWhere('notes', 'LIKE', "%{$search}%")))
+            ->latest('expense_date')
             ->latest('id')
-            ->paginate(10);
+            ->paginate(100)->withQueryString();
 
         $totalExpenses = Expense::sum('amount');
 

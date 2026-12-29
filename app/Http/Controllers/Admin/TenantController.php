@@ -43,7 +43,7 @@ class TenantController extends Controller
             $query->where('mode', 'multiple');
         }
 
-        $tenants = $query->latest()->paginate(15)->withQueryString();
+        $tenants = $query->latest()->paginate(100)->withQueryString();
         $availableModules = Tenant::AVAILABLE_MODULES;
 
         $allTenants = Tenant::select(['id', 'is_active', 'mode', 'subscription_type', 'subscription_expires_at'])->get();

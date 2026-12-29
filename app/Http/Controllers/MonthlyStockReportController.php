@@ -28,7 +28,7 @@ class MonthlyStockReportController extends Controller
         }
 
         $reports = $query->latest('month')
-            ->paginate(12, ['*'], 'reports_page')
+            ->paginate(100, ['*'], 'reports_page')
             ->withQueryString();
 
         $currentMonth   = Carbon::now()->format('Y-m');

@@ -22,7 +22,7 @@ class SystemTaskSettingController extends Controller
 
     public function index()
     {
-        $tasks = SystemTaskSetting::orderBy('id')->paginate(15);
+        $tasks = SystemTaskSetting::orderBy('id')->paginate(100);
 
         return view('admin.system-task-settings.index', compact('tasks'));
     }

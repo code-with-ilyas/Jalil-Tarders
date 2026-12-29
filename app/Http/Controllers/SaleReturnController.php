@@ -77,7 +77,7 @@ class SaleReturnController extends Controller
             $query->whereDate('created_at', '<=', $request->to_date);
         }
 
-        $returns = $query->latest()->paginate(15)->withQueryString();
+        $returns = $query->latest()->paginate(100)->withQueryString();
 
         // ═══════════════════════════════════════════════════════════
         // AJAX REQUEST DETECTION (Live Search)
@@ -126,10 +126,33 @@ class SaleReturnController extends Controller
     {
         $user = auth()->user();
         $sale = null;
-        $invoiceNo = $request->get('invoice_no');
+        $invoiceNo = trim((string) $request->get('invoice_no', ''));
+        $invoiceMatches = collect();
 
-        if ($invoiceNo) {
-            $sale = Sale::with(['items.product', 'customer'])->where('invoice_no', $invoiceNo)->first();
+        if ($invoiceNo !== '') {
+            // INV-01 pattern: "1", "INV-1", "inv-01" sab INV-01 ban jate hain
+            $normalized = strtoupper($invoiceNo);
+            if (preg_match('/^(?:INV-?)?(\d+)$/', $normalized, $m)) {
+                $normalized = 'INV-' . str_pad($m[1], 2, '0', STR_PAD_LEFT);
+            }
+            $sale = Sale::with(['items.product', 'customer'])
+                ->where(function ($q) use ($normalized, $invoiceNo) {
+                    $q->where('invoice_no', $normalized)->orWhere('invoice_no', $invoiceNo);
+                })
+                ->first();
+
+            if (!$sale) {
+                // Partial search: INV-0 likhne par milti-julti invoices list
+                $invoiceMatches = Sale::with('customer')
+                    ->when($user->hasRole('Driver'), fn ($q) => $q->where('driver_id', $user->id))
+                    ->where('invoice_no', 'LIKE', '%' . $invoiceNo . '%')
+                    ->latest()->take(12)
+                    ->get(['id', 'invoice_no', 'customer_id', 'total_amount', 'created_at']);
+                if ($invoiceMatches->count() === 1) {
+                    $sale = Sale::with(['items.product', 'customer'])->find($invoiceMatches->first()->id);
+                    $invoiceMatches = collect();
+                }
+            }
 
             // 🛡️ Driver can only return their own sales
             if ($sale && $user->hasRole('Driver')) {
@@ -161,7 +184,7 @@ class SaleReturnController extends Controller
             ->take(12)
             ->get(['id', 'invoice_no', 'customer_id', 'total_amount', 'created_at']);
 
-        return view('sale-returns.create', compact('sale', 'invoiceNo', 'recentSales'));
+        return view('sale-returns.create', compact('sale', 'invoiceNo', 'recentSales', 'invoiceMatches'));
     }
 
     // 3. Store the return

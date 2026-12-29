@@ -13,14 +13,15 @@ class DriverMonitorController extends Controller
     /**
      * List all drivers with today's snapshot.
      */
-    public function index()
+    public function index(\Illuminate\Http\Request $request)
     {
         $auth = auth()->user();
         $drivers = User::role('Driver')
             ->when(!$auth->isSuperAdmin(), fn ($q) => $q->where('tenant_id', $auth->tenant_id))
             ->with(['vehicle.location'])
+            ->when(trim((string) $request->get('search', '')) !== '', fn ($q) => $q->where(fn ($sub) => $sub->where('name', 'LIKE', '%' . trim((string) $request->get('search', '')) . '%')->orWhere('email', 'LIKE', '%' . trim((string) $request->get('search', '')) . '%')->orWhere('phone', 'LIKE', '%' . trim((string) $request->get('search', '')) . '%')))
             ->orderBy('name')
-            ->paginate(12);
+            ->paginate(100)->withQueryString();
 
         $driverStats = $drivers->getCollection()->map(function ($driver) {
             $vehicle    = $driver->vehicle;

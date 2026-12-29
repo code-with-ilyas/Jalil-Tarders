@@ -49,13 +49,13 @@ class SaleController extends Controller
         $dueSales = (clone $baseQuery)
             ->where('due_amount', '>', 0)
             ->latest()
-            ->paginate(15, ['*'], 'due_page')
+            ->paginate(100, ['*'], 'due_page')
             ->withQueryString();
 
         $clearedSales = (clone $baseQuery)
             ->where('due_amount', '<=', 0)
             ->latest()
-            ->paginate(15, ['*'], 'cleared_page')
+            ->paginate(100, ['*'], 'cleared_page')
             ->withQueryString();
 
         // Keep $sales alias for backward compatibility
@@ -112,7 +112,13 @@ class SaleController extends Controller
             ];
         });
 
-        $nextInvoicePreview = 'INV-' . ((Sale::max('id') ?? 0) + 1);
+        $maxInvoice = 0;
+        foreach (Sale::withoutGlobalScopes()->where('invoice_no', 'LIKE', 'INV-%')->pluck('invoice_no') as $existingInvoice) {
+            if (preg_match('/^INV-(\d+)$/', (string) $existingInvoice, $m)) {
+                $maxInvoice = max($maxInvoice, (int) $m[1]);
+            }
+        }
+        $nextInvoicePreview = 'INV-' . str_pad((string) ($maxInvoice + 1), 2, '0', STR_PAD_LEFT);
 
         return view('sales.create', compact('customers', 'locations', 'products', 'productsData', 'nextInvoicePreview'));
     }

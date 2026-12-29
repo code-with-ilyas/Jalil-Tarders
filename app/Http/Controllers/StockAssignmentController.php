@@ -15,11 +15,13 @@ use Illuminate\Validation\ValidationException;
 
 class StockAssignmentController extends Controller
 {
-    public function index()
+    public function index(\Illuminate\Http\Request $request)
     {
+        $search = trim((string) $request->get('search', ''));
         $assignments = StockAssignment::with(['fromLocation', 'toLocation', 'vehicle', 'items'])
+            ->when($search !== '', fn ($q) => $q->where(fn ($sub) => $sub->where('assignment_no', 'LIKE', "%{$search}%")->orWhere('status', 'LIKE', "%{$search}%")->orWhere('notes', 'LIKE', "%{$search}%")))
             ->latest()
-            ->paginate(15);
+            ->paginate(100)->withQueryString();
 
         return view('stock-assignments.index', compact('assignments'));
     }

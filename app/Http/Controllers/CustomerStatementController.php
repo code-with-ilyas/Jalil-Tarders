@@ -23,7 +23,7 @@ class CustomerStatementController extends Controller
         $statements = $customer->statements()
             ->with('generatedBy')
             ->latest()
-            ->paginate(15);
+            ->paginate(100);
 
         $currentDue = (float) $customer->sales()->sum('due_amount');
 

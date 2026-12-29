@@ -9,13 +9,16 @@ use Illuminate\Validation\Rule;
 
 class BranchController extends Controller
 {
-    public function index()
+    public function index(\Illuminate\Http\Request $request)
     {
         $tenant = auth()->user()->tenant;
         if (!$tenant) {
             return redirect()->route('admin.tenants.index');
         }
-        $branches = $tenant->branches()->latest()->paginate(15);
+        $search = trim((string) $request->get('search', ''));
+        $branches = $tenant->branches()
+            ->when($search !== '', fn ($q) => $q->where(fn ($sub) => $sub->where('name', 'LIKE', "%{$search}%")->orWhere('code', 'LIKE', "%{$search}%")->orWhere('phone', 'LIKE', "%{$search}%")->orWhere('address', 'LIKE', "%{$search}%")))
+            ->latest()->paginate(100)->withQueryString();
 
         return view('branches.index', compact('tenant', 'branches'));
     }

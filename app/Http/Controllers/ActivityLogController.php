@@ -44,7 +44,7 @@ class ActivityLogController extends Controller
             });
         }
 
-        $logs = $query->paginate(20)->withQueryString();
+        $logs = $query->paginate(100)->withQueryString();
 
         $auth = auth()->user();
         $causers = User::where('is_active', true)

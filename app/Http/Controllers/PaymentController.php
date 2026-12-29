@@ -245,7 +245,7 @@ class PaymentController extends Controller
         ->withSum('sales', 'paid_amount')
         ->withSum('sales', 'due_amount')
         ->orderByDesc('sales_sum_due_amount')
-        ->paginate(10, ['*'], 'due_acc_page')
+        ->paginate(100, ['*'], 'due_acc_page')
         ->withQueryString();
 
     $clearedAccounts = Customer::has('sales')
@@ -253,7 +253,7 @@ class PaymentController extends Controller
         ->withSum('sales', 'total_amount')
         ->withSum('sales', 'paid_amount')
         ->latest()
-        ->paginate(10, ['*'], 'cleared_acc_page')
+        ->paginate(100, ['*'], 'cleared_acc_page')
         ->withQueryString();
 
     return view('payments.index', compact(
