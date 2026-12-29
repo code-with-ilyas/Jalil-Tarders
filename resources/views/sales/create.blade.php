@@ -1149,6 +1149,30 @@
             padding: 8px 20px 18px;
         }
 
+        /* Quantity popup — Picture 2 */
+        .qty-modal { width: 640px; border: 3px solid #00A651; border-radius: 24px; padding: 28px 34px 22px; text-align: center; }
+        .qty-modal h2 { color: var(--navy); font-size: 32px; font-weight: 900; margin: 0; }
+        .qty-product-name { color: #00A651; font-size: 24px; font-weight: 900; margin-top: 6px; }
+        .qty-product-info { color: #64748b; font-size: 14px; font-weight: 700; margin-top: 2px; }
+        .qty-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin: 22px 0 20px; }
+        .qty-num { height: 64px; border-radius: 14px; border: 2px solid #dbe4ef; background: #eef3f8; color: var(--navy); font-size: 26px; font-weight: 900; cursor: pointer; transition: all .12s; }
+        .qty-num:hover, .qty-num.selected { background: #00A651; border-color: #00A651; color: #fff; }
+        .qty-custom-label { text-align: left; color: #64748b; font-size: 14px; font-weight: 800; margin-bottom: 8px; }
+        .qty-custom-row { display: flex; gap: 14px; }
+        .qty-input { flex: 1; min-width: 0; height: 58px; border: 3px solid #00A651; border-radius: 12px; padding: 0 16px; font-size: 24px; font-weight: 900; color: var(--navy); outline: none; }
+        .qty-add-btn { height: 58px; padding: 0 26px; border: 0; border-radius: 12px; background: var(--navy); color: #fff; font-size: 18px; font-weight: 900; cursor: pointer; white-space: nowrap; }
+        .qty-cancel-btn { margin-top: 14px; background: none; border: 0; color: #E11D2E; font-size: 14px; font-weight: 900; cursor: pointer; }
+        .qty-hint { color: #64748b; font-size: 13px; font-weight: 600; margin-top: 10px; }
+        @media (max-width: 640px) {
+            .qty-modal { padding: 20px 16px 16px; }
+            .qty-modal h2 { font-size: 24px; }
+            .qty-product-name { font-size: 19px; }
+            .qty-grid { gap: 8px; }
+            .qty-num { height: 50px; font-size: 20px; }
+            .qty-custom-row { flex-direction: column; }
+            .qty-add-btn { width: 100%; }
+        }
+
         .sc-row {
             display: flex;
             justify-content: space-between;
@@ -2305,6 +2329,29 @@
         <div id="voice-live-text" class="text-sm font-bold text-white truncate">e.g. "2 Coke, 1 Pepsi"</div>
     </div>
 
+    {{-- QUANTITY POPUP — Picture 2: product select hote hi quantity poochhega --}}
+    <div class="modal-back" id="qty-popup" onclick="if(event.target===this) closeQtyPopup();">
+        <div class="modal qty-modal" role="dialog" aria-modal="true" aria-labelledby="qty-popup-title">
+            <h2 id="qty-popup-title">Quantity kitni hai?</h2>
+            <div class="qty-product-name" id="qty-product-name"></div>
+            <div class="qty-product-info" id="qty-product-info"></div>
+            <div class="qty-grid" id="qty-grid">
+                @for($i = 1; $i <= 10; $i++)
+                <button type="button" class="qty-num" data-qty="{{ $i }}" onclick="confirmQtyPopup({{ $i }})">{{ $i }}</button>
+                @endfor
+            </div>
+            <div class="qty-custom-label">Ya quantity khud likhen:</div>
+            <div class="qty-custom-row">
+                <input type="number" id="qty-input" class="qty-input" min="0" step="any" value="1"
+                       onkeydown="if(event.key==='Enter'){event.preventDefault();confirmQtyPopup();} if(event.key==='Escape'){event.preventDefault();closeQtyPopup();}"
+                       oninput="paintQtySelection(this.value)">
+                <button type="button" class="qty-add-btn" onclick="confirmQtyPopup()">Add to Cart</button>
+            </div>
+            <button type="button" class="qty-cancel-btn" onclick="closeQtyPopup()">Cancel</button>
+            <div class="qty-hint">Number click karen ya likh kar Enter dabayen</div>
+        </div>
+    </div>
+
     {{-- VOICE CONFIRMATION MODAL --}}
     <div class="modal-back" id="voice-modal" onclick="if(event.target===this) cancelVoiceAdd();">
         <div class="modal" role="dialog">
@@ -2470,10 +2517,8 @@
             $('#product_select').on('select2:select', function(e) {
                 const productId = e.params.data.id;
                 if (!productId) return;
-                const ok = addProductToCart(productId, 1);
-                if (!ok) toastr.error('Not enough stock!');
                 $(this).val(null).trigger('change');
-                $('#barcode_input').focus();
+                openQtyPopup(productId);
             });
 
             $('#sale_type').on('change', function() {
@@ -2511,6 +2556,12 @@
                 const form = document.getElementById('sale-form');
                 const modalOpen = document.getElementById('shortcuts-modal').classList.contains('open');
                 const voiceModalOpen = document.getElementById('voice-modal').classList.contains('open');
+                const qtyPopupOpen = document.getElementById('qty-popup').classList.contains('open');
+
+                if (e.key === 'Escape' && qtyPopupOpen) {
+                    closeQtyPopup();
+                    return;
+                }
 
                 if (e.key === 'Escape' && modalOpen) {
                     closeShortcuts();
@@ -2521,7 +2572,7 @@
                     return;
                 }
 
-                if (!isTyping && !e.ctrlKey && !e.metaKey && !e.altKey && !voiceModalOpen) {
+                if (!isTyping && !e.ctrlKey && !e.metaKey && !e.altKey && !voiceModalOpen && !qtyPopupOpen) {
                     if (e.key.toLowerCase() === 'c') {
                         e.preventDefault();
                         form.requestSubmit(document.getElementById('complete-btn'));
@@ -2544,7 +2595,7 @@
                     e.preventDefault();
                     $('#product_select').select2('open');
                 }
-                if (e.key === 'Escape' && !document.querySelector('.select2-container--open') && !voiceModalOpen) {
+                if (e.key === 'Escape' && !document.querySelector('.select2-container--open') && !voiceModalOpen && !qtyPopupOpen) {
                     if (cart.length === 0 || confirm('Leave this sale? Items in the cart will be lost.')) {
                         allowLeave = true;
                         window.location.href = "{{ route('sales.index') }}";
@@ -2800,6 +2851,54 @@
             if (qty <= 0) return `<span class="stock-badge stock-zero">Out of stock</span>`;
             if (qty <= 5) return `<span class="stock-badge stock-low">Low: ${label}</span>`;
             return `<span class="stock-badge stock-ok">In stock: ${label}</span>`;
+        }
+
+        // Quantity popup (Picture 2) — sirf product select par khulta hai.
+        let qtyPopupProductId = null;
+        function paintQtySelection(value) {
+            document.querySelectorAll('#qty-grid .qty-num').forEach(btn => {
+                btn.classList.toggle('selected', parseFloat(btn.dataset.qty) === parseFloat(value));
+            });
+        }
+        function openQtyPopup(productId) {
+            const product = productsData.find(p => p.id == productId);
+            if (!product) return;
+            if (!document.getElementById('location_id').value) { toastr.error('Select location first.'); return; }
+            const available = getCurrentStock(product);
+            if (available <= 0) { toastr.error(`"${product.name}" out of stock.`); $('#barcode_input').focus(); return; }
+            qtyPopupProductId = product.id;
+            document.getElementById('qty-product-name').textContent = product.name;
+            document.getElementById('qty-product-info').textContent =
+                `Wholesale: ${product.wholesale_unit || product.unit} · Retail: ${product.unit} · Stock: ${fmtQty(available)} ${product.unit}`;
+            const input = document.getElementById('qty-input');
+            input.value = 1;
+            paintQtySelection(1);
+            document.getElementById('qty-popup').classList.add('open');
+            setTimeout(() => { input.focus(); input.select(); }, 50);
+        }
+        function closeQtyPopup() {
+            qtyPopupProductId = null;
+            document.getElementById('qty-popup').classList.remove('open');
+            $('#barcode_input').focus();
+        }
+        function confirmQtyPopup(qty) {
+            if (!qtyPopupProductId) return;
+            const product = productsData.find(p => p.id == qtyPopupProductId);
+            const value = qty !== undefined ? qty : parseFloat(document.getElementById('qty-input').value);
+            if (!product || isNaN(value) || value <= 0) { toastr.error('Quantity sahi likhen.'); return; }
+            // Pieces/carton decimal nahi, kg jaisi unit mein decimal chalega.
+            const saleType = document.getElementById('sale_type').value;
+            const unit = String(saleType === 'retail' ? product.unit : (product.wholesale_unit || product.unit)).toLowerCase();
+            const decimalUnits = ['kg', 'g', 'gram', 'grams', 'litre', 'liter', 'litres', 'liters', 'l', 'ml'];
+            if (!decimalUnits.includes(unit) && !Number.isInteger(value)) {
+                toastr.error(`Quantity poori ${unit} mein likhen, decimal nahi chalega.`);
+                return;
+            }
+            if (addProductToCart(product.id, value)) {
+                toastr.success(`${product.name} added!`);
+                closeQtyPopup();
+            }
+            // Stock kam ho to popup khula rahega taake quantity theek kar saken.
         }
 
         function processBarcodeScan(barcode) {
@@ -3470,7 +3569,7 @@
                         <div class="text-sm font-extrabold text-[#0A2540] truncate">${esc(p.name)}</div>
                         <div class="text-[11px] font-semibold text-slate-500">Rate: Rs. ${fmt(price)} / ${esc(unit)} · Stock: <strong style="color:${avail > 0 ? '#00A651' : '#E11D2E'}">${avail} ${esc(p.unit)}${(parseFloat(p.unit_size) || 1) > 1 ? ' (' + Math.floor(avail / (parseFloat(p.unit_size) || 1)) + ' ' + esc(p.wholesale_unit) + ')' : ''}</strong></div>
                     </div>
-                    <button type="button" onclick="if(addProductToCart(${p.id}, 1)) { toastr.success('Added'); }"
+                    <button type="button" onclick="mCloseSheet('m-item-sheet'); openQtyPopup(${p.id});"
                             ${avail <= 0 ? 'disabled' : ''}
                             class="px-3 py-1.5 rounded-lg text-xs font-black shrink-0 ${avail > 0 ? 'bg-[#0A2540] text-white' : 'bg-slate-200 text-slate-400'}">
                         + Add
