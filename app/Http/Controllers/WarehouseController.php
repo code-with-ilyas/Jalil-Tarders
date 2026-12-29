@@ -15,16 +15,28 @@ class WarehouseController extends Controller
         $warehouses = Warehouse::with('location')
             ->when($search !== '', fn ($q) => $q->where(fn ($sub) => $sub->where('name', 'LIKE', "%{$search}%")->orWhere('address', 'LIKE', "%{$search}%")->orWhere('phone', 'LIKE', "%{$search}%")))
             ->latest()->paginate(100)->withQueryString();
-        return view('warehouses.index', compact('warehouses'));
+        $warehouseExists = Warehouse::exists();
+        return view('warehouses.index', compact('warehouses', 'warehouseExists'));
     }
 
     public function create()
     {
+        // Sirf Main Warehouse — ek warehouse ho to doosra add band hai
+        if (Warehouse::exists()) {
+            return redirect()->route('warehouses.index')
+                ->with('error', 'Sirf Main Warehouse hai — doosra warehouse add nahi ho sakta.');
+        }
         return view('warehouses.create');
     }
 
     public function store(Request $request)
     {
+        // Sirf Main Warehouse — ek warehouse ho to doosra add band hai
+        if (Warehouse::exists()) {
+            return redirect()->route('warehouses.index')
+                ->with('error', 'Sirf Main Warehouse hai — doosra warehouse add nahi ho sakta.');
+        }
+
         $request->validate([
             'name' => 'required|string|max:255',
             'address' => 'nullable|string|max:255',

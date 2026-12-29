@@ -143,6 +143,10 @@
             position: relative;
         }
 
+        /* Customer top bar mein — Barcode aur Products ke darmiyan */
+        .top-customer-wrap { min-width: 0; }
+        .top-customer-wrap .select2-container { width: 100% !important; }
+
         .search-wrap>svg {
             position: absolute;
             left: 14px;
@@ -1781,7 +1785,7 @@
             <div class="bg-white p-3.5 space-y-3.5">
                 <div class="flex items-center justify-between text-xs">
                     <button type="button" onclick="mOpenSheet('m-settings-sheet')" class="px-2.5 py-1 rounded-full bg-slate-100 text-[#0A2540] font-bold">
-                        <span id="m-meta-chip">Retail · {{ $locations->first()?->name ?? 'Location' }}</span> ▾
+                        <span id="m-meta-chip">Retail · {{ $mainLocation?->name ?? 'Main Warehouse' }}</span> ▾
                     </button>
                     <div id="m-party-bal-wrap" class="font-extrabold text-[#0A2540]">
                         Party Balance: <span id="m-party-bal" class="text-[#E11D2E]">Rs. 0.00</span>
@@ -1919,6 +1923,17 @@
                 <span class="kbd">F1</span>
             </div>
 
+            <!-- Customer — Barcode aur Products ke darmiyan, top par -->
+            <div class="flex-1 top-customer-wrap flex items-center gap-2">
+                <select name="customer_id" id="customer_id" class="w-full searchable-select pos-nav-field" data-next="sale_type" aria-label="Customer">
+                    <option value="">Walk-in Customer</option>
+                    @foreach($customers as $customer)
+                    <option value="{{ $customer->id }}" data-phone="{{ $customer->phone }}" data-email="{{ $customer->email }}" data-due="{{ max(0, (float) ($customer->sales_sum_due_amount ?? 0)) }}">{{ $customer->name }} ({{ $customer->type }})</option>
+                    @endforeach
+                </select>
+                <button type="button" onclick="document.getElementById('quick-add-customer').classList.toggle('hidden')" class="plus-btn" title="Quick Add Customer">+</button>
+            </div>
+
             <!-- Search -->
             <div class="flex-1 search-wrap">
                 <select id="product_select" class="w-full searchable-select">
@@ -2020,15 +2035,7 @@
                     <div class="side-section">
                         <div class="side-title">Customer</div>
 
-                        <div class="flex gap-2">
-                            <select name="customer_id" id="customer_id" class="w-full searchable-select pos-nav-field" data-next="sale_type">
-                                <option value="">Walk-in Customer</option>
-                                @foreach($customers as $customer)
-                                <option value="{{ $customer->id }}" data-phone="{{ $customer->phone }}" data-email="{{ $customer->email }}" data-due="{{ max(0, (float) ($customer->sales_sum_due_amount ?? 0)) }}">{{ $customer->name }} ({{ $customer->type }})</option>
-                                @endforeach
-                            </select>
-                            <button type="button" onclick="document.getElementById('quick-add-customer').classList.toggle('hidden')" class="plus-btn" title="Quick Add Customer">+</button>
-                        </div>
+                        {{-- Customer select top bar mein hai — Barcode aur Products ke darmiyan --}}
 
                         {{-- Quick Add Customer --}}
                         <div id="quick-add-customer" class="hidden qa-panel">
@@ -2065,18 +2072,16 @@
                         <div class="side-grid">
                             <div>
                                 <label class="f-label">Type</label>
-                                <select name="type" id="sale_type" required class="w-full searchable-select pos-nav-field" data-next="location_id">
+                                <select name="type" id="sale_type" required class="w-full searchable-select pos-nav-field" data-next="discount">
                                     <option value="retail">Retail</option>
                                     <option value="wholesale">Wholesale</option>
                                 </select>
                             </div>
                             <div>
-                                <label class="f-label">Location</label>
-                                <select name="location_id" id="location_id" required class="w-full searchable-select pos-nav-field" data-next="discount">
-                                    @foreach($locations as $location)
-                                    <option value="{{ $location->id }}">{{ $location->name }}</option>
-                                    @endforeach
-                                </select>
+                                <label class="f-label">Main Warehouse</label>
+                                {{-- Sirf Main Warehouse — default/fix, change nahi hogi --}}
+                                <input type="hidden" name="location_id" id="location_id" value="{{ $mainLocation?->id }}" data-name="{{ $mainLocation?->name ?? 'Main Warehouse' }}">
+                                <div class="f-input" style="color:#111827;background:#f1f5f9;">{{ $mainLocation?->name ?? 'Main Warehouse nahi mila' }}</div>
                             </div>
                         </div>
                     </div>
@@ -2225,12 +2230,8 @@
                 <button type="button" onclick="mCloseSheet('m-settings-sheet')" class="w-8 h-8 rounded-full bg-slate-100 font-black">✕</button>
             </div>
             <div>
-                <label class="f-label">Warehouse / Location</label>
-                <select id="m-location-sel" onchange="document.getElementById('location_id').value=this.value; $('#location_id').trigger('change'); mSyncMeta();" class="f-input">
-                    @foreach($locations as $location)
-                        <option value="{{ $location->id }}">{{ $location->name }}</option>
-                    @endforeach
-                </select>
+                <label class="f-label">Main Warehouse</label>
+                <div class="f-input" style="background:#f1f5f9;">{{ $mainLocation?->name ?? 'Main Warehouse nahi mila' }}</div>
             </div>
             <div>
                 <label class="f-label">Sale Type (Price Mode)</label>
@@ -3296,12 +3297,10 @@
             const stEl  = document.getElementById('sale_type');
             const chip  = document.getElementById('m-meta-chip');
             if (!chip || !locEl || !stEl) return;
-            const locTxt = locEl.options[locEl.selectedIndex]?.text || 'Location';
+            const locTxt = locEl.dataset?.name || locEl.options?.[locEl.selectedIndex]?.text || 'Main Warehouse';
             const stTxt  = stEl.value === 'wholesale' ? 'Wholesale' : 'Retail';
             chip.textContent = `${stTxt} · ${locTxt}`;
-            const mLoc = document.getElementById('m-location-sel');
             const mSt  = document.getElementById('m-saletype-sel');
-            if (mLoc) mLoc.value = locEl.value;
             if (mSt)  mSt.value = stEl.value;
         }
         function mSetPayMode(mode) {
