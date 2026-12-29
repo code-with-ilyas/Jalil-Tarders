@@ -48,9 +48,7 @@
                     <td class="px-4 py-3 text-right">
                         <div class="flex items-center justify-end gap-1">
                             <a href="{{ route('purchases.show', $p) }}" class="inline-flex items-center bg-blue-50 text-[#0A2540] border border-slate-200 hover:bg-[#123A62] hover:text-white px-2.5 py-1 rounded-lg font-black text-[10px] transition">View</a>
-                            @if($p->payments()->count() === 0)
-                                <a href="{{ route('purchases.edit', $p) }}" class="inline-flex items-center bg-[#0A2540] text-white hover:bg-[#123A62] px-2.5 py-1 rounded-lg font-black text-[10px] transition">Edit</a>
-                            @endif
+                            <a href="{{ route('purchases.edit', $p) }}" class="inline-flex items-center bg-[#0A2540] text-white hover:bg-[#123A62] px-2.5 py-1 rounded-lg font-black text-[10px] transition">Edit</a>
                         </div>
                     </td>
                 </tr>
