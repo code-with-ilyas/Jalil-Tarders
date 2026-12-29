@@ -24,6 +24,7 @@ class Purchase extends Model
         'paid_amount',
         'due_amount',
         'status',
+        'stock_applied',
         'notes',
         'created_by',
         'client_ref', // Offline sync idempotency key (online purchase par null)
@@ -34,6 +35,7 @@ class Purchase extends Model
         'total_amount'  => 'decimal:2',
         'paid_amount'   => 'decimal:2',
         'due_amount'    => 'decimal:2',
+        'stock_applied' => 'boolean',
     ];
 
     public function supplier(): BelongsTo

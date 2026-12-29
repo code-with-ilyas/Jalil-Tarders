@@ -12,6 +12,7 @@ class PurchaseItem extends Model
 
     protected $fillable = [
         'purchase_id',
+        'product_id',
         'product_name',
         'quantity',
         'unit',
@@ -28,6 +29,11 @@ class PurchaseItem extends Model
     public function purchase(): BelongsTo
     {
         return $this->belongsTo(Purchase::class);
+    }
+
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(Product::class);
     }
 
     // Auto-calc line total when saving
