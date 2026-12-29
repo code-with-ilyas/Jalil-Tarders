@@ -40,9 +40,12 @@ class RoleController extends Controller
         }
     }
 
-    public function index()
+    public function index(Request $request)
     {
-        $roles = $this->visibleRolesQuery()->withCount('permissions')->latest()->paginate(15);
+        $search = trim((string) $request->get('search', ''));
+        $roles = $this->visibleRolesQuery()
+            ->when($search !== '', fn ($q) => $q->where('name', 'LIKE', "%{$search}%"))
+            ->withCount('permissions')->latest()->paginate(100)->withQueryString();
         return view('roles.index', compact('roles'));
     }
 

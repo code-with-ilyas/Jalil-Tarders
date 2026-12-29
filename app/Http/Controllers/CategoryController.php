@@ -52,7 +52,7 @@ class CategoryController extends Controller
         }
 
         $categories = $query->orderBy('name')
-            ->paginate(15)
+            ->paginate(100)
             ->appends($request->except('ajax'));
 
         $productCounts = Product::whereNotNull('category')

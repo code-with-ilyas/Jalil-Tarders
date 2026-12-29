@@ -22,7 +22,7 @@ class ShopOrderController extends Controller
     {
         $status  = $request->input('status', 'all');
         $filters = [
-            'q'         => trim((string) $request->input('q', '')),
+            'q'         => trim((string) $request->input('search', $request->input('q', ''))),
             'driver_id' => $request->input('driver_id'),
             'date'      => $request->input('date', 'all'), // today|yesterday|week|all
         ];
@@ -54,7 +54,7 @@ class ShopOrderController extends Controller
             });
         }
 
-        $orders = $query->paginate(25)->withQueryString();
+        $orders = $query->paginate(100)->withQueryString();
 
         $summary = [
             'pending'      => ShopOrder::where('status', ShopOrder::STATUS_PENDING)->count(),

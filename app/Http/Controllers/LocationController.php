@@ -8,9 +8,12 @@ use Illuminate\Http\Request;
 
 class LocationController extends Controller
 {
-    public function index()
+    public function index(\Illuminate\Http\Request $request)
     {
-        $locations = Location::with('warehouse')->latest()->paginate(15);
+        $search = trim((string) $request->get('search', ''));
+        $locations = Location::with('warehouse')
+            ->when($search !== '', fn ($q) => $q->where(fn ($sub) => $sub->where('name', 'LIKE', "%{$search}%")->orWhere('type', 'LIKE', "%{$search}%")))
+            ->latest()->paginate(100)->withQueryString();
         return view('locations.index', compact('locations'));
     }
 

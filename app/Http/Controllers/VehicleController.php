@@ -10,9 +10,12 @@ use Illuminate\Support\Facades\DB;
 
 class VehicleController extends Controller
 {
-    public function index()
+    public function index(\Illuminate\Http\Request $request)
     {
-        $vehicles = Vehicle::with(['location', 'driver'])->latest()->paginate(10);
+        $search = trim((string) $request->get('search', ''));
+        $vehicles = Vehicle::with(['location', 'driver'])
+            ->when($search !== '', fn ($q) => $q->where(fn ($sub) => $sub->where('name', 'LIKE', "%{$search}%")->orWhere('plate_number', 'LIKE', "%{$search}%")->orWhere('driver_name', 'LIKE', "%{$search}%")->orWhere('driver_phone', 'LIKE', "%{$search}%")))
+            ->latest()->paginate(100)->withQueryString();
         return view('vehicles.index', compact('vehicles'));
     }
 
@@ -71,7 +74,7 @@ class VehicleController extends Controller
         $assignments = \App\Models\StockAssignment::where('vehicle_id', $vehicle->id)
             ->with(['fromLocation', 'toLocation'])
             ->latest()
-            ->paginate(10);
+            ->paginate(100);
 
         return view('vehicles.show', compact('vehicle', 'assignments'));
     }

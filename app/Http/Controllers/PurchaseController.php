@@ -30,7 +30,7 @@ class PurchaseController extends Controller
             $query->where('status', $request->status);
         }
 
-        $purchases = $query->latest()->paginate(20)->withQueryString();
+        $purchases = $query->latest()->paginate(100)->withQueryString();
 
         if ($request->ajax() || $request->wantsJson() || $request->has('ajax')) {
             return response()
@@ -89,6 +89,10 @@ class PurchaseController extends Controller
 
     public function edit(Purchase $purchase)
     {
+        if ($purchase->status === 'paid' || (float) $purchase->due_amount <= 0) {
+            return back()->with('error', 'Paid bill edit nahi ho sakta — hisaab mukammal hai.');
+        }
+
         if ($purchase->returns()->count() > 0) {
             return back()->with('error', 'Purchase edit nahi ho sakta — is par purchase returns ho chuke hain. Pehle returns delete karein.');
         }
@@ -104,6 +108,10 @@ class PurchaseController extends Controller
 
     public function update(Request $request, Purchase $purchase)
     {
+        if ($purchase->status === 'paid' || (float) $purchase->due_amount <= 0) {
+            return back()->with('error', 'Paid bill edit nahi ho sakta — hisaab mukammal hai.');
+        }
+
         if ($purchase->returns()->count() > 0) {
             return back()->with('error', 'Purchase edit nahi ho sakta — is par purchase returns ho chuke hain. Pehle returns delete karein.');
         }

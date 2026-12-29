@@ -48,7 +48,16 @@ class SaleService
         $shortfalls = [];
 
         DB::transaction(function () use ($data, $user, $floorStock, $clientRef, $saleDate, &$sale, &$shortfalls) {
-            $invoiceNo = 'INV-' . strtoupper(uniqid());
+            // Invoice numbers INV-01, INV-02 ... pattern se chalte hain.
+            // Purani history (INV-uniqid wali) rename nahi hoti; sequence
+            // sirf numeric INV-<number> walon se aage barhta hai.
+            $maxInvoice = 0;
+            foreach (Sale::withoutGlobalScopes()->where('invoice_no', 'LIKE', 'INV-%')->pluck('invoice_no') as $existing) {
+                if (preg_match('/^INV-(\d+)$/', (string) $existing, $m)) {
+                    $maxInvoice = max($maxInvoice, (int) $m[1]);
+                }
+            }
+            $invoiceNo = 'INV-' . str_pad((string) ($maxInvoice + 1), 2, '0', STR_PAD_LEFT);
 
             $customerId = $data['customer_id'] ?? null;
             if (empty($customerId)) {

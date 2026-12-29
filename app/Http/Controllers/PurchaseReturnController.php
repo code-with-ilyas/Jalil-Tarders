@@ -41,7 +41,7 @@ class PurchaseReturnController extends Controller
             $query->whereDate('return_date', '<=', $request->to_date);
         }
 
-        $returns = $query->latest()->paginate(15)->withQueryString();
+        $returns = $query->latest()->paginate(100)->withQueryString();
 
         if ($request->ajax() || $request->wantsJson() || $request->has('ajax')) {
             return response()

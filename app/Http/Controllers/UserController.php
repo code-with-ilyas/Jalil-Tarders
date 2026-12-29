@@ -34,7 +34,7 @@ class UserController extends Controller
                 });
             })
             ->latest()
-            ->paginate(10)
+            ->paginate(100)
             ->withQueryString();
 
         if ($request->ajax() || $request->has('ajax')) {

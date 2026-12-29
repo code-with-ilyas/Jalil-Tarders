@@ -29,7 +29,7 @@ class BaqayaController extends Controller
         $customers = (clone $dueQuery)
             ->withSum('sales', 'due_amount')
             ->orderByDesc('sales_sum_due_amount')
-            ->paginate(20, ['*'], 'due_page')
+            ->paginate(100, ['*'], 'due_page')
             ->withQueryString();
 
         // 2. Cleared Customers (had sales, all dues <= 0)
@@ -43,7 +43,7 @@ class BaqayaController extends Controller
             ->withSum('sales', 'total_amount')
             ->withSum('sales', 'paid_amount')
             ->latest()
-            ->paginate(20, ['*'], 'cleared_page')
+            ->paginate(100, ['*'], 'cleared_page')
             ->withQueryString();
 
         if ($request->ajax() || $request->wantsJson() || $request->has('ajax')) {

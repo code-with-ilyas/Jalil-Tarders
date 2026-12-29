@@ -866,16 +866,6 @@
                     </span>
                     <span>Products</span>
                 </a>
-
-                <a href="{{ route('prices.index') }}"
-                    class="nav-link {{ request()->routeIs('prices.*') ? 'active' : '' }}">
-                    <span class="nav-link-icon-wrap">
-                        <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8V7m0 9v-1" />
-                        </svg>
-                    </span>
-                    <span>Product Prices</span>
-                </a>
                 @endif
 
                 @if($canPerm('view assign-stock') && $canModule('fleet'))
@@ -1565,6 +1555,86 @@
             });
 
         });
+    </script>
+
+    {{-- Live search (server-side, poori entries) + S.No har table mein --}}
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        // ---- S.No: jahan na ho wahan first column add, page 2 par 101 se ----
+        document.querySelectorAll('table').forEach(function (table) {
+            if (table.dataset.noSno !== undefined) return;
+            var headRow = table.querySelector('thead tr');
+            if (!headRow || !headRow.children.length) return;
+            var firstHead = (headRow.children[0].textContent || '').trim().toLowerCase();
+            if (firstHead === 's.no' || firstHead === 'sno' || firstHead === '#' || firstHead === 'sr' || firstHead === 'sr.') return;
+            var offset = 0;
+            var showing = document.body.textContent.match(/Showing\s+(\d+)\s+to\s+\d+\s+of/);
+            if (showing) offset = parseInt(showing[1], 10) - 1;
+            var th = document.createElement('th');
+            th.textContent = 'S.No';
+            th.className = headRow.children[0].className;
+            headRow.insertBefore(th, headRow.children[0]);
+            var n = offset;
+            table.querySelectorAll('tbody tr').forEach(function (row) {
+                if (!row.children.length) return;
+                if (row.children.length === 1 && row.children[0].hasAttribute('colspan')) {
+                    row.children[0].setAttribute('colspan', parseInt(row.children[0].getAttribute('colspan'), 10) + 1);
+                    return;
+                }
+                n++;
+                var td = document.createElement('td');
+                td.textContent = n;
+                td.className = 'px-4 py-3 text-xs font-bold text-slate-500 tabular-nums';
+                row.insertBefore(td, row.children[0]);
+            });
+        });
+
+        // ---- Live search: typing par server search, first page se ----
+        var params = new URLSearchParams(window.location.search);
+        var indexPaths = ['products','customers','suppliers','purchases','sales','sale-returns','purchase-returns','expenses','vehicles','warehouses','locations','branches','categories','units','users','roles','backups','payments','baqaya','stocks','stock-assignments','shop-orders','activity-logs','offline-reviews','offline-sync-history','customer-statements','driver-monitor','prices'];
+        var segments = window.location.pathname.split('/').filter(Boolean);
+        var isIndex = indexPaths.indexOf(segments[segments.length - 1]) !== -1;
+        if (!isIndex) return;
+
+        var inputs = Array.prototype.slice.call(document.querySelectorAll('input[type="text"], input[type="search"], input:not([type])')).filter(function (el) {
+            var hint = ((el.name || '') + ' ' + (el.id || '') + ' ' + (el.placeholder || '')).toLowerCase();
+            return hint.indexOf('search') !== -1;
+        });
+        if (!inputs.length) {
+            var box = document.createElement('div');
+            box.className = 'mb-4';
+            box.innerHTML = '<input type="text" name="search" data-live-search placeholder="Live search..." class="w-full max-w-md px-4 py-2.5 rounded-xl border-2 border-slate-200 focus:border-[#E11D2E] outline-none bg-white text-sm font-medium">';
+            var table = document.querySelector('table');
+            if (table) {
+                var wrap = table.closest('div');
+                (wrap && wrap.parentNode ? wrap.parentNode : document.body).insertBefore(box, wrap || table);
+                inputs = [box.querySelector('input')];
+            }
+        }
+        inputs.forEach(function (input) {
+            if (params.has('search') && !input.value) input.value = params.get('search');
+            var timer = null;
+            document.addEventListener('input', function (event) {
+                if (event.target !== input) return;
+                event.stopPropagation();
+                clearTimeout(timer);
+                timer = setTimeout(function () {
+                    var next = new URLSearchParams(window.location.search);
+                    var value = input.value.trim();
+                    if (value) next.set('search', value); else next.delete('search');
+                    Array.from(next.keys()).forEach(function (key) {
+                        if (key === 'page' || /_page$/.test(key)) next.delete(key);
+                    });
+                    window.location.search = next.toString();
+                }, 450);
+            }, true);
+            if (params.has('search') && document.activeElement !== input && inputs[0] === input) {
+                input.focus();
+                var len = input.value.length;
+                try { input.setSelectionRange(len, len); } catch (e) {}
+            }
+        });
+    });
     </script>
 
     @stack('scripts')

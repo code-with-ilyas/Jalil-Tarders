@@ -10,9 +10,12 @@ use Illuminate\Support\Facades\DB;
 
 class ProductController extends Controller
 {
-    public function index()
+    public function index(\Illuminate\Http\Request $request)
     {
-        $products = Product::with(['prices', 'stocks.location'])->latest()->paginate(10);
+        $search = trim((string) $request->get('search', ''));
+        $products = Product::with(['prices', 'stocks.location'])
+            ->when($search !== '', fn ($q) => $q->where(fn ($sub) => $sub->where('name', 'LIKE', "%{$search}%")->orWhere('sku', 'LIKE', "%{$search}%")->orWhere('category', 'LIKE', "%{$search}%")))
+            ->latest()->paginate(100)->withQueryString();
         return view('products.index', compact('products'));
     }
 

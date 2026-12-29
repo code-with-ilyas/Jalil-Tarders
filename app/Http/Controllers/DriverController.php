@@ -207,7 +207,7 @@ class DriverController extends Controller
         $sales = Sale::where('driver_id', $user->id)
             ->with(['customer', 'items.product'])
             ->latest()
-            ->paginate(20);
+            ->paginate(100);
 
         return view('driver.sales', compact('sales'));
     }
@@ -1284,7 +1284,7 @@ class DriverController extends Controller
         $assignments = StockAssignment::where('vehicle_id', $vehicle->id)
             ->with(['fromLocation', 'toLocation', 'items.product'])
             ->latest()
-            ->paginate(15)
+            ->paginate(100)
             ->withQueryString();
 
         $statusMap = [

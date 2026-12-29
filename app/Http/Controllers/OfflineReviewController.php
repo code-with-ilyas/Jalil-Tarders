@@ -36,12 +36,12 @@ class OfflineReviewController extends Controller
             'type'      => in_array($request->get('type'), array_keys(OfflineSyncReview::TYPE_LABELS), true) ? $request->get('type') : '',
             'date_from' => $request->get('date_from'),
             'date_to'   => $request->get('date_to'),
-            'q'         => trim((string) $request->get('q', '')),
+            'q'         => trim((string) $request->get('search', $request->get('q', ''))),
         ];
 
         $query = $this->filteredQuery($status, $filters);
 
-        $reviews = $query->paginate(20)->withQueryString();
+        $reviews = $query->paginate(100)->withQueryString();
 
         $pendingCount   = OfflineSyncReview::pending()->count();
         $pendingShortfall = (float) OfflineSyncReview::pending()->sum('shortfall_qty');

@@ -9,9 +9,12 @@ use Illuminate\Support\Facades\DB;
 
 class WarehouseController extends Controller
 {
-    public function index()
+    public function index(\Illuminate\Http\Request $request)
     {
-        $warehouses = Warehouse::with('location')->latest()->paginate(10);
+        $search = trim((string) $request->get('search', ''));
+        $warehouses = Warehouse::with('location')
+            ->when($search !== '', fn ($q) => $q->where(fn ($sub) => $sub->where('name', 'LIKE', "%{$search}%")->orWhere('address', 'LIKE', "%{$search}%")->orWhere('phone', 'LIKE', "%{$search}%")))
+            ->latest()->paginate(100)->withQueryString();
         return view('warehouses.index', compact('warehouses'));
     }
 

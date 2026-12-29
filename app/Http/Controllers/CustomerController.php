@@ -8,9 +8,11 @@ use Illuminate\Validation\Rule;
 
 class CustomerController extends Controller
 {
-    public function index()
+    public function index(\Illuminate\Http\Request $request)
     {
-        $customers = Customer::latest()->paginate(10);
+        $search = trim((string) $request->get('search', ''));
+        $customers = Customer::when($search !== '', fn ($q) => $q->where(fn ($sub) => $sub->where('name', 'LIKE', "%{$search}%")->orWhere('phone', 'LIKE', "%{$search}%")->orWhere('email', 'LIKE', "%{$search}%")->orWhere('area', 'LIKE', "%{$search}%")))
+            ->latest()->paginate(100)->withQueryString();
         return view('customers.index', compact('customers'));
     }
 
@@ -143,8 +145,8 @@ class CustomerController extends Controller
         $applySearch($clearedQuery);
 
         $queryParams = $request->except('ajax');
-        $dueCustomers = $dueQuery->latest()->paginate(15, ['*'], 'due_page')->appends($queryParams);
-        $clearedCustomers = $clearedQuery->latest()->paginate(15, ['*'], 'cleared_page')->appends($queryParams);
+        $dueCustomers = $dueQuery->latest()->paginate(100, ['*'], 'due_page')->appends($queryParams);
+        $clearedCustomers = $clearedQuery->latest()->paginate(100, ['*'], 'cleared_page')->appends($queryParams);
 
         if ($request->ajax() || $request->wantsJson() || $request->has('ajax')) {
             return response()

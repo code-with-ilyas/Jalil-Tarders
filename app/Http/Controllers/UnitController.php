@@ -46,7 +46,7 @@ class UnitController extends Controller
         }
 
         $units = $query->orderBy('name')
-            ->paginate(15)
+            ->paginate(100)
             ->appends($request->except('ajax'));
 
         if ($request->ajax() || $request->wantsJson() || $request->has('ajax')) {
