@@ -314,12 +314,14 @@ class SaleReturnController extends Controller
                     ['quantity' => 0]
                 );
                 $stock = Stock::where('id', $stock->id)->lockForUpdate()->first();
-                $stock->increment('quantity', $qty);
+                $product = \App\Models\Product::find($saleItem->product_id);
+                $baseQty = $product ? $product->toBaseQuantity($qty, $sale->type ?? 'retail') : $qty;
+                $stock->increment('quantity', $baseQty);
 
                 StockMovement::create([
                     'to_location_id' => $sale->location_id,
                     'product_id' => $saleItem->product_id,
-                    'quantity' => $qty,
+                    'quantity' => $baseQty,
                     'type' => 'return',
                     'reference_type' => SaleReturn::class,
                     'reference_id' => $saleReturn->id,
@@ -370,7 +372,8 @@ class SaleReturnController extends Controller
     private function reverseReturnStock(SaleReturn $saleReturn, Sale $sale): void
     {
         foreach ($saleReturn->items as $item) {
-            $qty = (float) $item->quantity;
+            $product = \App\Models\Product::find($item->product_id);
+            $qty = $product ? $product->toBaseQuantity((float) $item->quantity, $sale->type ?? 'retail') : (float) $item->quantity;
             if ($qty <= 0) continue;
 
             $stock = Stock::where('location_id', $sale->location_id)

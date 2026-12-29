@@ -97,13 +97,16 @@ class ProfitReportController extends Controller
 
         $soldByProduct = Sale::whereBetween('sales.created_at', [$from, $to])
             ->join('sale_items', 'sale_items.sale_id', '=', 'sales.id')
-            ->select('sale_items.product_id', DB::raw('SUM(sale_items.quantity) as qty'), DB::raw('SUM(sale_items.total) as revenue'))
+            ->leftJoin('products', 'products.id', '=', 'sale_items.product_id')
+            ->select('sale_items.product_id', DB::raw("SUM(sale_items.quantity * CASE WHEN sales.type = 'wholesale' THEN COALESCE(NULLIF(products.unit_size, 0), 1) ELSE 1 END) as qty"), DB::raw('SUM(sale_items.total) as revenue'))
             ->groupBy('sale_items.product_id')
             ->get()->keyBy('product_id');
 
         $returnedByProduct = SaleReturn::whereBetween('sale_returns.created_at', [$from, $to])
             ->join('sale_return_items', 'sale_return_items.sale_return_id', '=', 'sale_returns.id')
-            ->select('sale_return_items.product_id', DB::raw('SUM(sale_return_items.quantity) as qty'))
+            ->leftJoin('sales', 'sales.id', '=', 'sale_returns.sale_id')
+            ->leftJoin('products', 'products.id', '=', 'sale_return_items.product_id')
+            ->select('sale_return_items.product_id', DB::raw("SUM(sale_return_items.quantity * CASE WHEN sales.type = 'wholesale' THEN COALESCE(NULLIF(products.unit_size, 0), 1) ELSE 1 END) as qty"))
             ->groupBy('sale_return_items.product_id')
             ->get()->keyBy('product_id');
 
@@ -167,13 +170,16 @@ class ProfitReportController extends Controller
         // Daily COGS bhi sold-cost basis par: roz ki net sold qty × unit cost
         $soldDaily = Sale::whereBetween('sales.created_at', [$chartStart, $chartEnd])
             ->join('sale_items', 'sale_items.sale_id', '=', 'sales.id')
-            ->selectRaw('DATE(sales.created_at) as d, sale_items.product_id, SUM(sale_items.quantity) as qty')
+            ->leftJoin('products', 'products.id', '=', 'sale_items.product_id')
+            ->selectRaw("DATE(sales.created_at) as d, sale_items.product_id, SUM(sale_items.quantity * CASE WHEN sales.type = 'wholesale' THEN COALESCE(NULLIF(products.unit_size, 0), 1) ELSE 1 END) as qty")
             ->groupBy('d', 'sale_items.product_id')
             ->get();
 
         $returnedDaily = SaleReturn::whereBetween('sale_returns.created_at', [$chartStart, $chartEnd])
             ->join('sale_return_items', 'sale_return_items.sale_return_id', '=', 'sale_returns.id')
-            ->selectRaw('DATE(sale_returns.created_at) as d, sale_return_items.product_id, SUM(sale_return_items.quantity) as qty')
+            ->leftJoin('sales', 'sales.id', '=', 'sale_returns.sale_id')
+            ->leftJoin('products', 'products.id', '=', 'sale_return_items.product_id')
+            ->selectRaw("DATE(sale_returns.created_at) as d, sale_return_items.product_id, SUM(sale_return_items.quantity * CASE WHEN sales.type = 'wholesale' THEN COALESCE(NULLIF(products.unit_size, 0), 1) ELSE 1 END) as qty")
             ->groupBy('d', 'sale_return_items.product_id')
             ->get();
 
@@ -277,7 +283,8 @@ class ProfitReportController extends Controller
     {
         $avgByName = function ($query) {
             return $query
-                ->select('purchase_items.product_name', DB::raw('SUM(purchase_items.total) as total'), DB::raw('SUM(purchase_items.quantity) as qty'))
+                ->leftJoin('products', 'products.id', '=', 'purchase_items.product_id')
+                ->select('purchase_items.product_name', DB::raw('SUM(purchase_items.total) as total'), DB::raw("SUM(purchase_items.quantity * CASE WHEN LOWER(purchase_items.unit) = LOWER(products.wholesale_unit) AND LOWER(purchase_items.unit) <> LOWER(products.unit) THEN COALESCE(NULLIF(products.unit_size, 0), 1) ELSE 1 END) as qty"))
                 ->groupBy('purchase_items.product_name')
                 ->get()
                 ->mapWithKeys(function ($row) {

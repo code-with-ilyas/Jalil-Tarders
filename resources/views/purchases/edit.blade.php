@@ -166,7 +166,7 @@
     @php
         $productsJson = $products->map(fn ($pr) => [
             'id' => $pr->id, 'name' => $pr->name,
-            'unit' => $pr->unit ?? '', 'cost_price' => (float) ($pr->cost_price ?? 0),
+            'unit' => $pr->unit ?? '', 'wholesale_unit' => $pr->wholesale_unit ?? '', 'unit_size' => $pr->unitFactor(), 'cost_price' => (float) ($pr->cost_price ?? 0),
         ])->values()->all();
     @endphp
 
@@ -216,8 +216,8 @@
                     const product = this.products.find(p => p.id === parseInt(row.product_id));
                     if (product) {
                         row.product_name = product.name;
-                        if (!row.unit) row.unit = product.unit || '';
-                        if (!row.unit_price && product.cost_price > 0) row.unit_price = product.cost_price;
+                        row.unit = product.wholesale_unit || product.unit || '';
+                        if (!row.unit_price && product.cost_price > 0) row.unit_price = Math.round(product.cost_price * (product.unit_size || 1) * 100) / 100;
                         this.calcRow(row);
                     } else {
                         row.product_name = '';

@@ -1954,7 +1954,8 @@ class MainOfflineController extends Controller
             if (!is_numeric($qty) || (float) $qty < 0.01) {
                 return $this->errorResult($clientRef, 'stock_assignment', 'Item quantity ghalat hai (' . $product->name . ').');
             }
-            $items[] = ['product_id' => $product->id, 'quantity' => (float) $qty];
+            $items[] = ['product_id' => $product->id, 'quantity' => (float) $qty,
+                'unit_type' => in_array($raw['unit_type'] ?? '', ['retail', 'wholesale'], true) ? $raw['unit_type'] : 'retail'];
         }
 
         $assignmentDate = today()->toDateString();

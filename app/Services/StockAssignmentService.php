@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Product;
 use App\Models\Stock;
 use App\Models\StockAssignment;
 use App\Models\StockAssignmentItem;
@@ -67,8 +68,13 @@ class StockAssignmentService
             $movedTotal = 0.0;
 
             foreach ($data['items'] as $item) {
-                $qty       = (float) $item['quantity'];
                 $productId = (int) $item['product_id'];
+                // Quantity carton (wholesale) mein di ho to base pieces/kg mein convert;
+                // unit_type na ho to purana behaviour: quantity base hi hai.
+                $product = Product::find($productId);
+                $qty = $product
+                    ? $product->toBaseQuantity((float) $item['quantity'], $item['unit_type'] ?? 'retail')
+                    : (float) $item['quantity'];
                 if ($qty <= 0) {
                     continue;
                 }

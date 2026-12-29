@@ -72,7 +72,7 @@
                     </button>
                 </div>
 
-                <p class="px-5 py-2 text-xs font-semibold text-slate-500">Product dropdown se select karein — save karne par stock <span class="font-black text-[#0A2540]">Main Warehouse</span> mein automatic plus ho jayega, manual stock dalne ki zaroorat nahi.</p>
+                <p class="px-5 py-2 text-xs font-semibold text-slate-500">Product dropdown se select karein — save karne par stock <span class="font-black text-[#0A2540]">Main Warehouse</span> mein automatic plus ho jayega, manual stock dalne ki zaroorat nahi. Quantity <span class="font-black text-[#0A2540]">carton/wholesale unit</span> mein likhein — stock pieces/kg mein automatic convert ho kar plus hoga (masalan 10 carton x 12 = 120 pcs).</p>
                 <div class="overflow-x-auto">
                     <table class="w-full">
                         <thead>
@@ -149,7 +149,7 @@
     @php
         $productsJson = $products->map(fn ($pr) => [
             'id' => $pr->id, 'name' => $pr->name,
-            'unit' => $pr->unit ?? '', 'cost_price' => (float) ($pr->cost_price ?? 0),
+            'unit' => $pr->unit ?? '', 'wholesale_unit' => $pr->wholesale_unit ?? '', 'unit_size' => $pr->unitFactor(), 'cost_price' => (float) ($pr->cost_price ?? 0),
         ])->values()->all();
     @endphp
 
@@ -197,8 +197,8 @@
                     const product = this.products.find(p => p.id === parseInt(row.product_id));
                     if (product) {
                         row.product_name = product.name;
-                        if (!row.unit) row.unit = product.unit || '';
-                        if (!row.unit_price && product.cost_price > 0) row.unit_price = product.cost_price;
+                        row.unit = product.wholesale_unit || product.unit || '';
+                        if (!row.unit_price && product.cost_price > 0) row.unit_price = Math.round(product.cost_price * (product.unit_size || 1) * 100) / 100;
                         this.calcRow(row);
                     } else {
                         row.product_name = '';

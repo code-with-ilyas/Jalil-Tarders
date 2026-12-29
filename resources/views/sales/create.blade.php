@@ -2768,10 +2768,38 @@
             return parseFloat(product.stock_by_location?.[locId] ?? currentLocationStock[product.id] ?? 0);
         }
 
-        function stockBadgeHtml(qty) {
+        // Carton conversion sirf POS screen ki information hai — invoice print par nahi jayegi.
+        function fmtQty(n) { return Math.round((parseFloat(n) || 0) * 100) / 100; }
+        function baseQtyOf(item) {
+            const factor = parseFloat(item.unit_size) || 1;
+            return item.sale_type === 'wholesale' ? item.quantity * factor : item.quantity;
+        }
+        function qtyInfoHtml(item) {
+            const factor = parseFloat(item.unit_size) || 1;
+            if (factor <= 1 || !item.wholesale_unit || item.wholesale_unit === item.retail_unit) return '';
+            let wholesaleQty, retailQty;
+            if (item.sale_type === 'wholesale') {
+                wholesaleQty = fmtQty(item.quantity) + ' ' + esc(item.wholesale_unit);
+                retailQty = fmtQty(item.quantity * factor) + ' ' + esc(item.retail_unit);
+            } else {
+                const full = Math.floor(item.quantity / factor);
+                const rest = fmtQty(item.quantity - full * factor);
+                wholesaleQty = full + ' ' + esc(item.wholesale_unit) + (rest > 0 ? ' + ' + rest + ' ' + esc(item.retail_unit) : '');
+                retailQty = fmtQty(item.quantity) + ' ' + esc(item.retail_unit);
+            }
+            return `<div class="text-[10px] font-black mt-0.5" style="color:#0A2540">Wholesale: ${wholesaleQty} &middot; Retail: ${retailQty}</div>`;
+        }
+        function stockBadgeHtml(qty, product) {
+            const factor = parseFloat(product?.unit_size) || 1;
+            let label = qty;
+            if (factor > 1 && product?.wholesale_unit && product.wholesale_unit !== product.unit) {
+                const full = Math.floor(qty / factor);
+                const rest = fmtQty(qty - full * factor);
+                label = `${fmtQty(qty)} ${esc(product.unit)} (${full} ${esc(product.wholesale_unit)}${rest > 0 ? ' + ' + rest + ' ' + esc(product.unit) : ''})`;
+            }
             if (qty <= 0) return `<span class="stock-badge stock-zero">Out of stock</span>`;
-            if (qty <= 5) return `<span class="stock-badge stock-low">Low: ${qty}</span>`;
-            return `<span class="stock-badge stock-ok">In stock: ${qty}</span>`;
+            if (qty <= 5) return `<span class="stock-badge stock-low">Low: ${label}</span>`;
+            return `<span class="stock-badge stock-ok">In stock: ${label}</span>`;
         }
 
         function processBarcodeScan(barcode) {
@@ -2803,16 +2831,22 @@
             const price = parseFloat(saleType === 'retail' ? product.retail_price : product.wholesale_price);
             const unit = saleType === 'retail' ? product.unit : product.wholesale_unit;
 
+            const factor = parseFloat(product.unit_size) || 1;
+            const addBase = saleType === 'wholesale' ? qty * factor : qty;
             const idx = cart.findIndex(i => i.product_id == productId && i.price == price);
             if (idx > -1) {
-                if (cart[idx].quantity + qty > available) {
-                    toastr.error(`Only ${available} ${unit} available.`);
+                if (baseQtyOf(cart[idx]) + addBase > available) {
+                    toastr.error(`Only ${available} ${product.unit} available.`);
                     return false;
                 }
                 cart[idx].quantity += qty;
                 cart[idx].total = cart[idx].quantity * cart[idx].price;
                 flashIdx = idx;
             } else {
+                if (addBase > available) {
+                    toastr.error(`Only ${available} ${product.unit} available.`);
+                    return false;
+                }
                 cart.push({
                     product_id: product.id,
                     name: product.name,
@@ -2820,6 +2854,10 @@
                     quantity: qty,
                     price: price,
                     unit: unit,
+                    retail_unit: product.unit,
+                    wholesale_unit: product.wholesale_unit,
+                    unit_size: factor,
+                    sale_type: saleType,
                     total: price * qty,
                     available: available
                 });
@@ -2844,6 +2882,10 @@
                 if (product) {
                     item.price = parseFloat(saleType === 'retail' ? product.retail_price : product.wholesale_price);
                     item.unit = saleType === 'retail' ? product.unit : product.wholesale_unit;
+                    item.sale_type = saleType;
+                    item.unit_size = parseFloat(product.unit_size) || 1;
+                    item.retail_unit = product.unit;
+                    item.wholesale_unit = product.wholesale_unit;
                     item.total = item.quantity * item.price;
                 }
             });
@@ -2858,9 +2900,11 @@
                 removeItem(index);
                 return;
             }
-            if (item.available !== undefined && newQty > item.available) {
-                toastr.error(`Only ${item.available} ${item.unit} available for "${item.name}".`);
-                newQty = item.available;
+            const factorM = parseFloat(item.unit_size) || 1;
+            const maxQty = item.sale_type === 'wholesale' ? item.available / factorM : item.available;
+            if (item.available !== undefined && newQty > maxQty) {
+                toastr.error(`Only ${item.available} ${item.retail_unit || item.unit} available for "${item.name}".`);
+                newQty = Math.floor(maxQty * 100) / 100;
             }
             item.quantity = newQty;
             item.total = item.quantity * item.price;
@@ -2874,8 +2918,10 @@
                 removeItem(index);
                 return;
             }
-            if (change > 0 && item.available !== undefined && newQty > item.available) {
-                toastr.error(`Only ${item.available} ${item.unit} available.`);
+            const factorU = parseFloat(item.unit_size) || 1;
+            const newBase = item.sale_type === 'wholesale' ? newQty * factorU : newQty;
+            if (change > 0 && item.available !== undefined && newBase > item.available) {
+                toastr.error(`Only ${item.available} ${item.retail_unit || item.unit} available.`);
                 return;
             }
             item.quantity = newQty;
@@ -2918,8 +2964,9 @@
                                     <div class="font-black text-gray-800 text-[13px] leading-tight">${esc(item.name)}</div>
                                     <div class="flex items-center gap-2 mt-0.5">
                                         <span class="text-[10px] text-gray-500 font-bold">/ ${esc(item.unit)}</span>
-                                        ${stockBadgeHtml(item.available)}
+                                        ${stockBadgeHtml(item.available, product)}
                                     </div>
+                                    ${qtyInfoHtml(item)}
                                 </div>
                             </div>
                         </td>
@@ -3090,7 +3137,7 @@
                         cart.forEach(c => {
                             const p = productsData.find(x => Number(x.id) === Number(c.product_id));
                             if (p && p.stock_by_location && locId && p.stock_by_location[locId] !== undefined) {
-                                p.stock_by_location[locId] = Math.max(0, (parseFloat(p.stock_by_location[locId]) || 0) - c.quantity);
+                                p.stock_by_location[locId] = Math.max(0, (parseFloat(p.stock_by_location[locId]) || 0) - baseQtyOf(c));
                             }
                         });
                         await window.JTThermalPrinter.printReceipt(data.receipt, () => {
@@ -3421,7 +3468,7 @@
                 return `<div class="py-2.5 px-1 flex items-center justify-between gap-2">
                     <div class="min-w-0">
                         <div class="text-sm font-extrabold text-[#0A2540] truncate">${esc(p.name)}</div>
-                        <div class="text-[11px] font-semibold text-slate-500">Rate: Rs. ${fmt(price)} / ${esc(unit)} · Stock: <strong style="color:${avail > 0 ? '#00A651' : '#E11D2E'}">${avail}</strong></div>
+                        <div class="text-[11px] font-semibold text-slate-500">Rate: Rs. ${fmt(price)} / ${esc(unit)} · Stock: <strong style="color:${avail > 0 ? '#00A651' : '#E11D2E'}">${avail} ${esc(p.unit)}${(parseFloat(p.unit_size) || 1) > 1 ? ' (' + Math.floor(avail / (parseFloat(p.unit_size) || 1)) + ' ' + esc(p.wholesale_unit) + ')' : ''}</strong></div>
                     </div>
                     <button type="button" onclick="if(addProductToCart(${p.id}, 1)) { toastr.success('Added'); }"
                             ${avail <= 0 ? 'disabled' : ''}
@@ -3460,6 +3507,7 @@
                             <button type="button" onclick="removeItem(${idx})" class="w-6 h-6 rounded-full bg-red-50 text-[#E11D2E] text-xs font-black">×</button>
                         </div>
                     </div>
+                    ${qtyInfoHtml(item)}
                     <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
                         <span>Item Subtotal</span>
                         <span class="font-bold text-[#0A2540] tabular-nums">${item.quantity} × ${fmt(item.price)} = Rs. ${fmt(item.total)}</span>

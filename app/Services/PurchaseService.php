@@ -120,6 +120,7 @@ class PurchaseService
                 $oldQty = $this->aggregateByProduct($purchase->items->map(fn ($i) => [
                     'product'  => $i->product_id ? Product::find($i->product_id) : Product::findByPurchaseName($i->product_name),
                     'quantity' => (float) $i->quantity,
+                    'unit'     => $i->unit,
                 ])->all());
                 $newQty = $this->aggregateByProduct($items);
 
@@ -173,6 +174,7 @@ class PurchaseService
                 $qty = $this->aggregateByProduct($purchase->items->map(fn ($i) => [
                     'product'  => $i->product_id ? Product::find($i->product_id) : Product::findByPurchaseName($i->product_name),
                     'quantity' => (float) $i->quantity,
+                    'unit'     => $i->unit,
                 ])->all());
 
                 $delta = array_map(fn ($q) => -1 * $q, $qty);
@@ -208,11 +210,14 @@ class PurchaseService
                 $this->unmatched[] = $name;
             }
 
+            $unit = !empty($item['unit']) ? $item['unit'] : ($product?->wholesale_unit ?: $product?->unit);
             $items[] = [
                 'product'      => $product,
                 'product_name' => $name,
                 'quantity'     => (float) $item['quantity'],
-                'unit'         => !empty($item['unit']) ? $item['unit'] : ($product?->unit),
+                // Stock hamesha base (pieces/kg) mein: carton quantity convert hogi
+                'base_quantity' => $product ? $product->toBaseQuantity((float) $item['quantity'], $unit) : (float) $item['quantity'],
+                'unit'         => $unit,
                 'unit_price'   => (float) $item['unit_price'],
             ];
         }
@@ -228,7 +233,9 @@ class PurchaseService
                 ?? (!empty($item['product_id']) ? Product::find((int) $item['product_id']) : null)
                 ?? Product::findByPurchaseName($item['product_name'] ?? null);
             if ($product) {
-                $product->update(['cost_price' => $item['unit_price']]);
+                // Cost hamesha per base unit (per piece/kg): carton Rs.1200 / 12 = Rs.100
+                $factor = $product->isWholesaleUnit($item['unit'] ?? null) ? $product->unitFactor() : 1.0;
+                $product->update(['cost_price' => round((float) $item['unit_price'] / $factor, 2)]);
             }
         }
     }
@@ -257,7 +264,8 @@ class PurchaseService
             if (!$product) {
                 continue;
             }
-            $qty[$product->id] = round(($qty[$product->id] ?? 0) + (float) $item['quantity'], 2);
+            $baseQty = $item['base_quantity'] ?? $product->toBaseQuantity((float) $item['quantity'], $item['unit'] ?? null);
+            $qty[$product->id] = round(($qty[$product->id] ?? 0) + (float) $baseQty, 2);
         }
 
         return $qty;

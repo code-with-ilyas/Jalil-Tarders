@@ -40,6 +40,8 @@ class StockAssignmentController extends Controller
                 'name' => $p->name,
                 'sku'  => $p->sku,
                 'unit' => $p->unit,
+                'wholesale_unit' => $p->wholesale_unit,
+                'unit_size' => $p->unitFactor(),
                 'stock_by_location' => $p->stocks->pluck('quantity', 'location_id')->toArray(),
             ];
         });
@@ -64,6 +66,7 @@ class StockAssignmentController extends Controller
             'items'              => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
             'items.*.quantity'   => 'required|numeric|min:0.01',
+            'items.*.unit_type'  => 'nullable|in:retail,wholesale',
             'notes'              => 'nullable|string',
         ]);
 

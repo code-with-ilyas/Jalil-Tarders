@@ -10,6 +10,7 @@ use App\Models\Stock;
 use App\Models\StockMovement;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Sale banane ki core logic — online POS (SaleController) aur Main
@@ -113,6 +114,14 @@ class SaleService
                 $product = Product::findOrFail($item['product_id']);
                 $qty     = (float) $item['quantity'];
                 $price   = (float) $item['unit_price'];
+                // Stock base (pieces/kg) mein hai: wholesale carton convert hoga,
+                // retail pieces/kg seedha kam hoga. Invoice quantity waisi hi rahegi.
+                $baseQty = $product->toBaseQuantity($qty, $data['type'] ?? 'retail');
+                if ($product->baseIsPieces() && abs($baseQty - round($baseQty)) > 0.001) {
+                    throw ValidationException::withMessages([
+                        'items' => $product->name . ' pieces mein hai — quantity poora number likhein, decimal pieces nahi chalenge.',
+                    ]);
+                }
 
                 SaleItem::create([
                     'sale_id'    => $sale->id,
@@ -130,13 +139,13 @@ class SaleService
                         ->first();
 
                     if ($stock) {
-                        $stock->decrement('quantity', $qty);
+                        $stock->decrement('quantity', $baseQty);
                     }
 
                     StockMovement::create([
                         'from_location_id' => $data['location_id'],
                         'product_id'       => $item['product_id'],
-                        'quantity'         => $qty,
+                        'quantity'         => $baseQty,
                         'type'             => 'sale',
                         'reference_type'   => Sale::class,
                         'reference_id'     => $sale->id,
@@ -162,7 +171,7 @@ class SaleService
                 }
 
                 $available = max(0.0, round((float) $stock->quantity - (float) $stock->reserved_quantity, 2));
-                $deduct    = round(min($available, $qty), 2);
+                $deduct    = round(min($available, $baseQty), 2);
 
                 $pid = (int) $item['product_id'];
                 if (!isset($perProduct[$pid])) {
@@ -174,7 +183,7 @@ class SaleService
                         'deducted_qty'  => 0.0,
                     ];
                 }
-                $perProduct[$pid]['requested_qty'] = round($perProduct[$pid]['requested_qty'] + $qty, 2);
+                $perProduct[$pid]['requested_qty'] = round($perProduct[$pid]['requested_qty'] + $baseQty, 2);
                 $perProduct[$pid]['deducted_qty']  = round($perProduct[$pid]['deducted_qty'] + $deduct, 2);
 
                 if ($deduct > 0) {
@@ -191,8 +200,8 @@ class SaleService
                         'reference_type'   => Sale::class,
                         'reference_id'     => $sale->id,
                         'created_by'       => $user->id,
-                        'notes'            => $deduct < $qty
-                            ? 'Offline sync: stock kam tha — ' . $deduct . ' deduct hua, ' . round($qty - $deduct, 2) . ' shortfall Admin Review mein gaya.'
+                        'notes'            => $deduct < $baseQty
+                            ? 'Offline sync: stock kam tha — ' . $deduct . ' deduct hua, ' . round($baseQty - $deduct, 2) . ' shortfall Admin Review mein gaya.'
                             : 'Offline sync sale',
                     ]);
                 }
