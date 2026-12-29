@@ -5,7 +5,7 @@
 
 {{-- 1. Product Information --}}
 <div class="rounded-2xl border-2 border-slate-200 p-4 sm:p-5 space-y-4">
-    <h3 class="font-black text-[#0A2540] text-sm uppercase tracking-widest">Product Information</h3>
+    <h3 class="font-black text-[#0A2540] text-sm uppercase tracking-widest">1&nbsp;&nbsp;Product Information</h3>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
             <label class="block text-sm font-bold text-[#0A2540] mb-1.5">Product Name *</label>
@@ -26,11 +26,14 @@
     ])
 </div>
 
-{{-- 2. WHOLESALE portion --}}
+{{-- 2+3. WHOLESALE aur RETAIL cards — side by side (picture jaisa) --}}
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
 <div class="rounded-2xl border-2 border-[#0A2540] overflow-hidden">
     <div class="bg-[#0A2540] px-4 sm:px-5 py-3">
-        <h3 class="font-black text-white text-sm uppercase tracking-widest">Wholesale</h3>
-        <p class="text-xs text-slate-300 font-semibold">Box / bag wali entry — purchase aur wholesale sale isi hisaab se hogi.</p>
+        <div class="flex items-center justify-between gap-3">
+            <h3 class="font-black text-white text-sm uppercase tracking-widest">2&nbsp;&nbsp;Wholesale</h3>
+            <span class="text-[11px] text-slate-300 font-bold">Box / Bag hisaab</span>
+        </div>
     </div>
     <div class="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50">
         @include('products.partials.unit-select', [
@@ -38,7 +41,8 @@
             'label'       => 'Wholesale Unit *',
             'units'       => $wholesaleUnits,
             'selected'    => old('wholesale_unit', $p->wholesale_unit ?? ''),
-            'placeholder' => 'Search wholesale unit...',
+            'placeholder' => 'Select wholesale unit',
+            'span'        => 'sm:col-span-2',
         ])
         <div>
             <label id="unit-size-label" class="block text-sm font-bold text-[#0A2540] mb-1.5">1 Box/Bag mein Quantity *</label>
@@ -68,16 +72,18 @@
 {{-- 3. RETAIL portion --}}
 <div class="rounded-2xl border-2 border-[#00A651] overflow-hidden">
     <div class="bg-[#00A651] px-4 sm:px-5 py-3">
-        <h3 class="font-black text-white text-sm uppercase tracking-widest">Retail</h3>
-        <p class="text-xs text-green-100 font-semibold">Piece / kg wali entry — retail sale isi hisaab se hogi, stock bhi pcs/kg mein rahega.</p>
+        <div class="flex items-center justify-between gap-3">
+            <h3 class="font-black text-white text-sm uppercase tracking-widest">3&nbsp;&nbsp;Retail</h3>
+            <span class="text-[11px] text-green-100 font-bold">Pieces / Kg hisaab</span>
+        </div>
     </div>
-    <div class="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 bg-green-50">
+    <div class="p-4 sm:p-5 grid grid-cols-1 gap-4 bg-green-50">
         @include('products.partials.unit-select', [
             'field'       => 'unit',
             'label'       => 'Retail Unit *',
             'units'       => $retailUnits,
             'selected'    => old('unit', $p->unit ?? ''),
-            'placeholder' => 'Search retail unit...',
+            'placeholder' => 'Select retail unit',
         ])
         <div>
             <label id="retail-price-label" class="block text-sm font-bold text-[#00A651] mb-1.5">Retail Price / Piece (Rs.) *</label>
@@ -89,9 +95,14 @@
     </div>
 </div>
 
-{{-- Auto hisaab example --}}
-<div id="unit-auto-hisaab" class="rounded-2xl border-2 border-dashed border-[#0A2540]/40 bg-blue-50 px-4 sm:px-5 py-4 text-sm font-bold text-[#0A2540]">
+</div>
+
+{{-- Example / auto hisaab --}}
+<div class="rounded-2xl border-2 border-amber-300 bg-amber-50 px-4 sm:px-5 py-4">
+    <p class="text-sm font-black text-[#0A2540] mb-1">Example — entry ke baad system khud hisaab karega</p>
+    <div id="unit-auto-hisaab" class="text-sm font-bold text-[#0A2540]">
     1 Box = 12 Pieces — quantity likhein, hisaab yahan khud nazar ayega.
+    </div>
 </div>
 
 @if($p)

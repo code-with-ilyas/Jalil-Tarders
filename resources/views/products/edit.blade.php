@@ -19,7 +19,7 @@
     </x-slot>
 
     <div class="bg-[#F1F5F9] -m-4 sm:-m-6 p-4 sm:p-6 rounded-xl">
-        <div class="w-full max-w-4xl mx-auto">
+        <div class="w-full max-w-6xl mx-auto">
             <div class="bg-white overflow-visible shadow-lg rounded-2xl border border-slate-200">
                 <div class="h-1.5 bg-[#0A2540] rounded-t-2xl"></div>
 
