@@ -28,7 +28,9 @@ class StockAssignmentController extends Controller
 
     public function create()
     {
-        $locations = Location::where('is_active', true)->get();
+        // Sirf Main Warehouse — select ka option nahi, yahi default/fix hai
+        $mainLocation = Location::mainWarehouse();
+        $locations = $mainLocation ? collect([$mainLocation]) : collect();
         $vehicles  = Vehicle::where('is_active', true)->with('location')->get();
         $products  = Product::where('is_active', true)->with('stocks')->get();
 
@@ -42,13 +44,21 @@ class StockAssignmentController extends Controller
             ];
         });
 
-        return view('stock-assignments.create', compact('locations', 'vehicles', 'productsData'));
+        return view('stock-assignments.create', compact('locations', 'mainLocation', 'vehicles', 'productsData'));
     }
 
     public function store(Request $request)
     {
+        // Sirf Main Warehouse — bheji gayi koi aur location nahi chalegi
+        $mainLocation = Location::mainWarehouse();
+        if (!$mainLocation) {
+            throw ValidationException::withMessages([
+                'from_location_id' => 'Main Warehouse nahi mila — pehle Main Warehouse add karein.',
+            ]);
+        }
+
         $request->validate([
-            'from_location_id'   => 'required|exists:locations,id',
+            'from_location_id'   => 'nullable|exists:locations,id',
             'vehicle_id'         => 'required|exists:vehicles,id',
             'assignment_date'    => 'required|date',
             'items'              => 'required|array|min:1',
@@ -58,7 +68,7 @@ class StockAssignmentController extends Controller
         ]);
 
         $result = app(\App\Services\StockAssignmentService::class)->assignStock([
-            'from_location_id' => $request->from_location_id,
+            'from_location_id' => $mainLocation->id,
             'vehicle_id'       => $request->vehicle_id,
             'assignment_date'  => $request->assignment_date,
             'items'            => $request->items,

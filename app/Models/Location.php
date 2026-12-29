@@ -20,6 +20,22 @@ class Location extends Model
 
     // ... existing code ...
 
+    /**
+     * Sirf Main Warehouse — saara stock yahin hota hai, drivers ko
+     * assignment aur shop POS sale bhi yahin se hoti hai.
+     * Naam mein "main" wala pehle, warna sab se pehla active warehouse.
+     */
+    public static function mainWarehouse(): ?self
+    {
+        return static::query()
+            ->where('is_active', true)
+            ->where('type', 'warehouse')
+            ->orderByRaw("CASE WHEN LOWER(name) LIKE '%main%' THEN 0 ELSE 1 END")
+            ->orderByRaw('CASE WHEN warehouse_id IS NOT NULL THEN 0 ELSE 1 END')
+            ->orderBy('id')
+            ->first();
+    }
+
     // Location ke stocks
     public function stocks()
     {

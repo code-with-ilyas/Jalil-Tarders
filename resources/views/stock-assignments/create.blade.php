@@ -39,16 +39,13 @@
                         {{-- Top fields --}}
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
-                                <label class="block text-sm font-bold text-[#0A2540] mb-1.5">From Location *</label>
-                                <select name="from_location_id" id="from_location_id" required
-                                        class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-[#E11D2E] focus:ring-4 focus:ring-red-200 outline-none transition bg-slate-50 focus:bg-white text-gray-900 font-bold text-sm">
-                                    <option value="">Select Source...</option>
-                                    @foreach($locations as $loc)
-                                        <option value="{{ $loc->id }}" {{ old('from_location_id') == $loc->id ? 'selected' : '' }}>
-                                            {{ $loc->name }} ({{ $loc->type }})
-                                        </option>
-                                    @endforeach
-                                </select>
+                                <label class="block text-sm font-bold text-[#0A2540] mb-1.5">Main Warehouse</label>
+                                {{-- Sirf Main Warehouse — select ka option nahi, yahi fix hai --}}
+                                <input type="hidden" name="from_location_id" id="from_location_id" value="{{ $mainLocation?->id }}">
+                                <div class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 bg-slate-100 text-gray-900 font-bold text-sm">
+                                    {{ $mainLocation?->name ?? 'Main Warehouse nahi mila — pehle Main Warehouse add karein' }}
+                                </div>
+                                <p class="text-xs text-slate-500 mt-1">Stock sirf Main Warehouse se driver ko jayega.</p>
                             </div>
 
                             <div>

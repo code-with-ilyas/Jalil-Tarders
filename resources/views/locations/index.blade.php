@@ -3,13 +3,9 @@
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
                 <h2 class="font-black text-2xl text-[#0A2540] tracking-tight">All Locations</h2>
-                <p class="text-sm text-slate-500 mt-1">Warehouses, Vehicles, and Shops</p>
+                <p class="text-sm text-slate-500 mt-1">Sirf Main Warehouse — nayi location add band hai</p>
             </div>
-            <a href="{{ route('locations.create') }}"
-               class="inline-flex items-center gap-2 bg-[#E11D2E] hover:bg-[#B80A1A] text-white px-5 py-2.5 rounded-xl font-black text-sm transition shadow-lg shadow-red-200 hover:-translate-y-0.5">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path></svg>
-                Add Location
-            </a>
+            {{-- Sirf Main Warehouse — nayi location add band hai --}}
         </div>
     </x-slot>
 
@@ -23,6 +19,10 @@
                 </svg>
                 <span>{{ session('success') }}</span>
             </div>
+        @endif
+
+        @if(session('error'))
+            <div class="bg-red-50 border-l-4 border-[#E11D2E] text-red-800 px-4 py-3 rounded-xl font-semibold text-sm shadow-sm">{{ session('error') }}</div>
         @endif
 
         {{-- Table Card --}}
@@ -101,7 +101,7 @@
                                     <span class="text-3xl">📍</span>
                                 </div>
                                 <div class="text-lg font-black text-[#0A2540]">No locations found</div>
-                                <p class="text-sm text-gray-500 mt-1">Click "Add Location" to create one</p>
+                                <p class="text-sm text-gray-500 mt-1">Main Warehouse add karein, location khud ban jayegi</p>
                             </td>
                         </tr>
                         @endforelse

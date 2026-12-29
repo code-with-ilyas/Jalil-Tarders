@@ -96,7 +96,9 @@ class SaleController extends Controller
             ->withSum('sales', 'due_amount')
             ->orderBy('name')
             ->get();
-        $locations = Location::where('is_active', true)->get();
+        // Sirf Main Warehouse — POS location default/fix, change nahi hogi
+        $mainLocation = Location::mainWarehouse();
+        $locations = $mainLocation ? collect([$mainLocation]) : collect();
         $products  = Product::where('is_active', true)->with('prices', 'stocks')->get();
 
         $productsData = $products->map(function ($p) {
@@ -120,16 +122,16 @@ class SaleController extends Controller
         }
         $nextInvoicePreview = 'INV-' . str_pad((string) ($maxInvoice + 1), 2, '0', STR_PAD_LEFT);
 
-        return view('sales.create', compact('customers', 'locations', 'products', 'productsData', 'nextInvoicePreview'));
+        return view('sales.create', compact('customers', 'locations', 'mainLocation', 'products', 'productsData', 'nextInvoicePreview'));
     }
 
     public function getStock(Request $request)
     {
-        $request->validate([
-            'location_id' => 'required|exists:locations,id',
-        ]);
-
-        $stocks = Stock::where('location_id', $request->location_id)->get();
+        // Sirf Main Warehouse ka stock — koi aur location nahi
+        $mainLocation = Location::mainWarehouse();
+        $stocks = $mainLocation
+            ? Stock::where('location_id', $mainLocation->id)->get()
+            : collect();
 
         $stockData = [];
         foreach ($stocks as $stock) {
@@ -263,7 +265,7 @@ class SaleController extends Controller
             'customer_id'        => 'nullable|exists:customers,id',
             'customer_phone'     => 'nullable|string|max:30',
             'customer_email'     => 'nullable|email|max:255',
-            'location_id'        => 'required|exists:locations,id',
+            'location_id'        => 'nullable|exists:locations,id',
             'type'               => 'required|in:retail,wholesale',
             'paid_amount'        => 'required|numeric|min:0',
             'discount'           => 'nullable|numeric|min:0',
@@ -274,11 +276,19 @@ class SaleController extends Controller
             'items.*.unit_price' => 'required|numeric|min:0',
         ]);
 
+        // Sirf Main Warehouse — POS sale yahin se hogi, location change nahi hogi
+        $mainLocation = Location::mainWarehouse();
+        if (!$mainLocation) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'location_id' => 'Main Warehouse nahi mila — pehle Main Warehouse add karein.',
+            ]);
+        }
+
         $result = app(\App\Services\SaleService::class)->createSale([
             'customer_id'    => $request->customer_id,
             'customer_phone' => $request->customer_phone,
             'customer_email' => $request->customer_email,
-            'location_id'    => $request->location_id,
+            'location_id'    => $mainLocation->id,
             'type'           => $request->type,
             'paid_amount'    => $request->paid_amount,
             'discount'       => $request->discount,

@@ -19,26 +19,17 @@ class LocationController extends Controller
 
     public function create()
     {
-        $warehouses = Warehouse::where('is_active', true)->get();
-        return view('locations.create', compact('warehouses'));
+        // Sirf Main Warehouse — yahan se koi aur location add nahi hogi
+        return redirect()->route('locations.index')
+            ->with('error', 'Sirf Main Warehouse hai — nayi location add band hai.');
     }
 
     public function store(Request $request)
     {
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'type' => 'required|in:warehouse,vehicle,shop',
-            'warehouse_id' => 'nullable|exists:warehouses,id',
-        ]);
-
-        Location::create([
-            'name' => $request->name,
-            'type' => $request->type,
-            'warehouse_id' => $request->warehouse_id,
-            'is_active' => true,
-        ]);
-
-        return redirect()->route('locations.index')->with('success', 'Location created successfully!');
+        // Sirf Main Warehouse — yahan se koi aur location add nahi hogi.
+        // Vehicle ki apni location gaari banne par system khud banata hai.
+        return redirect()->route('locations.index')
+            ->with('error', 'Sirf Main Warehouse hai — nayi location add band hai.');
     }
 
     public function edit(Location $location)
