@@ -29,6 +29,58 @@ class Product extends Model
         'is_active'  => 'boolean',
     ];
 
+    /** 1 wholesale unit (carton/bag) mein kitni retail/base quantity hai. */
+    public function unitFactor(): float
+    {
+        $f = (float) ($this->unit_size ?? 0);
+        return $f > 0 ? $f : 1.0;
+    }
+
+    public function hasConversion(): bool
+    {
+        return $this->unitFactor() > 1
+            && mb_strtolower(trim((string) $this->wholesale_unit)) !== mb_strtolower(trim((string) $this->unit));
+    }
+
+    /** Quantity ko stock wali base (retail) quantity mein badlein. */
+    public function toBaseQuantity(float $qty, ?string $unitTypeOrUnit = null): float
+    {
+        $u = mb_strtolower(trim((string) $unitTypeOrUnit));
+        $isWholesale = $u === 'wholesale'
+            || ($u !== '' && $u !== 'retail' && $u === mb_strtolower(trim((string) $this->wholesale_unit))
+                && $u !== mb_strtolower(trim((string) $this->unit)));
+        return round($qty * ($isWholesale ? $this->unitFactor() : 1.0), 2);
+    }
+
+    public function isWholesaleUnit(?string $unit): bool
+    {
+        $u = mb_strtolower(trim((string) $unit));
+        return $u === 'wholesale'
+            || ($u !== '' && $u === mb_strtolower(trim((string) $this->wholesale_unit))
+                && $u !== mb_strtolower(trim((string) $this->unit)));
+    }
+
+    /** Base stock ko dono surat mein: "91 pcs (7 carton + 7 pcs)" */
+    public function formatBaseQuantity(float $baseQty): string
+    {
+        $fmt = fn ($n) => rtrim(rtrim(number_format((float) $n, 2), '0'), '.');
+        $base = $fmt($baseQty) . ' ' . $this->unit;
+        if (!$this->hasConversion()) {
+            return $base;
+        }
+        $factor = $this->unitFactor();
+        $full = (int) floor($baseQty / $factor);
+        $rest = round($baseQty - $full * $factor, 2);
+        $whole = $full . ' ' . $this->wholesale_unit . ($rest > 0 ? ' + ' . $fmt($rest) . ' ' . $this->unit : '');
+        return $base . ' (' . $whole . ')';
+    }
+
+    /** Pieces wali base unit hai to decimal quantity nahi chalegi. */
+    public function baseIsPieces(): bool
+    {
+        return in_array(mb_strtolower(trim((string) $this->unit)), ['pcs', 'pc', 'piece', 'pieces', 'unit', 'units', 'item', 'items'], true);
+    }
+
     public function prices()
     {
         return $this->hasMany(ProductPrice::class);

@@ -306,18 +306,19 @@ class PurchaseReturnController extends Controller
                 ? (float) $stock->quantity - (float) ($stock->reserved_quantity ?? 0)
                 : 0.0;
 
-            if ($qty > $available) {
+            $baseQty = $product->toBaseQuantity($qty, $purchaseItem->unit);
+            if ($baseQty > $available) {
                 throw ValidationException::withMessages([
                     'items' => "Product {$product->name} ka stock {$location->name} par sirf {$available} hai — {$qty} return nahi ho sakta. Maal bik/assign ho chuka hai, pehle stock check karein.",
                 ]);
             }
 
-            $stock->decrement('quantity', $qty);
+            $stock->decrement('quantity', $baseQty);
 
             StockMovement::create([
                 'from_location_id' => $location->id,
                 'product_id' => $product->id,
-                'quantity' => $qty,
+                'quantity' => $baseQty,
                 'type' => 'purchase_return',
                 'reference_type' => PurchaseReturn::class,
                 'reference_id' => $purchaseReturn->id,
@@ -333,7 +334,8 @@ class PurchaseReturnController extends Controller
     private function reverseReturnStock(PurchaseReturn $purchaseReturn): void
     {
         foreach ($purchaseReturn->items as $item) {
-            $qty = (float) $item->quantity;
+            $product = $item->product_id ? Product::find($item->product_id) : null;
+            $qty = $product ? $product->toBaseQuantity((float) $item->quantity, $item->purchaseItem?->unit) : (float) $item->quantity;
             if ($qty <= 0 || !$item->product_id || !$purchaseReturn->location_id) continue;
 
             $stock = Stock::firstOrCreate(

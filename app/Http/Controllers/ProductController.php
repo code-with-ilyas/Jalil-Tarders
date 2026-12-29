@@ -39,12 +39,21 @@ class ProductController extends Controller
             'sku' => ['nullable', 'string', 'max:255', \Illuminate\Validation\Rule::unique('products', 'sku')->where('tenant_id', $tenantId)],
             'unit' => 'required|string|max:50',
             'wholesale_unit' => 'required|string|max:50',
-            'unit_size' => 'nullable|numeric|min:0',
+            'unit_size' => 'nullable|numeric|min:0.01',
             'category' => 'nullable|string|max:255',
             'cost_price' => 'nullable|numeric|min:0',
             'retail_price' => 'required|numeric|min:0',
             'wholesale_price' => 'required|numeric|min:0',
         ]);
+
+        // Wholesale unit retail se alag ho (carton vs pcs) to Unit Size lazmi hai:
+        // 1 carton = kitne pcs/kg, warna conversion nahi hogi.
+        if (mb_strtolower(trim((string) $request->wholesale_unit)) !== mb_strtolower(trim((string) $request->unit))
+            && (float) ($request->unit_size ?? 0) <= 0) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'unit_size' => 'Unit Size lazmi hai — 1 ' . $request->wholesale_unit . ' mein kitni ' . $request->unit . ' quantity hai, woh likhein (masalan 12).',
+            ]);
+        }
 
         DB::transaction(function () use ($request) {
             // 1. Product create karein
@@ -104,13 +113,20 @@ class ProductController extends Controller
             'sku' => ['nullable', 'string', 'max:255', \Illuminate\Validation\Rule::unique('products', 'sku')->where('tenant_id', $tenantId)->ignore($product->id)],
             'unit' => 'required|string|max:50',
             'wholesale_unit' => 'required|string|max:50',
-            'unit_size' => 'nullable|numeric|min:0',
+            'unit_size' => 'nullable|numeric|min:0.01',
             'category' => 'nullable|string|max:255',
             'cost_price' => 'nullable|numeric|min:0',
             'retail_price' => 'required|numeric|min:0',
             'wholesale_price' => 'required|numeric|min:0',
             'is_active' => 'boolean',
         ]);
+
+        if (mb_strtolower(trim((string) $request->wholesale_unit)) !== mb_strtolower(trim((string) $request->unit))
+            && (float) ($request->unit_size ?? 0) <= 0) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'unit_size' => 'Unit Size lazmi hai — 1 ' . $request->wholesale_unit . ' mein kitni ' . $request->unit . ' quantity hai, woh likhein (masalan 12).',
+            ]);
+        }
 
         DB::transaction(function () use ($request, $product) {
             // 1. Product update karein

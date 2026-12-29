@@ -148,6 +148,10 @@
                         </select>
                     </div>
                     <div class="col-span-3">
+                        <select name="items[${rowId}][unit_type]" onchange="checkStock()" class="w-full px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs font-bold mb-1">
+                            <option value="wholesale" selected>Wholesale (carton)</option>
+                            <option value="retail">Retail (pcs/kg)</option>
+                        </select>
                         <input type="number" name="items[${rowId}][quantity]" step="0.01" min="0.01" placeholder="Qty" required
                                class="w-full px-3 py-2 rounded-lg border-2 border-slate-200 focus:border-[#E11D2E] focus:ring-2 focus:ring-red-200 outline-none bg-white text-gray-900 font-bold text-sm"
                                oninput="checkStock()">
@@ -194,7 +198,9 @@
             if (opt && opt.value) {
                 const stock = opt.dataset.stock;
                 const unit = opt.dataset.unit;
-                avail.innerHTML = `Available: <b class="text-[#00A651]">${stock} ${unit}</b>`;
+                const p = productsData.find(x => x.id == opt.value);
+                const factor = parseFloat(p?.unit_size) || 1;
+                avail.innerHTML = `Available: <b class="text-[#00A651]">${stock} ${unit}</b>` + (factor > 1 ? ` (${Math.floor(stock / factor)} ${p.wholesale_unit})` : '');
             } else {
                 avail.innerHTML = '';
             }
@@ -208,7 +214,10 @@
                 const row = select.closest('[id^="row-"]');
                 const qty = parseFloat(row.querySelector('input[name*="[quantity]"]').value) || 0;
                 const stock = parseFloat(select.options[select.selectedIndex].dataset.stock) || 0;
-                if (qty > stock) exceeds = true;
+                const p = productsData.find(x => x.id == select.value);
+                const unitType = row.querySelector('select[name*="[unit_type]"]')?.value || 'retail';
+                const baseQty = unitType === 'wholesale' ? qty * (parseFloat(p?.unit_size) || 1) : qty;
+                if (baseQty > stock) exceeds = true;
             });
             document.getElementById('stock-warning').classList.toggle('hidden', !exceeds);
         }

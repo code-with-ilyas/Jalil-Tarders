@@ -139,17 +139,20 @@ class SaleReturnService
                     'total'          => round($qty * (float) $saleItem->unit_price, 2),
                 ]);
 
+                // Return quantity sale wali unit mein hai; stock base mein barhega
+                $product = \App\Models\Product::find($saleItem->product_id);
+                $baseQty = $product ? $product->toBaseQuantity($qty, $sale->type ?? 'retail') : $qty;
                 $stock = Stock::firstOrCreate(
                     ['location_id' => $sale->location_id, 'product_id' => $saleItem->product_id],
                     ['quantity' => 0]
                 );
                 $stock = Stock::where('id', $stock->id)->lockForUpdate()->first();
-                $stock->increment('quantity', $qty);
+                $stock->increment('quantity', $baseQty);
 
                 StockMovement::create([
                     'to_location_id' => $sale->location_id,
                     'product_id'     => $saleItem->product_id,
-                    'quantity'       => $qty,
+                    'quantity'       => $baseQty,
                     'type'           => 'return',
                     'reference_type' => SaleReturn::class,
                     'reference_id'   => $saleReturn->id,

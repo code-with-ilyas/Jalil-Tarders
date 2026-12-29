@@ -110,6 +110,7 @@ class SaleController extends Controller
                 'wholesale_price' => (float) $p->wholesalePrice(),
                 'unit'            => $p->unit,
                 'wholesale_unit'  => $p->wholesale_unit,
+                'unit_size'       => $p->unitFactor(),
                 'stock_by_location' => $p->stocks->pluck('quantity', 'location_id')->toArray(),
             ];
         });
@@ -320,7 +321,8 @@ class SaleController extends Controller
                     ->first();
 
                 if ($stock) {
-                    $stock->increment('quantity', $item->quantity);
+                    $product = \App\Models\Product::find($item->product_id);
+                    $stock->increment('quantity', $product ? $product->toBaseQuantity((float) $item->quantity, $sale->type ?? 'retail') : (float) $item->quantity);
                 }
 
                 StockMovement::where('reference_type', Sale::class)
