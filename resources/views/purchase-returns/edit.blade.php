@@ -47,11 +47,8 @@
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             <div>
                                 <label class="block text-xs font-black text-[#0A2540] uppercase tracking-widest mb-1.5">Stock Location</label>
-                                <select name="location_id" class="w-full px-4 py-2.5 rounded-xl border-2 border-slate-200 focus:border-[#E11D2E] focus:ring-4 focus:ring-red-200 outline-none font-semibold text-sm transition bg-slate-50 focus:bg-white text-gray-900">
-                                    @foreach($locations as $loc)
-                                        <option value="{{ $loc->id }}" @selected($locationId == $loc->id)>{{ $loc->name }}</option>
-                                    @endforeach
-                                </select>
+                                <input type="hidden" name="location_id" value="{{ $locationId }}">
+                        <div class="w-full px-4 py-2.5 rounded-xl border-2 border-slate-200 font-semibold text-sm bg-slate-50 text-gray-900">{{ $locations->first()?->name ?? 'Main Warehouse' }}</div>
                             </div>
                             <div>
                                 <label class="block text-xs font-black text-[#0A2540] uppercase tracking-widest mb-1.5">Return Date</label>

@@ -1544,6 +1544,7 @@ class MainOfflineController extends Controller
                 return $this->errorResult($clientRef, 'purchase', 'Item price ghalat hai (' . $productName . ').');
             }
             $items[] = [
+                'product_id'   => is_numeric($raw['product_id'] ?? null) ? (int) $raw['product_id'] : null,
                 'product_name' => $productName,
                 'quantity'     => (float) $qty,
                 'unit'         => isset($raw['unit']) ? mb_substr(trim((string) $raw['unit']), 0, 30) : null,
@@ -1573,8 +1574,9 @@ class MainOfflineController extends Controller
             ? ($dateSource->isFuture() ? today()->toDateString() : $dateSource->toDateString())
             : today()->toDateString();
 
+        $purchaseService = app(PurchaseService::class);
         try {
-            $purchase = app(PurchaseService::class)->createPurchase([
+            $purchase = $purchaseService->createPurchase([
                 'supplier_id'         => $supplierId,
                 'supplier_invoice_no' => isset($payload['supplier_invoice_no']) ? mb_substr(trim((string) $payload['supplier_invoice_no']), 0, 100) : null,
                 'purchase_date'       => $purchaseDate,
@@ -1613,7 +1615,10 @@ class MainOfflineController extends Controller
             'total_amount' => (float) $purchase->total_amount,
             'paid_amount'  => (float) $purchase->paid_amount,
             'due_amount'   => (float) $purchase->due_amount,
-            'message'      => 'Purchase sync ho gayi.',
+            'message'      => 'Purchase sync ho gayi. Stock Main Warehouse mein automatic plus ho gaya hai.'
+                . (!empty($purchaseService->unmatchedNames())
+                    ? ' Note: ' . implode(', ', $purchaseService->unmatchedNames()) . ' ka product match nahi mila, un ka stock plus nahi hua.'
+                    : ''),
         ];
     }
 

@@ -29,7 +29,8 @@ use Tests\TestCase;
  * offline + driver stock return offline queue.
  *
  * Policies under test:
- *  - Purchase stock nahi barhati; cost_price naam-match se update hoti hai;
+ *  - Purchase stock Main Warehouse mein automatic plus karti hai;
+ *    cost_price naam-match se update hoti hai;
  *    supplier due Purchase::recalculate() se banta hai.
  *  - Sale return excess cap hota hai, zyada hissa Admin Review (return_excess).
  *  - Assignment partial: jitna available (quantity − reserved) utna assign,
@@ -307,8 +308,9 @@ class MainOfflinePhase2Test extends TestCase
         $this->assertSame(1, $purchase->payments()->count());
         // Cost price naam-match se latest unit price par update
         $this->assertSame(62.0, (float) $this->product->fresh()->cost_price);
-        // Purchase stock NAHI barhati
-        $this->assertSame(20.0, $this->stockQty($this->product, $this->warehouse));
+        // Purchase stock Main Warehouse mein automatic plus hoti hai (20 + 10);
+        // Unknown Item ka product match nahi, us ka stock plus nahi hota
+        $this->assertSame(30.0, $this->stockQty($this->product, $this->warehouse));
         $this->assertSame(520.0, $this->supplier->fresh()->totalDue());
 
         // Duplicate client_ref → doosri purchase nahi
@@ -862,7 +864,8 @@ class MainOfflinePhase2Test extends TestCase
                 ],
             ])->assertRedirect(route('stock-assignments.index'));
 
-        $this->assertSame(15.0, $this->stockQty($this->product, $this->warehouse));
+        // Purchase ke 4 stock automatic plus, phir assignment ke 5 kam: 20 + 4 - 5
+        $this->assertSame(19.0, $this->stockQty($this->product, $this->warehouse));
         $this->assertSame(5.0, $this->stockQty($this->product, $this->vehicleLocation));
 
         // Online assignment stock se zyada par error deta hai (strict)
@@ -876,7 +879,7 @@ class MainOfflinePhase2Test extends TestCase
                 ],
             ])->assertSessionHasErrors('items');
 
-        $this->assertSame(15.0, $this->stockQty($this->product, $this->warehouse));
+        $this->assertSame(19.0, $this->stockQty($this->product, $this->warehouse));
     }
 
     public function test_online_sale_return_still_strict(): void

@@ -4,10 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\Purchase;
-use App\Models\PurchaseItem;
 use App\Models\Supplier;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class PurchaseController extends Controller
 {
@@ -50,8 +48,12 @@ class PurchaseController extends Controller
     {
         $suppliers = Supplier::where('is_active', true)->orderBy('name')->get();
         $selectedSupplierId = $request->get('supplier_id');
+        // Product one-time entry hai — purchase mein dropdown se select hoga,
+        // save par stock Main Warehouse mein automatic plus ho jayega.
+        $products = Product::where('is_active', true)->orderBy('name')
+            ->get(['id', 'name', 'sku', 'unit', 'cost_price']);
 
-        return view('purchases.create', compact('suppliers', 'selectedSupplierId'));
+        return view('purchases.create', compact('suppliers', 'selectedSupplierId', 'products'));
     }
 
     public function store(Request $request)
@@ -62,13 +64,21 @@ class PurchaseController extends Controller
             'purchase_date'       => 'required|date',
             'notes'               => 'nullable|string',
             'items'               => 'required|array|min:1',
-            'items.*.product_name' => 'required|string|max:255',
+            'items.*.product_id'   => 'nullable|exists:products,id',
+            'items.*.product_name' => 'nullable|string|max:255',
             'items.*.quantity'     => 'required|numeric|min:0.01',
             'items.*.unit'         => 'nullable|string|max:30',
             'items.*.unit_price'   => 'required|numeric|min:0',
         ]);
 
-        app(\App\Services\PurchaseService::class)->createPurchase([
+        foreach ($request->items as $item) {
+            if (empty($item['product_id']) && trim((string) ($item['product_name'] ?? '')) === '') {
+                return back()->withInput()->with('error', 'Har item mein product dropdown se select karein.');
+            }
+        }
+
+        $service = app(\App\Services\PurchaseService::class);
+        $service->createPurchase([
             'supplier_id'         => $request->supplier_id,
             'supplier_invoice_no' => $request->supplier_invoice_no,
             'purchase_date'       => $request->purchase_date,
@@ -76,8 +86,13 @@ class PurchaseController extends Controller
             'items'               => $request->items,
         ], auth()->user());
 
-        return redirect()->route('purchases.index')
-            ->with('success', 'Purchase record ho gaya! Ab payments add karein.');
+        $message = 'Purchase record ho gaya! Stock Main Warehouse mein automatic plus ho gaya hai. Ab payments add karein.';
+        if (!empty($service->unmatchedNames())) {
+            $message .= ' Note: ' . implode(', ', $service->unmatchedNames())
+                . ' ka product match nahi mila, un ka stock plus nahi hua — product pehle add karke dropdown se select karein.';
+        }
+
+        return redirect()->route('purchases.index')->with('success', $message);
     }
 
     public function show(Purchase $purchase)
@@ -98,12 +113,12 @@ class PurchaseController extends Controller
         }
 
         $suppliers = Supplier::where('is_active', true)->orderBy('name')->get();
-        
-        // Items load karna lazmi hai
+        $products = Product::where('is_active', true)->orderBy('name')
+            ->get(['id', 'name', 'sku', 'unit', 'cost_price']);
+
         $purchase->load('items');
 
-        // Ye line '$purchase' variable ko view mein pass karti hai
-        return view('purchases.edit', compact('purchase', 'suppliers'));
+        return view('purchases.edit', compact('purchase', 'suppliers', 'products'));
     }
 
     public function update(Request $request, Purchase $purchase)
@@ -122,11 +137,18 @@ class PurchaseController extends Controller
             'purchase_date'       => 'required|date',
             'notes'               => 'nullable|string',
             'items'               => 'required|array|min:1',
-            'items.*.product_name' => 'required|string|max:255',
+            'items.*.product_id'   => 'nullable|exists:products,id',
+            'items.*.product_name' => 'nullable|string|max:255',
             'items.*.quantity'     => 'required|numeric|min:0.01',
             'items.*.unit'         => 'nullable|string|max:30',
             'items.*.unit_price'   => 'required|numeric|min:0',
         ]);
+
+        foreach ($request->items as $item) {
+            if (empty($item['product_id']) && trim((string) ($item['product_name'] ?? '')) === '') {
+                return back()->withInput()->with('error', 'Har item mein product dropdown se select karein.');
+            }
+        }
 
         $newTotal = collect($request->items)->sum(fn ($i) => (float) $i['quantity'] * (float) $i['unit_price']);
         $alreadyPaid = (float) $purchase->payments()->sum('amount');
@@ -134,51 +156,22 @@ class PurchaseController extends Controller
             return back()->withInput()->with('error', 'Purchase total paid amount (Rs. ' . number_format($alreadyPaid, 0) . ') se kam nahi ho sakta — pehle payment adjust/delete karein.');
         }
 
-        DB::transaction(function () use ($request, $purchase) {
-            $total = 0;
-            foreach ($request->items as $item) {
-                $total += $item['quantity'] * $item['unit_price'];
-            }
-            $total = round($total, 2);
+        $service = app(\App\Services\PurchaseService::class);
+        $service->updatePurchase($purchase, [
+            'supplier_id'         => $request->supplier_id,
+            'supplier_invoice_no' => $request->supplier_invoice_no,
+            'purchase_date'       => $request->purchase_date,
+            'notes'               => $request->notes,
+            'items'               => $request->items,
+        ], auth()->user());
 
-            $summary = collect($request->items)
-                ->map(fn ($i) => $i['quantity'] . ($i['unit'] ?? '') . ' ' . $i['product_name'])
-                ->implode(', ');
+        $message = 'Purchase update ho gaya! Stock Main Warehouse mein dobara hisaab ho gaya hai.';
+        if (!empty($service->unmatchedNames())) {
+            $message .= ' Note: ' . implode(', ', $service->unmatchedNames())
+                . ' ka product match nahi mila, un ka stock adjust nahi hua.';
+        }
 
-            $purchase->update([
-                'supplier_id'         => $request->supplier_id,
-                'supplier_invoice_no' => $request->supplier_invoice_no,
-                'purchase_date'       => $request->purchase_date,
-                'items_summary'       => $summary,
-                'total_amount'        => $total,
-                'notes'               => $request->notes,
-            ]);
-
-            // Payments waisi ki waisi rehti hain; supplier badla ho to
-            // payments bhi naye supplier par shift hon taake ledger sahi rahe.
-            $purchase->payments()->update(['supplier_id' => $request->supplier_id]);
-
-            $purchase->items()->delete();
-
-            foreach ($request->items as $item) {
-                PurchaseItem::create([
-                    'purchase_id'  => $purchase->id,
-                    'product_name' => $item['product_name'],
-                    'quantity'     => $item['quantity'],
-                    'unit'         => $item['unit'] ?? null,
-                    'unit_price'   => $item['unit_price'],
-                    'total'        => $item['quantity'] * $item['unit_price'],
-                ]);
-            }
-
-            app(\App\Services\PurchaseService::class)->syncProductCostPrices($request->items);
-
-            // Paid/due/status payments se dobara hisaab — edit ke baad
-            // supplier due hamesha sahi rahe, duplicate entry nahi banti.
-            $purchase->recalculate();
-        });
-
-        return redirect()->route('purchases.index')->with('success', 'Purchase update ho gaya!');
+        return redirect()->route('purchases.index')->with('success', $message);
     }
 
     public function destroy(Purchase $purchase)
@@ -191,9 +184,10 @@ class PurchaseController extends Controller
             return back()->with('error', 'Purchase delete nahi ho sakta — is par purchase returns ho chuke hain. Pehle returns delete karein.');
         }
 
-        $purchase->delete();
+        app(\App\Services\PurchaseService::class)->deletePurchase($purchase, auth()->user());
 
-        return redirect()->route('purchases.index')->with('success', 'Purchase delete ho gaya!');
+        return redirect()->route('purchases.index')
+            ->with('success', 'Purchase delete ho gaya! Stock Main Warehouse se wapas kam kar diya gaya hai.');
     }
 
 }

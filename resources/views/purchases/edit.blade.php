@@ -79,12 +79,13 @@
                     </button>
                 </div>
 
+                <p class="px-5 py-2 text-xs font-semibold text-slate-500">Product dropdown se select karein — save karne par stock <span class="font-black text-[#0A2540]">Main Warehouse</span> mein automatic plus ho jayega, manual stock dalne ki zaroorat nahi.</p>
                 <div class="overflow-x-auto">
                     <table class="w-full">
                         <thead>
                             <tr class="bg-[#0A2540] text-white border-b-2 border-[#E11D2E]">
                                 <th class="px-3 py-2.5 text-left text-[10px] font-black uppercase text-white w-10">#</th>
-                                <th class="px-3 py-2.5 text-left text-[10px] font-black uppercase text-white">Item Name *</th>
+                                <th class="px-3 py-2.5 text-left text-[10px] font-black uppercase text-white">Product *</th>
                                 <th class="px-3 py-2.5 text-left text-[10px] font-black uppercase text-white w-24">Qty *</th>
                                 <th class="px-3 py-2.5 text-left text-[10px] font-black uppercase text-white w-20">Unit</th>
                                 <th class="px-3 py-2.5 text-left text-[10px] font-black uppercase text-white w-28">Unit Price *</th>
@@ -97,9 +98,15 @@
                                 <tr>
                                     <td class="px-3 py-2 text-center text-xs font-black text-[#0A2540]" x-text="index + 1"></td>
                                     <td class="px-3 py-2">
-                                        <input type="text" :name="'items[' + index + '][product_name]'" x-model="row.product_name" required
-                                               placeholder="e.g. Sugar"
-                                               class="w-full px-3 py-2 rounded-lg border-2 border-slate-200 focus:border-[#E11D2E] outline-none bg-slate-50 focus:bg-white font-medium text-sm">
+                                        <input type="hidden" :name="'items[' + index + '][product_name]'" x-model="row.product_name">
+                                        <select :name="'items[' + index + '][product_id]'" x-model.number="row.product_id" @change="selectProduct(row)" required
+                                                class="w-full px-3 py-2 rounded-lg border-2 border-slate-200 focus:border-[#E11D2E] outline-none bg-slate-50 focus:bg-white font-medium text-sm">
+                                            <option value="">— Product select karein —</option>
+                                            @foreach($products as $product)
+                                                <option value="{{ $product->id }}">{{ $product->name }}@if($product->sku) ({{ $product->sku }})@endif</option>
+                                            @endforeach
+                                        </select>
+                                        <p x-show="!row.product_id && row.product_name" x-text="'Purana naam: ' + row.product_name + ' — product select karein'" class="text-[11px] font-semibold text-amber-600 mt-1"></p>
                                     </td>
                                     <td class="px-3 py-2">
                                         <input type="number" step="0.01" min="0.01" :name="'items[' + index + '][quantity]'" x-model.number="row.quantity" @input="calcRow(row)" required
@@ -148,6 +155,7 @@
 
     @php
         $formattedItems = $purchase->items->map(fn ($i) => [
+            'product_id' => $i->product_id ?? \App\Models\Product::findByPurchaseName($i->product_name)?->id,
             'product_name' => $i->product_name,
             'quantity' => (float) $i->quantity,
             'unit' => $i->unit ?? '',
@@ -155,10 +163,18 @@
         ])->values()->all();
     @endphp
 
+    @php
+        $productsJson = $products->map(fn ($pr) => [
+            'id' => $pr->id, 'name' => $pr->name,
+            'unit' => $pr->unit ?? '', 'cost_price' => (float) ($pr->cost_price ?? 0),
+        ])->values()->all();
+    @endphp
+
     <script>
         function purchaseForm() {
             return {
                 rows: [],
+                products: @json($productsJson),
                 nextId: 1,
                 init() {
                     const oldItems = @json(old('items', []));
@@ -168,6 +184,7 @@
                         sourceItems.forEach(item => {
                             this.rows.push({
                                 id: this.nextId++,
+                                product_id: item.product_id ? parseInt(item.product_id) : '',
                                 product_name: item.product_name || '',
                                 quantity: parseFloat(item.quantity) || 0,
                                 unit: item.unit || '',
@@ -182,6 +199,7 @@
                 addRow() {
                     this.rows.push({
                         id: this.nextId++,
+                        product_id: '',
                         product_name: '',
                         quantity: 0,
                         unit: '',
@@ -192,6 +210,17 @@
                 removeRow(index) {
                     if (this.rows.length > 1) {
                         this.rows.splice(index, 1);
+                    }
+                },
+                selectProduct(row) {
+                    const product = this.products.find(p => p.id === parseInt(row.product_id));
+                    if (product) {
+                        row.product_name = product.name;
+                        if (!row.unit) row.unit = product.unit || '';
+                        if (!row.unit_price && product.cost_price > 0) row.unit_price = product.cost_price;
+                        this.calcRow(row);
+                    } else {
+                        row.product_name = '';
                     }
                 },
                 calcRow(row) {

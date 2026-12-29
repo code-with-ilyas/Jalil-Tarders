@@ -79,10 +79,10 @@ class PurchaseReturnController extends Controller
             }
         }
 
-        $locations = $this->activeLocations();
-        $locationId = $request->filled('location_id')
-            ? (int) $request->location_id
-            : ($locations->first()?->id);
+        // Return hamesha Main Warehouse se — location select nahi hoti
+        $mainLocation = Location::mainWarehouse();
+        $locations = $mainLocation ? collect([$mainLocation]) : collect();
+        $locationId = $mainLocation?->id;
 
         $itemRows = $purchase ? $this->itemRows($purchase, $locationId) : collect();
 
@@ -162,8 +162,9 @@ class PurchaseReturnController extends Controller
         $purchaseReturn->load('items', 'purchase.items', 'supplier');
         $purchase = $purchaseReturn->purchase;
 
-        $locations = $this->activeLocations();
-        $locationId = $purchaseReturn->location_id ?? $locations->first()?->id;
+        $mainLocation = Location::mainWarehouse();
+        $locations = $mainLocation ? collect([$mainLocation]) : collect();
+        $locationId = $mainLocation?->id;
 
         // Har purchase item ke liye max returnable = purchased − doosri returns ki qty
         $returnedByOthers = [];
@@ -271,7 +272,7 @@ class PurchaseReturnController extends Controller
                 ]);
             }
 
-            $product = Product::findByPurchaseName($purchaseItem->product_name);
+            $product = $purchaseItem->product_id ? Product::find($purchaseItem->product_id) : Product::findByPurchaseName($purchaseItem->product_name);
             $lineTotal = $qty * (float) $purchaseItem->unit_price;
             $total += $lineTotal;
 
@@ -357,27 +358,17 @@ class PurchaseReturnController extends Controller
 
     private function resolveLocation(?int $locationId): ?Location
     {
-        if ($locationId) {
-            return Location::findOrFail($locationId);
-        }
-
-        return $this->activeLocations()->first();
+        // Doosri location bhejne par bhi return Main Warehouse se hoga
+        return Location::mainWarehouse();
     }
 
-    private function activeLocations()
-    {
-        return Location::where('is_active', true)
-            ->orderByRaw("CASE WHEN type = 'warehouse' THEN 0 ELSE 1 END")
-            ->orderBy('name')
-            ->get();
-    }
 
     /** Create form ke liye har purchase item ki row: purchased/returned/max/stock. */
     private function itemRows(Purchase $purchase, ?int $locationId)
     {
         return $purchase->items->map(function ($item) use ($purchase, $locationId) {
             $returned = $purchase->getReturnedQuantity($item->id);
-            $product = Product::findByPurchaseName($item->product_name);
+            $product = $item->product_id ? Product::find($item->product_id) : Product::findByPurchaseName($item->product_name);
             $stockAvailable = null;
 
             if ($product && $locationId) {
