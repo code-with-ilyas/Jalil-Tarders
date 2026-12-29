@@ -62,6 +62,35 @@ class BaqayaController extends Controller
         ));
     }
 
+    /**
+     * Pending Dues (Baqaya Udhar) A4 print — sirf pending dues walay
+     * customers, customer name ke saath. Cleared accounts print nahi honge.
+     * Screen par live search laga ho to print bhi wahi filtered pending
+     * dues dikhayega. Tenant isolation Customer model ke global scope se
+     * waisi hi rahegi — doosre account ka data print nahi hoga.
+     */
+    public function pendingPrint(Request $request)
+    {
+        $search = $request->filled('search') ? trim((string) $request->search) : '';
+
+        $customers = Customer::whereHas('sales', function ($q) {
+                $q->where('due_amount', '>', 0);
+            })
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where(function ($sub) use ($search) {
+                    $sub->where('name', 'LIKE', "%{$search}%")
+                        ->orWhere('phone', 'LIKE', "%{$search}%");
+                });
+            })
+            ->withSum('sales', 'due_amount')
+            ->orderByDesc('sales_sum_due_amount')
+            ->get();
+
+        $totalPending = (float) $customers->sum('sales_sum_due_amount');
+
+        return view('baqaya.pending-print', compact('customers', 'totalPending', 'search'));
+    }
+
     public function show(Customer $customer)
     {
         $salesAll = $customer->sales()->latest()->get();
