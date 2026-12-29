@@ -56,6 +56,7 @@
             this.selectedCode = u.code;
             this.query = this.formatLabel(u);
             this.open = false;
+            document.dispatchEvent(new CustomEvent('unit-selected', { detail: { field: @js($field), code: u.code } }));
         },
 
         clearSelection() {
