@@ -13,9 +13,8 @@
             'applies_to' => 'custom',
         ]);
     }
-    if ($selectedCode === '' && $unitItems->isNotEmpty()) {
-        $selectedCode = $unitItems->first()['code'];
-    }
+    // By default kuch select nahi hoga — admin khud dropdown se select karega.
+    // Edit page par saved unit hi selected ayega.
     $inputId = 'unit-search-' . $field;
 @endphp
 
@@ -82,7 +81,7 @@
      }"
      x-init="init()"
      @click.outside="open = false"
-     class="relative">
+     class="relative {{ $span ?? '' }}">
 
     <div class="flex items-center justify-between mb-1.5">
         <label for="{{ $inputId }}" class="block text-sm font-bold text-[#0A2540]">{{ $label }}</label>

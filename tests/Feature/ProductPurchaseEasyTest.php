@@ -77,6 +77,15 @@ class ProductPurchaseEasyTest extends TestCase
                 ->assertSee('name="wholesale_price"', false)
                 ->assertSee('name="retail_price"', false);
         }
+
+        // Side by side cards (picture jaisa) + units dropdown se select,
+        // by default kuch select nahi — create page par dono khaali.
+        $this->actingAs($this->admin)->get(route('products.create'))
+            ->assertOk()
+            ->assertSee('lg:grid-cols-2', false)
+            ->assertSee('Select wholesale unit')
+            ->assertSee('Select retail unit')
+            ->assertSee('selectedCode: ""', false);
     }
 
     public function test_purchase_page_loads_wholesale_unit_and_size_and_converts(): void
