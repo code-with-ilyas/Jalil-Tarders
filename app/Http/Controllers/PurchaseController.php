@@ -89,10 +89,6 @@ class PurchaseController extends Controller
 
     public function edit(Purchase $purchase)
     {
-        if ($purchase->payments()->count() > 0) {
-            return back()->with('error', 'Purchase edit nahi ho sakta — payments ho chuki hain.');
-        }
-
         if ($purchase->returns()->count() > 0) {
             return back()->with('error', 'Purchase edit nahi ho sakta — is par purchase returns ho chuke hain. Pehle returns delete karein.');
         }
@@ -108,10 +104,6 @@ class PurchaseController extends Controller
 
     public function update(Request $request, Purchase $purchase)
     {
-        if ($purchase->payments()->count() > 0) {
-            return back()->with('error', 'Purchase edit nahi ho sakta — payments ho chuki hain.');
-        }
-
         if ($purchase->returns()->count() > 0) {
             return back()->with('error', 'Purchase edit nahi ho sakta — is par purchase returns ho chuke hain. Pehle returns delete karein.');
         }
@@ -128,11 +120,18 @@ class PurchaseController extends Controller
             'items.*.unit_price'   => 'required|numeric|min:0',
         ]);
 
+        $newTotal = collect($request->items)->sum(fn ($i) => (float) $i['quantity'] * (float) $i['unit_price']);
+        $alreadyPaid = (float) $purchase->payments()->sum('amount');
+        if (round($newTotal, 2) < round($alreadyPaid, 2)) {
+            return back()->withInput()->with('error', 'Purchase total paid amount (Rs. ' . number_format($alreadyPaid, 0) . ') se kam nahi ho sakta — pehle payment adjust/delete karein.');
+        }
+
         DB::transaction(function () use ($request, $purchase) {
             $total = 0;
             foreach ($request->items as $item) {
                 $total += $item['quantity'] * $item['unit_price'];
             }
+            $total = round($total, 2);
 
             $summary = collect($request->items)
                 ->map(fn ($i) => $i['quantity'] . ($i['unit'] ?? '') . ' ' . $i['product_name'])
@@ -144,9 +143,12 @@ class PurchaseController extends Controller
                 'purchase_date'       => $request->purchase_date,
                 'items_summary'       => $summary,
                 'total_amount'        => $total,
-                'due_amount'          => $total,
                 'notes'               => $request->notes,
             ]);
+
+            // Payments waisi ki waisi rehti hain; supplier badla ho to
+            // payments bhi naye supplier par shift hon taake ledger sahi rahe.
+            $purchase->payments()->update(['supplier_id' => $request->supplier_id]);
 
             $purchase->items()->delete();
 
@@ -162,6 +164,10 @@ class PurchaseController extends Controller
             }
 
             app(\App\Services\PurchaseService::class)->syncProductCostPrices($request->items);
+
+            // Paid/due/status payments se dobara hisaab — edit ke baad
+            // supplier due hamesha sahi rahe, duplicate entry nahi banti.
+            $purchase->recalculate();
         });
 
         return redirect()->route('purchases.index')->with('success', 'Purchase update ho gaya!');
