@@ -85,6 +85,10 @@ class BaqayaPendingPrintTest extends TestCase
             ->assertSee('950.00')
             ->assertDontSee('Cleared Customer')
             ->assertSee('window.print()', false)
+            // Print/cancel ke baad khud Baqaya Udhar page par redirect,
+            // print page par rukna nahi hai
+            ->assertSee("window.addEventListener('afterprint'", false)
+            ->assertSee('window.location.href = baqayaUrl', false)
             ->assertSee('Total Pending Dues');
     }
 
