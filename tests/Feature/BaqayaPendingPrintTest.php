@@ -69,7 +69,8 @@ class BaqayaPendingPrintTest extends TestCase
             ->get(route('baqaya.index'))
             ->assertOk()
             ->assertSee('Print A4')
-            ->assertSee(route('baqaya.print-pending'), false);
+            ->assertSee(route('baqaya.print-pending'), false)
+            ->assertDontSee('target="_blank" rel="noopener"', false);
 
         // Print mein sirf pending dues, naam ke saath; cleared nahi
         $this->actingAs($this->admin)
@@ -82,7 +83,9 @@ class BaqayaPendingPrintTest extends TestCase
             ->assertSee('600.00')
             ->assertSee('350.00')
             ->assertSee('950.00')
-            ->assertDontSee('Cleared Customer');
+            ->assertDontSee('Cleared Customer')
+            ->assertSee('window.print()', false)
+            ->assertSee('Total Pending Dues');
     }
 
     public function test_pending_dues_print_respects_search_and_tenant_isolation(): void
