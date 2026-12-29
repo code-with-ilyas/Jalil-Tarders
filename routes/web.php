@@ -225,6 +225,7 @@ Route::middleware(['auth', 'tenant.active', 'station.access', 'password.changed'
 
         Route::prefix('baqaya')->name('baqaya.')->group(function () {
             Route::get('/', [BaqayaController::class, 'index'])->name('index');
+            Route::get('/print-pending', [BaqayaController::class, 'pendingPrint'])->name('print-pending');
             Route::get('/{customer}', [BaqayaController::class, 'show'])->name('show');
             Route::get('/{customer}/whatsapp', [BaqayaController::class, 'whatsappSlip'])->name('whatsapp');
             Route::get('/{customer}/whatsapp-send', [BaqayaController::class, 'whatsappDirect'])->name('whatsapp.send');
