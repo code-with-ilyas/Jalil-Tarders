@@ -3,6 +3,10 @@
         /* Is page par sidebar nahi — poora page products assign ke liye */
         #sidebar { display: none !important; }
         .lg\:pl-64 { padding-left: 0 !important; }
+        html, body { overflow: hidden !important; height: 100dvh; }
+        .sa-page { height: calc(100dvh - 4.5rem); display: flex; flex-direction: column; }
+        #assign-form { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+        #items-container { flex: 1; min-height: 0; overflow-y: auto; }
         .sa-card { display:flex; align-items:center; gap:.6rem; background:#fff; border:1px solid #e2e8f0; border-radius:.9rem; padding:.45rem .7rem; }
         .sa-pm { width:2rem; height:2rem; border-radius:.6rem; font-weight:900; background:#0A2540; color:#fff; }
         .sa-result { display:flex; justify-content:space-between; width:100%; text-align:left; padding:.4rem .7rem; font-size:.8rem; font-weight:700; color:#0A2540; }
@@ -12,17 +16,8 @@
         .qty-num { padding:.8rem 0; border-radius:.8rem; background:#f1f5f9; font-weight:900; color:#0A2540; }
         .qty-num:hover { background:#E11D2E; color:#fff; }
     </style>
-    <x-slot name="header">
-        <div class="flex items-center justify-between gap-3">
-            <h2 class="font-black text-xl text-[#0A2540]">Stock Assignment</h2>
-            <div class="flex items-center gap-2">
-                <a href="{{ route('stock-assignments.index') }}" class="px-4 py-2 rounded-xl border-2 border-slate-200 text-[#0A2540] font-bold text-sm">Cancel</a>
-                <button type="submit" form="assign-form" class="bg-[#00A651] hover:bg-[#007A3D] text-white px-6 py-2 rounded-xl font-black text-sm shadow">Save</button>
-            </div>
-        </div>
-    </x-slot>
 
-    <div class="bg-[#F1F5F9] -m-4 sm:-m-6 p-3 sm:p-4">
+    <div class="sa-page bg-[#F1F5F9] -m-4 sm:-m-6 p-3 sm:p-4">
         @if($errors->any())
             <div class="mb-3 bg-red-50 border-l-4 border-[#E11D2E] text-red-700 px-4 py-2 rounded-xl text-sm font-semibold">
                 @foreach($errors->all() as $err)<div>{{ $err }}</div>@endforeach
@@ -31,7 +26,15 @@
         <form method="POST" action="{{ route('stock-assignments.store') }}" id="assign-form">
             @csrf
             {{-- Small header: Main Warehouse / Vehicle / Date / Notes --}}
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm px-3 py-2 grid grid-cols-2 lg:grid-cols-4 gap-2 items-end">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm px-3 py-2">
+                <div class="flex items-center justify-between gap-3 pb-2">
+                    <h2 class="font-black text-xl text-[#0A2540]">Stock Assignment</h2>
+                    <div class="flex items-center gap-2">
+                        <a href="{{ route('stock-assignments.index') }}" class="px-4 py-2 rounded-xl border-2 border-slate-200 text-[#0A2540] font-bold text-sm">Cancel</a>
+                        <button type="submit" class="bg-[#00A651] hover:bg-[#007A3D] text-white px-6 py-2 rounded-xl font-black text-sm shadow">Save</button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 items-end">
                 <div>
                     <label class="block text-[11px] font-black text-slate-500">Main Warehouse</label>
                     <input type="hidden" name="from_location_id" id="from_location_id" value="{{ $mainLocation?->id }}">
@@ -54,13 +57,20 @@
                     <label class="block text-[11px] font-black text-slate-500">Notes</label>
                     <input type="text" name="notes" value="{{ old('notes') }}" placeholder="Notes..." class="w-full px-3 py-2 rounded-lg border-2 border-slate-200 font-semibold text-sm outline-none focus:border-[#E11D2E]">
                 </div>
+                </div>
             </div>
 
             {{-- Products assign: cart style, Add button nahi, ek add ke baad dusra auto --}}
             <div class="mt-3 relative">
-                <input type="text" id="product-search" autocomplete="off" placeholder="Product search karein — name ya SKU..."
-                       class="w-full px-4 py-3 rounded-2xl border-2 border-slate-300 bg-white font-bold text-[#0A2540] outline-none focus:border-[#E11D2E]">
-                <div id="search-results" class="absolute left-0 right-0 top-full mt-1 bg-white rounded-xl border border-slate-200 shadow-xl z-40 max-h-64 overflow-y-auto hidden"></div>
+                <input type="text" id="product-select" readonly autocomplete="off" placeholder="Product select karein ▾"
+                       class="w-full px-4 py-3 rounded-2xl border-2 border-slate-300 bg-white font-bold text-[#0A2540] outline-none focus:border-[#E11D2E] cursor-pointer">
+                <div id="search-results" class="absolute left-0 right-0 top-full mt-1 bg-white rounded-xl border border-slate-200 shadow-xl z-40 hidden">
+                    <div class="p-2 border-b border-slate-100">
+                        <input type="text" id="product-search" autocomplete="off" placeholder="Search — name ya SKU..."
+                               class="w-full px-3 py-2 rounded-lg border-2 border-slate-200 font-bold text-sm outline-none focus:border-[#E11D2E]">
+                    </div>
+                    <div id="search-list" class="max-h-72 overflow-y-auto"></div>
+                </div>
             </div>
             <div id="items-container" class="mt-2 space-y-1.5"></div>
             <p class="text-xs text-red-600 font-bold mt-2 hidden" id="stock-warning">⚠️ Kuch quantity warehouse stock se zyada hai.</p>
@@ -96,20 +106,22 @@
         const cart = new Map(); // product_id -> {product, qty, unit_type}
         let pendingProduct = null;
         const searchEl = document.getElementById('product-search');
+        const selectEl = document.getElementById('product-select');
         const resultsEl = document.getElementById('search-results');
+        const listEl = document.getElementById('search-list');
         const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
         const stockOf = p => fromLoc ? (p.stock_by_location[fromLoc] || 0) : 0;
 
-        searchEl.addEventListener('input', () => {
+        function renderProductList() {
             const q = searchEl.value.trim().toLowerCase();
-            if (!q) { resultsEl.classList.add('hidden'); return; }
-            const hits = productsData.filter(p => (p.name||'').toLowerCase().includes(q) || (p.sku||'').toLowerCase().includes(q)).slice(0, 30);
-            resultsEl.innerHTML = hits.length
+            const hits = productsData.filter(p => !q || (p.name||'').toLowerCase().includes(q) || (p.sku||'').toLowerCase().includes(q));
+            listEl.innerHTML = hits.length
                 ? hits.map(p => `<button type="button" class="sa-result" onclick="pickProduct(${p.id})"><span>${esc(p.name)}</span><span class="text-slate-400">Warehouse: ${stockOf(p)} ${esc(p.unit)}</span></button>`).join('')
                 : '<div class="sa-result">Koi product nahi mila</div>';
-            resultsEl.classList.remove('hidden');
-        });
-        document.addEventListener('click', e => { if (!resultsEl.contains(e.target) && e.target !== searchEl) resultsEl.classList.add('hidden'); });
+        }
+        selectEl.addEventListener('click', () => { resultsEl.classList.toggle('hidden'); if (!resultsEl.classList.contains('hidden')) { renderProductList(); searchEl.focus(); } });
+        searchEl.addEventListener('input', renderProductList);
+        document.addEventListener('click', e => { if (!resultsEl.contains(e.target) && e.target !== selectEl) resultsEl.classList.add('hidden'); });
 
         function pickProduct(id) {
             pendingProduct = productsData.find(p => p.id == id);
@@ -118,7 +130,7 @@
             document.getElementById('qty-input').value = 1;
             document.getElementById('qty-popup').classList.add('open');
         }
-        function closeQtyPopup() { document.getElementById('qty-popup').classList.remove('open'); pendingProduct = null; searchEl.focus(); }
+        function closeQtyPopup() { document.getElementById('qty-popup').classList.remove('open'); pendingProduct = null; selectEl.focus(); }
         function confirmQty(qty) {
             qty = parseFloat(qty ?? document.getElementById('qty-input').value);
             if (!pendingProduct || !(qty > 0)) return;
@@ -127,7 +139,7 @@
             closeQtyPopup();
             searchEl.value = '';
             renderCart();
-            searchEl.focus(); // dusra product auto
+            selectEl.focus(); // dusra product auto
         }
         function changeQty(id, delta) {
             const it = cart.get(id); if (!it) return;
@@ -164,12 +176,12 @@
                     <input type="hidden" name="items[${idx}][quantity]" value="${it.qty}">
                     <input type="hidden" name="items[${idx}][unit_type]" value="${it.unit_type}">
                 </div>`;
-            }).join('') || '<div class="text-center text-slate-400 font-bold text-sm py-6">Product search karke add karein</div>';
+            }).join('') || '<div class="text-center text-slate-400 font-bold text-sm py-6">Product select karke add karein</div>';
             document.getElementById('total-items').textContent = cart.size;
             document.getElementById('total-qty').textContent = totalQty;
             document.getElementById('stock-warning').classList.toggle('hidden', !exceeds);
         }
         renderCart();
-        searchEl.focus();
+        selectEl.focus();
     </script>
 </x-app-layout>
