@@ -17,7 +17,14 @@ class StockAssignmentEasyFormTest extends TestCase
         $this->assertStringContainsString('name="notes"', $blade);
         // Sidebar is page par nahi, Save top par
         $this->assertStringContainsString('#sidebar { display: none !important; }', $blade);
-        $this->assertStringContainsString('form="assign-form"', $blade);
+        $this->assertStringContainsString('Stock Assignment', $blade);
+        // Header dono areas ek area mein, page scroll nahi cart scroll
+        $this->assertStringNotContainsString('<x-slot name="header">', $blade);
+        $this->assertStringContainsString('html, body { overflow: hidden !important;', $blade);
+        $this->assertStringContainsString('#items-container { flex: 1; min-height: 0; overflow-y: auto; }', $blade);
+        // Product dropdown: saare products, search andar, field select-only
+        $this->assertStringContainsString('id="product-select" readonly', $blade);
+        $this->assertStringContainsString('function renderProductList()', $blade);
         // Add Product button nahi — search se add, dusra auto
         $this->assertStringNotContainsString('Add Product', $blade);
         $this->assertStringContainsString('id="product-search"', $blade);
