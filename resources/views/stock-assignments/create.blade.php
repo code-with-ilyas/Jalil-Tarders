@@ -1,240 +1,175 @@
 <x-app-layout>
+    <style>
+        /* Is page par sidebar nahi — poora page products assign ke liye */
+        #sidebar { display: none !important; }
+        .lg\:pl-64 { padding-left: 0 !important; }
+        .sa-card { display:flex; align-items:center; gap:.6rem; background:#fff; border:1px solid #e2e8f0; border-radius:.9rem; padding:.45rem .7rem; }
+        .sa-pm { width:2rem; height:2rem; border-radius:.6rem; font-weight:900; background:#0A2540; color:#fff; }
+        .sa-result { display:flex; justify-content:space-between; width:100%; text-align:left; padding:.4rem .7rem; font-size:.8rem; font-weight:700; color:#0A2540; }
+        .sa-result:hover { background:#fff1f2; }
+        #qty-popup { position:fixed; inset:0; z-index:90; display:none; align-items:center; justify-content:center; background:rgba(10,37,64,.55); padding:1rem; }
+        #qty-popup.open { display:flex; }
+        .qty-num { padding:.8rem 0; border-radius:.8rem; background:#f1f5f9; font-weight:900; color:#0A2540; }
+        .qty-num:hover { background:#E11D2E; color:#fff; }
+    </style>
     <x-slot name="header">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-                <h2 class="font-black text-2xl text-[#0A2540] tracking-tight">New Stock Assignment</h2>
-                <p class="text-sm text-slate-500 mt-1">Transfer stock from warehouse to vehicle</p>
-            </div>
-            <div class="flex items-center gap-3">
-                <a href="{{ route('stock-assignments.index') }}"
-                   class="px-5 py-2.5 rounded-xl border-2 border-slate-200 text-[#0A2540] hover:bg-gray-50 font-bold transition text-sm">
-                    Cancel
-                </a>
-                <button type="submit" form="assign-form"
-                        class="bg-[#00A651] hover:bg-[#007A3D] text-white px-6 py-2.5 rounded-xl font-black transition shadow-lg shadow-green-200 hover:-translate-y-0.5 text-sm">
-                    Save Assignment
-                </button>
+        <div class="flex items-center justify-between gap-3">
+            <h2 class="font-black text-xl text-[#0A2540]">Stock Assignment</h2>
+            <div class="flex items-center gap-2">
+                <a href="{{ route('stock-assignments.index') }}" class="px-4 py-2 rounded-xl border-2 border-slate-200 text-[#0A2540] font-bold text-sm">Cancel</a>
+                <button type="submit" form="assign-form" class="bg-[#00A651] hover:bg-[#007A3D] text-white px-6 py-2 rounded-xl font-black text-sm shadow">Save</button>
             </div>
         </div>
     </x-slot>
 
-    <div class="bg-[#F1F5F9] -m-4 sm:-m-6 p-4 sm:p-6 rounded-xl">
-        <div class="w-full max-w-5xl mx-auto">
-            <div class="bg-white overflow-hidden shadow-lg rounded-2xl border border-slate-200">
-                <div class="h-1.5 bg-[#0A2540]"></div>
-
-                <div class="p-6 sm:p-8">
-
-                    @if($errors->any())
-                        <div class="mb-5 bg-red-50 border-l-4 border-[#E11D2E] text-red-700 px-4 py-3 rounded-xl text-sm">
-                            <ul class="list-disc list-inside font-semibold space-y-0.5">
-                                @foreach($errors->all() as $err)<li>{{ $err }}</li>@endforeach
-                            </ul>
-                        </div>
-                    @endif
-
-                    <form method="POST" action="{{ route('stock-assignments.store') }}" id="assign-form" class="space-y-5">
-                        @csrf
-
-                        {{-- Top fields --}}
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-sm font-bold text-[#0A2540] mb-1.5">Main Warehouse</label>
-                                {{-- Sirf Main Warehouse — select ka option nahi, yahi fix hai --}}
-                                <input type="hidden" name="from_location_id" id="from_location_id" value="{{ $mainLocation?->id }}">
-                                <div class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 bg-slate-100 text-gray-900 font-bold text-sm">
-                                    {{ $mainLocation?->name ?? 'Main Warehouse nahi mila — pehle Main Warehouse add karein' }}
-                                </div>
-                                <p class="text-xs text-slate-500 mt-1">Stock sirf Main Warehouse se driver ko jayega.</p>
-                            </div>
-
-                            <div>
-                                <label class="block text-sm font-bold text-[#0A2540] mb-1.5">Vehicle *</label>
-                                <select name="vehicle_id" id="vehicle_id" required
-                                        class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-[#E11D2E] focus:ring-4 focus:ring-red-200 outline-none transition bg-slate-50 focus:bg-white text-gray-900 font-bold text-sm">
-                                    <option value="">Select Vehicle...</option>
-                                    @foreach($vehicles as $v)
-                                        <option value="{{ $v->id }}" data-location-id="{{ $v->location_id ?? '' }}" {{ old('vehicle_id') == $v->id ? 'selected' : '' }}>
-                                            {{ $v->plate_number }}
-                                            @if($v->location)
-                                                — {{ $v->location->name }}
-                                            @else
-                                                ⚠️ (No location assigned)
-                                            @endif
-                                        </option>
-                                    @endforeach
-                                </select>
-                                <p class="text-xs text-slate-500 mt-1" id="dest-preview">
-                                    Stock will be assigned to the vehicle's location.
-                                </p>
-                            </div>
-
-                            <div>
-                                <label class="block text-sm font-bold text-[#0A2540] mb-1.5">Assignment Date *</label>
-                                <input type="date" name="assignment_date" value="{{ old('assignment_date', date('Y-m-d')) }}" required
-                                       class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-[#E11D2E] focus:ring-4 focus:ring-red-200 outline-none transition bg-slate-50 focus:bg-white text-gray-900 font-bold text-sm">
-                            </div>
-                        </div>
-
-                        {{-- Notes --}}
-                        <div>
-                            <label class="block text-sm font-bold text-[#0A2540] mb-1.5">Notes</label>
-                            <textarea name="notes" rows="2" placeholder="e.g. Morning supply run"
-                                      class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-[#E11D2E] focus:ring-4 focus:ring-red-200 outline-none transition bg-slate-50 focus:bg-white text-gray-900 placeholder-gray-400 font-medium text-sm">{{ old('notes') }}</textarea>
-                        </div>
-
-                        {{-- Items --}}
-                        <div class="border-t-2 border-slate-200 pt-4">
-                            <div class="flex justify-between items-center mb-3">
-                                <h3 class="font-black text-base text-[#0A2540]">Products to Assign</h3>
-                                <button type="button" onclick="addRow()"
-                                        class="inline-flex items-center gap-1.5 bg-[#0A2540] hover:bg-[#123A62] text-white px-4 py-2 rounded-xl font-black text-sm transition shadow-sm">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                                    Add Product
-                                </button>
-                            </div>
-                            <div id="items-container" class="space-y-2"></div>
-                            <p class="text-xs text-red-600 font-bold mt-2 hidden" id="stock-warning">
-                                ⚠️ Some quantities exceed available warehouse stock. Please review.
-                            </p>
-                        </div>
-                    </form>
+    <div class="bg-[#F1F5F9] -m-4 sm:-m-6 p-3 sm:p-4">
+        @if($errors->any())
+            <div class="mb-3 bg-red-50 border-l-4 border-[#E11D2E] text-red-700 px-4 py-2 rounded-xl text-sm font-semibold">
+                @foreach($errors->all() as $err)<div>{{ $err }}</div>@endforeach
+            </div>
+        @endif
+        <form method="POST" action="{{ route('stock-assignments.store') }}" id="assign-form">
+            @csrf
+            {{-- Small header: Main Warehouse / Vehicle / Date / Notes --}}
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm px-3 py-2 grid grid-cols-2 lg:grid-cols-4 gap-2 items-end">
+                <div>
+                    <label class="block text-[11px] font-black text-slate-500">Main Warehouse</label>
+                    <input type="hidden" name="from_location_id" id="from_location_id" value="{{ $mainLocation?->id }}">
+                    <div class="px-3 py-2 rounded-lg bg-slate-100 font-bold text-sm text-[#0A2540] truncate">{{ $mainLocation?->name ?? 'Main Warehouse nahi mila' }}</div>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-black text-slate-500">Vehicle *</label>
+                    <select name="vehicle_id" id="vehicle_id" required class="w-full px-3 py-2 rounded-lg border-2 border-slate-200 font-bold text-sm outline-none focus:border-[#E11D2E]">
+                        <option value="">Select Vehicle...</option>
+                        @foreach($vehicles as $v)
+                            <option value="{{ $v->id }}" {{ old('vehicle_id') == $v->id ? 'selected' : '' }}>{{ $v->plate_number }}@if($v->location) — {{ $v->location->name }}@else ⚠️@endif</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-black text-slate-500">Date *</label>
+                    <input type="date" name="assignment_date" value="{{ old('assignment_date', date('Y-m-d')) }}" required class="w-full px-3 py-2 rounded-lg border-2 border-slate-200 font-bold text-sm outline-none focus:border-[#E11D2E]">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-black text-slate-500">Notes</label>
+                    <input type="text" name="notes" value="{{ old('notes') }}" placeholder="Notes..." class="w-full px-3 py-2 rounded-lg border-2 border-slate-200 font-semibold text-sm outline-none focus:border-[#E11D2E]">
                 </div>
             </div>
+
+            {{-- Products assign: cart style, Add button nahi, ek add ke baad dusra auto --}}
+            <div class="mt-3 relative">
+                <input type="text" id="product-search" autocomplete="off" placeholder="Product search karein — name ya SKU..."
+                       class="w-full px-4 py-3 rounded-2xl border-2 border-slate-300 bg-white font-bold text-[#0A2540] outline-none focus:border-[#E11D2E]">
+                <div id="search-results" class="absolute left-0 right-0 top-full mt-1 bg-white rounded-xl border border-slate-200 shadow-xl z-40 max-h-64 overflow-y-auto hidden"></div>
+            </div>
+            <div id="items-container" class="mt-2 space-y-1.5"></div>
+            <p class="text-xs text-red-600 font-bold mt-2 hidden" id="stock-warning">⚠️ Kuch quantity warehouse stock se zyada hai.</p>
+            <div class="mt-3 bg-[#0A2540] text-white rounded-2xl px-4 py-3 flex justify-between font-black">
+                <span>Total Items: <span id="total-items">0</span></span>
+                <span>Total Qty: <span id="total-qty">0</span></span>
+            </div>
+        </form>
+    </div>
+
+    {{-- POS wala quantity popup calculator 1-10 --}}
+    <div id="qty-popup" onclick="if(event.target===this) closeQtyPopup()">
+        <div class="bg-white rounded-3xl p-5 w-full max-w-sm shadow-2xl">
+            <h3 class="font-black text-lg text-[#0A2540] text-center">Quantity kitni hai?</h3>
+            <div id="qty-product-name" class="text-center font-bold text-sm text-slate-600 mt-1"></div>
+            <div class="grid grid-cols-5 gap-2 mt-4">
+                @for($i = 1; $i <= 10; $i++)
+                    <button type="button" class="qty-num" onclick="confirmQty({{ $i }})">{{ $i }}</button>
+                @endfor
+            </div>
+            <div class="flex gap-2 mt-4">
+                <input type="number" id="qty-input" min="0.01" step="any" value="1" class="flex-1 px-3 py-2 rounded-xl border-2 border-slate-200 font-black text-center outline-none focus:border-[#E11D2E]"
+                       onkeydown="if(event.key==='Enter'){event.preventDefault();confirmQty();}">
+                <button type="button" onclick="confirmQty()" class="bg-[#00A651] text-white px-5 rounded-xl font-black">Add</button>
+            </div>
+            <button type="button" onclick="closeQtyPopup()" class="w-full mt-3 py-2 rounded-xl bg-slate-100 font-bold text-slate-600">Cancel</button>
         </div>
     </div>
 
     <script>
         const productsData = @json($productsData);
-        const vehiclesData = @json($vehicles->map(fn($v) => ['id' => $v->id, 'location' => $v->location ? $v->location->name : null]));
-        let rowCount = 0;
+        const fromLoc = document.getElementById('from_location_id').value;
+        const cart = new Map(); // product_id -> {product, qty, unit_type}
+        let pendingProduct = null;
+        const searchEl = document.getElementById('product-search');
+        const resultsEl = document.getElementById('search-results');
+        const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        const stockOf = p => fromLoc ? (p.stock_by_location[fromLoc] || 0) : 0;
 
-        document.getElementById('vehicle_id').addEventListener('change', function() {
-            const preview = document.getElementById('dest-preview');
-            const v = vehiclesData.find(x => x.id == this.value);
-            if (v && v.location) {
-                preview.innerHTML = `✅ Stock will be assigned to <b>${v.location}</b>`;
-                preview.className = 'text-xs text-[#00A651] font-bold mt-1';
-            } else if (v) {
-                preview.innerHTML = '⚠️ This vehicle has no location. Please assign a location to it first.';
-                preview.className = 'text-xs text-red-600 font-bold mt-1';
-            } else {
-                preview.innerHTML = 'Stock will be assigned to the vehicle\'s location.';
-                preview.className = 'text-xs text-slate-500 mt-1';
-            }
+        searchEl.addEventListener('input', () => {
+            const q = searchEl.value.trim().toLowerCase();
+            if (!q) { resultsEl.classList.add('hidden'); return; }
+            const hits = productsData.filter(p => (p.name||'').toLowerCase().includes(q) || (p.sku||'').toLowerCase().includes(q)).slice(0, 30);
+            resultsEl.innerHTML = hits.length
+                ? hits.map(p => `<button type="button" class="sa-result" onclick="pickProduct(${p.id})"><span>${esc(p.name)}</span><span class="text-slate-400">Warehouse: ${stockOf(p)} ${esc(p.unit)}</span></button>`).join('')
+                : '<div class="sa-result">Koi product nahi mila</div>';
+            resultsEl.classList.remove('hidden');
         });
+        document.addEventListener('click', e => { if (!resultsEl.contains(e.target) && e.target !== searchEl) resultsEl.classList.add('hidden'); });
 
-        function addRow() {
-            const container = document.getElementById('items-container');
-            const fromLoc = document.getElementById('from_location_id').value;
-            const rowId = rowCount++;
-
-            let options = '<option value="">Select Product...</option>';
-            productsData.forEach(p => {
-                const stock = fromLoc ? (p.stock_by_location[fromLoc] || 0) : 0;
-                options += `<option value="${p.id}" data-stock="${stock}" data-unit="${p.unit}">${p.name} (Warehouse: ${stock} ${p.unit})</option>`;
-            });
-
-            const html = `
-                <div class="grid grid-cols-12 gap-2 items-end bg-slate-50 p-3 rounded-xl border border-slate-200" id="row-${rowId}">
-                    <div class="col-span-7 space-y-1.5">
-                        <input type="text"
-                               placeholder="Search product by name or SKU..."
-                               oninput="filterRowProducts(${rowId}, this.value)"
-                               class="w-full px-3 py-1.5 rounded-lg border border-slate-200 focus:border-[#E11D2E] outline-none bg-white text-xs font-semibold text-[#0A2540]">
-                        <select name="items[${rowId}][product_id]" onchange="updateAvailable(${rowId})" required
-                                class="w-full px-3 py-2 rounded-lg border-2 border-slate-200 focus:border-[#E11D2E] focus:ring-2 focus:ring-red-200 outline-none bg-white text-gray-900 font-bold text-sm">
-                            ${options}
-                        </select>
-                    </div>
-                    <div class="col-span-3">
-                        <select name="items[${rowId}][unit_type]" onchange="checkStock()" class="w-full px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs font-bold mb-1">
-                            <option value="wholesale" selected>Wholesale (carton)</option>
-                            <option value="retail">Retail (pcs/kg)</option>
-                        </select>
-                        <input type="number" name="items[${rowId}][quantity]" step="0.01" min="0.01" placeholder="Qty" required
-                               class="w-full px-3 py-2 rounded-lg border-2 border-slate-200 focus:border-[#E11D2E] focus:ring-2 focus:ring-red-200 outline-none bg-white text-gray-900 font-bold text-sm"
-                               oninput="checkStock()">
-                        <div class="text-[10px] text-slate-500 mt-1 font-semibold" id="avail-${rowId}"></div>
-                    </div>
-                    <div class="col-span-2">
-                        <button type="button" onclick="document.getElementById('row-${rowId}').remove(); checkStock();"
-                                class="w-full bg-red-50 text-red-600 border border-red-200 hover:bg-red-600 hover:text-white hover:border-red-600 py-2 rounded-lg font-black text-sm transition">
-                            Remove
-                        </button>
-                    </div>
-                </div>
-            `;
-            container.insertAdjacentHTML('beforeend', html);
+        function pickProduct(id) {
+            pendingProduct = productsData.find(p => p.id == id);
+            resultsEl.classList.add('hidden');
+            document.getElementById('qty-product-name').textContent = pendingProduct.name + ' (Warehouse: ' + stockOf(pendingProduct) + ' ' + pendingProduct.unit + ')';
+            document.getElementById('qty-input').value = 1;
+            document.getElementById('qty-popup').classList.add('open');
         }
-
-        function filterRowProducts(rowId, searchText) {
-            const row = document.getElementById('row-' + rowId);
-            const select = row.querySelector('select');
-            const fromLoc = document.getElementById('from_location_id').value;
-            const currentVal = select.value;
-            const q = (searchText || '').trim().toLowerCase();
-
-            let options = '<option value="">Select Product...</option>';
-            productsData.forEach(p => {
-                const matches = !q
-                    || (p.name || '').toLowerCase().includes(q)
-                    || (p.sku || '').toLowerCase().includes(q)
-                    || (p.unit || '').toLowerCase().includes(q);
-                if (matches || String(p.id) === String(currentVal)) {
-                    const stock = fromLoc ? (p.stock_by_location[fromLoc] || 0) : 0;
-                    const sel = String(p.id) === String(currentVal) ? 'selected' : '';
-                    options += `<option value="${p.id}" data-stock="${stock}" data-unit="${p.unit}" ${sel}>${p.name} (Warehouse: ${stock} ${p.unit})</option>`;
-                }
-            });
-            select.innerHTML = options;
+        function closeQtyPopup() { document.getElementById('qty-popup').classList.remove('open'); pendingProduct = null; searchEl.focus(); }
+        function confirmQty(qty) {
+            qty = parseFloat(qty ?? document.getElementById('qty-input').value);
+            if (!pendingProduct || !(qty > 0)) return;
+            const ex = cart.get(pendingProduct.id);
+            if (ex) ex.qty += qty; else cart.set(pendingProduct.id, { product: pendingProduct, qty, unit_type: 'wholesale' });
+            closeQtyPopup();
+            searchEl.value = '';
+            renderCart();
+            searchEl.focus(); // dusra product auto
         }
-
-        function updateAvailable(rowId) {
-            const row = document.getElementById('row-' + rowId);
-            const select = row.querySelector('select');
-            const avail = document.getElementById('avail-' + rowId);
-            const opt = select.options[select.selectedIndex];
-            if (opt && opt.value) {
-                const stock = opt.dataset.stock;
-                const unit = opt.dataset.unit;
-                const p = productsData.find(x => x.id == opt.value);
-                const factor = parseFloat(p?.unit_size) || 1;
-                avail.innerHTML = `Available: <b class="text-[#00A651]">${stock} ${unit}</b>` + (factor > 1 ? ` (${Math.floor(stock / factor)} ${p.wholesale_unit})` : '');
-            } else {
-                avail.innerHTML = '';
-            }
-            checkStock();
+        function changeQty(id, delta) {
+            const it = cart.get(id); if (!it) return;
+            it.qty = Math.round((it.qty + delta) * 100) / 100;
+            if (it.qty <= 0) cart.delete(id);
+            renderCart();
         }
+        function setUnit(id, val) { const it = cart.get(id); if (it) { it.unit_type = val; renderCart(); } }
+        function removeItem(id) { cart.delete(id); renderCart(); }
 
-        function checkStock() {
-            let exceeds = false;
-            document.querySelectorAll('#items-container select').forEach(select => {
-                if (!select.value) return;
-                const row = select.closest('[id^="row-"]');
-                const qty = parseFloat(row.querySelector('input[name*="[quantity]"]').value) || 0;
-                const stock = parseFloat(select.options[select.selectedIndex].dataset.stock) || 0;
-                const p = productsData.find(x => x.id == select.value);
-                const unitType = row.querySelector('select[name*="[unit_type]"]')?.value || 'retail';
-                const baseQty = unitType === 'wholesale' ? qty * (parseFloat(p?.unit_size) || 1) : qty;
-                if (baseQty > stock) exceeds = true;
-            });
+        function renderCart() {
+            const box = document.getElementById('items-container');
+            let i = 0, totalQty = 0, exceeds = false;
+            box.innerHTML = [...cart.values()].map(it => {
+                const p = it.product, stock = stockOf(p), factor = parseFloat(p.unit_size) || 1;
+                const base = it.unit_type === 'wholesale' ? it.qty * factor : it.qty;
+                if (base > stock) exceeds = true;
+                totalQty += it.qty;
+                const idx = i++;
+                return `<div class="sa-card">
+                    <div class="flex-1 min-w-0">
+                        <div class="font-black text-sm text-[#0A2540] truncate">${esc(p.name)}</div>
+                        <div class="text-[11px] text-slate-500 font-semibold">Warehouse: ${stock} ${esc(p.unit)} · Baqi: ${Math.max(0, stock - base)} ${esc(p.unit)}</div>
+                    </div>
+                    <select onchange="setUnit(${p.id}, this.value)" class="px-2 py-1.5 rounded-lg border border-slate-200 text-xs font-bold">
+                        <option value="wholesale" ${it.unit_type==='wholesale'?'selected':''}>Wholesale (${esc(p.wholesale_unit || 'carton')})</option>
+                        <option value="retail" ${it.unit_type==='retail'?'selected':''}>Retail (${esc(p.unit)})</option>
+                    </select>
+                    <button type="button" class="sa-pm" onclick="changeQty(${p.id}, -1)">−</button>
+                    <span class="font-black w-10 text-center">${it.qty}</span>
+                    <button type="button" class="sa-pm" onclick="changeQty(${p.id}, 1)">+</button>
+                    <button type="button" onclick="removeItem(${p.id})" class="text-red-500 font-black px-1" title="Remove">🗑</button>
+                    <input type="hidden" name="items[${idx}][product_id]" value="${p.id}">
+                    <input type="hidden" name="items[${idx}][quantity]" value="${it.qty}">
+                    <input type="hidden" name="items[${idx}][unit_type]" value="${it.unit_type}">
+                </div>`;
+            }).join('') || '<div class="text-center text-slate-400 font-bold text-sm py-6">Product search karke add karein</div>';
+            document.getElementById('total-items').textContent = cart.size;
+            document.getElementById('total-qty').textContent = totalQty;
             document.getElementById('stock-warning').classList.toggle('hidden', !exceeds);
         }
-
-        document.getElementById('from_location_id').addEventListener('change', function() {
-            const fromLoc = this.value;
-            document.querySelectorAll('#items-container select').forEach(select => {
-                Array.from(select.options).forEach(opt => {
-                    if (opt.value) {
-                        const p = productsData.find(p => p.id == opt.value);
-                        const stock = fromLoc ? (p.stock_by_location[fromLoc] || 0) : 0;
-                        opt.text = `${p.name} (Warehouse: ${stock} ${p.unit})`;
-                        opt.dataset.stock = stock;
-                    }
-                });
-            });
-            checkStock();
-        });
+        renderCart();
+        searchEl.focus();
     </script>
 </x-app-layout>
