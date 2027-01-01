@@ -85,7 +85,6 @@
 
     <div class="flex items-center justify-between mb-1.5">
         <label for="{{ $inputId }}" class="block text-sm font-bold text-[#0A2540]">{{ $label }}</label>
-        <a href="{{ route('units.index') }}" class="text-[11px] font-black text-[#E11D2E] hover:underline">+ Units</a>
     </div>
 
     <input type="hidden" name="{{ $field }}" :value="selectedCode">
@@ -125,7 +124,7 @@
     {{-- Searchable Dropdown --}}
     <div x-show="open"
          style="display:none;"
-         class="absolute left-0 right-0 z-50 mt-1.5 bg-white border-2 border-slate-200 rounded-xl shadow-2xl max-h-56 overflow-y-auto">
+         class="absolute left-0 right-0 z-50 mt-1.5 bg-white border-2 border-slate-200 rounded-xl shadow-2xl max-h-72 overflow-y-auto">
         <template x-if="filtered.length === 0">
             <div class="px-4 py-4 text-center text-xs font-bold text-slate-400">
                 No matching units found
@@ -137,7 +136,6 @@
                     :class="idx === activeIdx || selectedCode === u.code ? 'bg-red-50 text-[#0A2540]' : 'hover:bg-slate-50 text-gray-800'"
                     class="w-full text-left px-3.5 py-2.5 border-b border-slate-100 last:border-0 flex items-center justify-between gap-2 transition">
                 <span class="font-bold text-sm truncate" x-text="u.name"></span>
-                <span class="shrink-0 font-mono text-[10px] font-black px-2 py-0.5 rounded bg-slate-100 text-[#0A2540] border border-slate-200" x-text="u.code"></span>
             </button>
         </template>
     </div>

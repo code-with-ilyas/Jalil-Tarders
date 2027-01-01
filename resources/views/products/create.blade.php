@@ -3,7 +3,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
                 <h2 class="font-black text-2xl text-[#0A2540] tracking-tight">Add Product</h2>
-                <p class="text-sm text-slate-500 mt-1">Create a new product with pricing</p>
+                
             </div>
             <div class="flex items-center gap-3">
                 <a href="{{ route('products.index') }}"
@@ -34,7 +34,7 @@
                     @endif
 
                     <form id="product-form" method="POST" action="{{ route('products.store') }}" class="space-y-5"
-                          onsubmit="if(!this.unit.value || !this.wholesale_unit.value){ alert('Please search and select both Retail and Wholesale units.'); return false; }">
+                          onsubmit="if(!this.unit.value && !this.wholesale_unit.value){ return false; }">
                         @csrf
                         @include('products.partials.easy-form-fields')
                     </form>

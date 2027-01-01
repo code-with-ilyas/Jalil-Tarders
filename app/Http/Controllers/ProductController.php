@@ -17,11 +17,35 @@ class ProductController extends Controller
      */
     private function normalizedUnits($request): array
     {
+        $wholesale = trim((string) ($request->wholesale_unit ?? ''));
+        $retail = trim((string) ($request->unit ?? ''));
         $factor = (float) ($request->unit_size ?? 0);
-        if ($factor <= 0) {
-            return [$request->wholesale_unit, null];
+        // Sirf wholesale: Cotton hi base. Sirf retail: retail hi base.
+        // Dono + factor: retail base. Dono, factor khali: Cotton base.
+        if ($wholesale !== '' && $retail === '') {
+            return [$wholesale, $wholesale, null];
         }
-        return [$request->unit, $factor];
+        if ($retail !== '' && $wholesale === '') {
+            return [$retail, $retail, null];
+        }
+        if ($factor <= 0) {
+            return [$wholesale, $wholesale, null];
+        }
+        return [$retail, $wholesale, $factor];
+    }
+
+    private function productRules(bool $update = false): array
+    {
+        return [
+            'name' => 'required|string|max:255',
+            'unit' => 'nullable|string|max:50|required_without:wholesale_unit',
+            'wholesale_unit' => 'nullable|string|max:50|required_without:unit',
+            'unit_size' => 'nullable|numeric|min:0',
+            'category' => 'nullable|string|max:255',
+            'cost_price' => 'nullable|numeric|min:0',
+            'retail_price' => 'nullable|numeric|min:0|required_with:unit',
+            'wholesale_price' => 'nullable|numeric|min:0|required_with:wholesale_unit',
+        ];
     }
 
     public function index(\Illuminate\Http\Request $request)
@@ -48,45 +72,30 @@ class ProductController extends Controller
     {
         $tenantId = auth()->user()?->tenant_id;
 
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'sku' => ['nullable', 'string', 'max:255', \Illuminate\Validation\Rule::unique('products', 'sku')->where('tenant_id', $tenantId)],
-            'unit' => 'required|string|max:50',
-            'wholesale_unit' => 'required|string|max:50',
-            'unit_size' => 'nullable|numeric|min:0',
-            'category' => 'nullable|string|max:255',
-            'cost_price' => 'nullable|numeric|min:0',
-            'retail_price' => 'required|numeric|min:0',
-            'wholesale_price' => 'required|numeric|min:0',
-        ]);
+        $request->validate(array_merge(['sku' => ['nullable', 'string', 'max:255', \Illuminate\Validation\Rule::unique('products', 'sku')->where('tenant_id', $tenantId)]], $this->productRules()));
 
 
-        [$baseUnit, $unitSize] = $this->normalizedUnits($request);
+        [$baseUnit, $wholesaleUnit, $unitSize] = $this->normalizedUnits($request);
 
-        DB::transaction(function () use ($request, $baseUnit, $unitSize) {
+        DB::transaction(function () use ($request, $baseUnit, $wholesaleUnit, $unitSize) {
             // 1. Product create karein
             $product = Product::create([
                 'name' => $request->name,
                 'sku' => $request->sku,
                 'unit' => $baseUnit,
-                'wholesale_unit' => $request->wholesale_unit,
+                'wholesale_unit' => $wholesaleUnit,
                 'unit_size' => $unitSize,
                 'category' => $request->category,
                 'cost_price' => $request->cost_price,
                 'is_active' => true,
             ]);
 
-            // 2. Retail Price save karein
-            $product->prices()->create([
-                'type' => 'retail',
-                'price' => $request->retail_price,
-            ]);
-
-            // 3. Wholesale Price save karein
-            $product->prices()->create([
-                'type' => 'wholesale',
-                'price' => $request->wholesale_price,
-            ]);
+            if (trim((string) $request->unit) !== '') {
+                $product->prices()->create(['type' => 'retail', 'price' => $request->retail_price]);
+            }
+            if (trim((string) $request->wholesale_unit) !== '') {
+                $product->prices()->create(['type' => 'wholesale', 'price' => $request->wholesale_price]);
+            }
         });
 
         return redirect()->route('products.index')->with('success', 'Product created successfully!');
@@ -116,46 +125,34 @@ class ProductController extends Controller
     {
         $tenantId = auth()->user()?->tenant_id;
 
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'sku' => ['nullable', 'string', 'max:255', \Illuminate\Validation\Rule::unique('products', 'sku')->where('tenant_id', $tenantId)->ignore($product->id)],
-            'unit' => 'required|string|max:50',
-            'wholesale_unit' => 'required|string|max:50',
-            'unit_size' => 'nullable|numeric|min:0',
-            'category' => 'nullable|string|max:255',
-            'cost_price' => 'nullable|numeric|min:0',
-            'retail_price' => 'required|numeric|min:0',
-            'wholesale_price' => 'required|numeric|min:0',
-            'is_active' => 'boolean',
-        ]);
+        $request->validate(array_merge(['sku' => ['nullable', 'string', 'max:255', \Illuminate\Validation\Rule::unique('products', 'sku')->where('tenant_id', $tenantId)->ignore($product->id)], 'is_active' => 'boolean'], $this->productRules(true)));
 
 
-        [$baseUnit, $unitSize] = $this->normalizedUnits($request);
+        [$baseUnit, $wholesaleUnit, $unitSize] = $this->normalizedUnits($request);
 
-        DB::transaction(function () use ($request, $product, $baseUnit, $unitSize) {
+        DB::transaction(function () use ($request, $product, $baseUnit, $wholesaleUnit, $unitSize) {
             // 1. Product update karein
             $product->update([
                 'name' => $request->name,
                 'sku' => $request->sku,
                 'unit' => $baseUnit,
-                'wholesale_unit' => $request->wholesale_unit,
+                'wholesale_unit' => $wholesaleUnit,
                 'unit_size' => $unitSize,
                 'category' => $request->category,
                 'cost_price' => $request->cost_price,
                 'is_active' => $request->has('is_active'),
             ]);
 
-            // 2. Retail Price update ya create karein
-            $product->prices()->updateOrCreate(
-                ['type' => 'retail'],
-                ['price' => $request->retail_price]
-            );
-
-            // 3. Wholesale Price update ya create karein
-            $product->prices()->updateOrCreate(
-                ['type' => 'wholesale'],
-                ['price' => $request->wholesale_price]
-            );
+            if (trim((string) $request->unit) !== '') {
+                $product->prices()->updateOrCreate(['type' => 'retail'], ['price' => $request->retail_price]);
+            } else {
+                $product->prices()->where('type', 'retail')->delete();
+            }
+            if (trim((string) $request->wholesale_unit) !== '') {
+                $product->prices()->updateOrCreate(['type' => 'wholesale'], ['price' => $request->wholesale_price]);
+            } else {
+                $product->prices()->where('type', 'wholesale')->delete();
+            }
         });
 
         return redirect()->route('products.index')->with('success', 'Product updated successfully!');

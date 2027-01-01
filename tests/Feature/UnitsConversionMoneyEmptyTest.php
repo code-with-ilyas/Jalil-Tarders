@@ -36,7 +36,7 @@ class UnitsConversionMoneyEmptyTest extends TestCase
     {
         Unit::create(['tenant_id' => $this->tenant->id, 'name' => 'Bag', 'code' => 'bag', 'applies_to' => 'wholesale', 'is_active' => true]);
         $units = Unit::forProductDropdown();
-        $this->assertSame(['cotton', 'liter', 'pcs'], $units['retail']->pluck('code')->sort()->values()->all());
+        $this->assertSame(['liter', 'pcs'], $units['retail']->pluck('code')->sort()->values()->all());
         $this->assertSame(['cotton'], $units['wholesale']->pluck('code')->all());
     }
 
@@ -84,5 +84,35 @@ class UnitsConversionMoneyEmptyTest extends TestCase
         $this->assertStringNotContainsString('name="discount" id="discount" value="0"', $html);
         $this->assertStringNotContainsString('name="paid_amount" id="paid_amount" value="0"', $html);
         $this->assertStringNotContainsString('placeholder="0.00"', $html);
+    }
+
+    public function test_wholesale_only_and_retail_only_products(): void
+    {
+        $this->actingAs($this->admin)->post(route('products.store'), [
+            'name' => 'Wholesale Only', 'wholesale_unit' => 'cotton', 'unit' => '', 'wholesale_price' => 900, 'retail_price' => '',
+        ])->assertRedirect(route('products.index'));
+        $w = Product::where('name', 'Wholesale Only')->first();
+        $this->assertSame('cotton', $w->unit);
+        $this->assertSame(900.0, (float) $w->wholesalePrice());
+        $this->assertSame(0.0, (float) $w->retailPrice());
+
+        $this->actingAs($this->admin)->post(route('products.store'), [
+            'name' => 'Retail Only', 'wholesale_unit' => '', 'unit' => 'pcs', 'wholesale_price' => '', 'retail_price' => 50,
+        ])->assertRedirect(route('products.index'));
+        $r = Product::where('name', 'Retail Only')->first();
+        $this->assertSame('pcs', $r->unit);
+        $this->assertSame(50.0, (float) $r->retailPrice());
+        $this->assertSame(0.0, (float) $r->wholesalePrice());
+    }
+
+    public function test_product_create_clean_one_card_sequence(): void
+    {
+        $html = $this->actingAs($this->admin)->get(route('products.create'))->assertOk()->getContent();
+        $this->assertStringNotContainsString('No Wholesale', $html);
+        $this->assertStringNotContainsString('No Retail', $html);
+        $this->assertStringNotContainsString('Example —', $html);
+        $positions = array_map(fn ($t) => strpos($html, $t), ['Cost Price', 'Wholesale Unit', 'Wholesale Price', 'Retail Unit', 'Retail Price']);
+        $sorted = $positions; sort($sorted);
+        $this->assertSame($sorted, $positions);
     }
 }
