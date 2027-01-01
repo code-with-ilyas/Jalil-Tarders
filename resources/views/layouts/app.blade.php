@@ -488,13 +488,115 @@
             overflow-y: auto;
             box-shadow: 0 -10px 35px rgba(15, 23, 42, 0.18);
         }
+
+        /* CREATE PAGES: compact, page scroll nahi (sirf desktop, mobile normal) */
+        @media (min-width: 1024px) {
+            body.create-compact-page {
+                height: 100dvh;
+                overflow: hidden;
+            }
+            body.create-compact-page > div {
+                height: 100dvh;
+                min-height: 0 !important;
+            }
+            body.create-compact-page .page-header > div {
+                padding-top: .55rem !important;
+                padding-bottom: .55rem !important;
+            }
+            body.create-compact-page .page-header h2 {
+                font-size: 1.25rem !important;
+                line-height: 1.2 !important;
+            }
+            body.create-compact-page .page-header p {
+                margin-top: 0 !important;
+                font-size: .78rem !important;
+            }
+            body.create-compact-page main {
+                flex: 1;
+                min-height: 0;
+                display: flex;
+            }
+            body.create-compact-page .content-white {
+                flex: 1;
+                min-height: 0 !important;
+                margin: 10px 14px !important;
+                padding: 12px 16px !important;
+                overflow: hidden;
+                display: flex;
+                flex-direction: column;
+            }
+            /* Form wrapper: page scroll ki jagah sirf ye area, scrollbar nazar nahi.
+               Compact sizing se aam create pages bina scroll fit hotay hain;
+               lambay/dynamic pages (returns, driver orders) mein kuch cut nahi hota. */
+            body.create-compact-page .content-white > div {
+                flex: 1;
+                min-height: 0;
+                margin: 0 !important;
+                padding: 10px !important;
+                overflow-y: auto;
+                scrollbar-width: none;
+            }
+            body.create-compact-page .content-white > div::-webkit-scrollbar {
+                display: none;
+            }
+            body.create-compact-page .content-white .p-6,
+            body.create-compact-page .content-white .sm\:p-8,
+            body.create-compact-page .content-white .sm\:p-6 {
+                padding: 1rem !important;
+            }
+            body.create-compact-page .content-white form[class*="space-y-"] > * + *,
+            body.create-compact-page .content-white div[class*="space-y-"] > * + * {
+                margin-top: .65rem !important;
+            }
+            body.create-compact-page .content-white .grid {
+                gap: .65rem !important;
+            }
+            body.create-compact-page .content-white label {
+                margin-bottom: .25rem !important;
+                font-size: .8rem;
+            }
+            body.create-compact-page .content-white input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]),
+            body.create-compact-page .content-white select,
+            body.create-compact-page .content-white textarea {
+                padding-top: .42rem !important;
+                padding-bottom: .42rem !important;
+                font-size: .86rem;
+            }
+            body.create-compact-page .content-white textarea {
+                height: 3.1rem;
+            }
+            body.create-compact-page .content-white form button,
+            body.create-compact-page .content-white form a[class*="py-"],
+            body.create-compact-page .page-header button,
+            body.create-compact-page .page-header a[class*="py-"] {
+                padding-top: .5rem !important;
+                padding-bottom: .5rem !important;
+            }
+            body.create-compact-page .content-white table th,
+            body.create-compact-page .content-white table td {
+                padding-top: .4rem !important;
+                padding-bottom: .4rem !important;
+            }
+            /* Search dropdown card ke andar hi khulay, clip na ho */
+            body.create-compact-page .content-white .max-h-72,
+            body.create-compact-page .content-white .max-h-64,
+            body.create-compact-page .content-white .max-h-60,
+            body.create-compact-page .content-white .max-h-56 {
+                max-height: 11rem !important;
+            }
+        }
     </style>
 </head>
 
 @php
     $isAdmMobileAppPage = $isAdminMobile && request()->routeIs('dashboard', 'sales.index');
+    // Saare create pages compact/no-scroll; Purchase aur Stock Assignment
+    // pehle se apnay full-page compact design mein hain, woh is se bahar.
+    $createRouteName = request()->route()?->getName() ?? '';
+    $isCreateCompactPage = str_ends_with($createRouteName, '.create')
+        && !in_array($createRouteName, ['purchases.create', 'stock-assignments.create'], true);
 @endphp
-<body class="font-sans antialiased {{ $isDriverRole ? 'drv-mobile-shell' : '' }} {{ $isAdminMobile ? 'adm-mobile-shell' : '' }} {{ $isAdmMobileAppPage ? 'adm-mobile-home' : '' }}">
+<body class="font-sans antialiased {{ $isDriverRole ? 'drv-mobile-shell' : '' }} {{ $isAdminMobile ? 'adm-mobile-shell' : '' }} {{ $isAdmMobileAppPage ? 'adm-mobile-home' : '' }} {{ $isCreateCompactPage ? 'create-compact-page' : '' }}">
 
     <div class="min-h-screen flex">
 

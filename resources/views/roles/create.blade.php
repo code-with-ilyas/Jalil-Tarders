@@ -12,7 +12,7 @@
     </x-slot>
 
     <div class="py-6 bg-[#F1F5F9] -m-4 sm:-m-6 p-4 sm:p-6 rounded-xl">
-        <div class="max-w-3xl mx-auto">
+        <div class="max-w-5xl mx-auto">
             <div class="bg-white overflow-hidden shadow-lg rounded-2xl border border-slate-200">
                 <div class="h-1.5 bg-gradient-to-r from-[#0A2540] via-[#123A62] to-[#E11D2E]"></div>
                 <div class="p-6 sm:p-8">
@@ -55,9 +55,9 @@
                                             class="text-xs font-bold text-[#E11D2E] hover:underline">Clear</button>
                                 </div>
                             </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2">
                                 @foreach($permissions as $permission)
-                                <label class="flex items-center gap-3 px-4 py-3 rounded-xl border-2 border-slate-200 hover:border-[#E11D2E] hover:bg-slate-50 cursor-pointer transition">
+                                <label class="flex items-center gap-2 px-3 py-2 rounded-xl border-2 border-slate-200 hover:border-[#E11D2E] hover:bg-slate-50 cursor-pointer transition">
                                     <input type="checkbox" name="permissions[]" value="{{ $permission->name }}"
                                         {{ in_array($permission->name, old('permissions', [])) ? 'checked' : '' }}
                                         class="w-5 h-5 rounded border-slate-200 accent-[#00A651] focus:ring-red-200">
