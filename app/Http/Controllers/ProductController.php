@@ -43,7 +43,7 @@ class ProductController extends Controller
             'unit_size' => 'nullable|numeric|min:0',
             'category' => 'nullable|string|max:255',
             'cost_price' => 'nullable|numeric|min:0',
-            'retail_price' => 'nullable|numeric|min:0|required_with:unit',
+            'retail_price' => 'nullable|numeric|min:0',
             'wholesale_price' => 'nullable|numeric|min:0|required_with:wholesale_unit',
         ];
     }
@@ -90,11 +90,14 @@ class ProductController extends Controller
                 'is_active' => true,
             ]);
 
-            if (trim((string) $request->unit) !== '') {
-                $product->prices()->create(['type' => 'retail', 'price' => $request->retail_price]);
+            // Dono units lekin factor khali: retail save nahi hogi, item Cotton hi rahega
+            $retailApplies = trim((string) $request->unit) !== ''
+                && (trim((string) $request->wholesale_unit) === '' || (float) ($request->unit_size ?? 0) > 0);
+            if ($retailApplies) {
+                $product->prices()->create(['type' => 'retail', 'price' => $request->retail_price ?? 0]);
             }
             if (trim((string) $request->wholesale_unit) !== '') {
-                $product->prices()->create(['type' => 'wholesale', 'price' => $request->wholesale_price]);
+                $product->prices()->create(['type' => 'wholesale', 'price' => $request->wholesale_price ?? 0]);
             }
         });
 
@@ -143,13 +146,15 @@ class ProductController extends Controller
                 'is_active' => $request->has('is_active'),
             ]);
 
-            if (trim((string) $request->unit) !== '') {
-                $product->prices()->updateOrCreate(['type' => 'retail'], ['price' => $request->retail_price]);
+            $retailApplies = trim((string) $request->unit) !== ''
+                && (trim((string) $request->wholesale_unit) === '' || (float) ($request->unit_size ?? 0) > 0);
+            if ($retailApplies) {
+                $product->prices()->updateOrCreate(['type' => 'retail'], ['price' => $request->retail_price ?? 0]);
             } else {
                 $product->prices()->where('type', 'retail')->delete();
             }
             if (trim((string) $request->wholesale_unit) !== '') {
-                $product->prices()->updateOrCreate(['type' => 'wholesale'], ['price' => $request->wholesale_price]);
+                $product->prices()->updateOrCreate(['type' => 'wholesale'], ['price' => $request->wholesale_price ?? 0]);
             } else {
                 $product->prices()->where('type', 'wholesale')->delete();
             }

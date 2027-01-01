@@ -2,7 +2,7 @@
     $categoryItems = collect($categories)->map(fn ($c) => [
         'name'        => (string) ($c->name ?? ''),
         'description' => (string) ($c->description ?? ''),
-    ])->filter(fn ($c) => $c['name'] !== '')->values();
+    ])->filter(fn ($c) => $c['name'] !== '')->unique(fn ($c) => mb_strtolower($c['name']))->values();
 
     $selectedCategory = (string) ($selected ?? '');
     if ($selectedCategory !== '' && !$categoryItems->contains(fn ($c) => strcasecmp($c['name'], $selectedCategory) === 0)) {
@@ -18,13 +18,12 @@
         selectedName: @js($selectedCategory),
         query: @js($selectedCategory),
         open: false,
+        search: '',
         activeIdx: 0,
 
         get filtered() {
-            const q = this.query.trim().toLowerCase();
-            if (!q || (this.selectedName && this.query === this.selectedName)) {
-                return this.categories;
-            }
+            const q = this.search.trim().toLowerCase();
+            if (!q) return this.categories;
             return this.categories.filter(c =>
                 c.name.toLowerCase().includes(q) ||
                 (c.description || '').toLowerCase().includes(q)
@@ -40,6 +39,7 @@
         clearSelection() {
             this.selectedName = '';
             this.query = '';
+            this.search = '';
             this.open = true;
             this.activeIdx = 0;
             this.$nextTick(() => document.getElementById('category-search-input').focus());
@@ -65,7 +65,7 @@
         <label for="category-search-input" class="block text-sm font-bold text-[#0A2540]">Category</label>
     </div>
 
-    <input type="hidden" name="category" :value="selectedName || query.trim()">
+    <input type="hidden" name="category" :value="selectedName">
 
     <div class="relative">
         <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#0A2540] pointer-events-none">
@@ -77,15 +77,15 @@
         <input type="text"
                id="category-search-input"
                x-model="query"
-               @focus="open = true"
-               @input="open = true; if(selectedName && query !== selectedName) { selectedName = ''; } activeIdx = 0;"
+               readonly
+               @click="open = !open; search = ''"
                @keydown.arrow-down.prevent="move(1)"
                @keydown.arrow-up.prevent="move(-1)"
                @keydown.enter.prevent="pickActive()"
                @keydown.escape="open = false"
                autocomplete="off"
                placeholder="Select"
-               class="w-full pl-9 pr-9 py-3 rounded-xl border-2 border-slate-200 focus:border-[#E11D2E] focus:ring-4 focus:ring-red-200 outline-none transition bg-slate-50 focus:bg-white text-gray-900 placeholder-gray-400 font-bold text-sm">
+               class="w-full pl-9 pr-9 py-3 rounded-xl border-2 border-slate-200 focus:border-[#E11D2E] focus:ring-4 focus:ring-red-200 outline-none transition bg-slate-50 focus:bg-white text-gray-900 placeholder-gray-400 font-bold text-sm cursor-pointer">
 
         <button type="button"
                 x-show="query.length > 0"
@@ -102,9 +102,13 @@
     <div x-show="open"
          style="display:none;"
          class="absolute left-0 right-0 z-50 mt-1.5 bg-white border-2 border-slate-200 rounded-xl shadow-2xl max-h-56 overflow-y-auto">
+        <div class="p-2 border-b border-slate-100 sticky top-0 bg-white">
+            <input type="text" x-model="search" @input="activeIdx = 0" placeholder="Search..." autocomplete="off"
+                   class="w-full px-3 py-2 rounded-lg border-2 border-slate-200 font-bold text-sm outline-none focus:border-[#E11D2E]">
+        </div>
         <template x-if="filtered.length === 0">
             <div class="px-4 py-4 text-center text-xs font-semibold text-slate-500">
-                No saved category matches "<span class="font-bold text-[#0A2540]" x-text="query"></span>"
+                No category found
             </div>
         </template>
         <template x-for="(c, idx) in filtered" :key="c.name">

@@ -137,7 +137,7 @@
             'items'        => $sale->items->map(fn ($i) => [
                 'name'       => $i->product->name ?? 'Product',
                 'qty'        => (float) $i->quantity,
-                'unit'       => $i->unit,
+                'unit'       => \App\Models\Product::cleanUnitLabel($i->unit),
                 'unit_price' => (float) $i->unit_price,
                 'total'      => (float) $i->total,
             ])->values(),

@@ -1969,7 +1969,7 @@
                 <select id="product_select" class="w-full searchable-select">
                     <option value="">Search product by name or SKU... (F2)</option>
                     @foreach($products as $product)
-                    <option value="{{ $product->id }}" data-name="{{ $product->name }}" data-retail="{{ $product->retailPrice() }}" data-wholesale="{{ $product->wholesalePrice() }}" data-unit="{{ $product->unit }}" data-wunit="{{ $product->wholesale_unit }}">
+                    <option value="{{ $product->id }}" data-name="{{ $product->name }}" data-retail="{{ $product->retailPrice() }}" data-wholesale="{{ $product->wholesalePrice() }}" data-unit="{{ $product->displayUnit() }}" data-wunit="{{ $product->displayWholesaleUnit() }}">
                         {{ $product->name }} ({{ $product->sku ?? 'No SKU' }})
                     </option>
                     @endforeach

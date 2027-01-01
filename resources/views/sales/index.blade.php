@@ -21,7 +21,7 @@
                 'items'        => $s->items->map(fn ($i) => [
                     'name'       => $i->product->name ?? 'Product',
                     'qty'        => (float) $i->quantity,
-                    'unit'       => $i->unit ?? ($i->product->unit ?? 'pcs'),
+                    'unit'       => \App\Models\Product::cleanUnitLabel($i->unit ?? ($i->product->unit ?? 'pcs')),
                     'unit_price' => (float) $i->unit_price,
                     'total'      => (float) $i->total,
                 ])->values(),

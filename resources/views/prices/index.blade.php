@@ -40,16 +40,16 @@
                             </td>
                             <td class="px-6 py-4 font-bold text-[#0A2540]">{{ $product->name }}</td>
                             <td class="px-6 py-4 text-sm text-slate-600">
-                                {{ $product->displayUnit() }} / {{ $product->displayWholesaleUnit() }}
+                                {{ $product->unitLabel() }}
                             </td>
                             <td class="px-6 py-4">
                                 <span class="inline-flex items-center gap-1 bg-green-50 text-[#00A651] text-sm font-black px-2.5 py-1 rounded-md border border-green-200 tabular-nums">
-                                    Rs. {{ number_format($product->retailPrice(), 2) }}
+                                    {{ $product->hasRetail() ? 'Rs. ' . number_format($product->retailPrice(), 2) : '—' }}
                                 </span>
                             </td>
                             <td class="px-6 py-4">
                                 <span class="inline-flex items-center gap-1 bg-blue-50 text-[#0A2540] text-sm font-black px-2.5 py-1 rounded-md border border-slate-200 tabular-nums">
-                                    Rs. {{ number_format($product->wholesalePrice(), 2) }}
+                                    {{ $product->hasWholesale() ? 'Rs. ' . number_format($product->wholesalePrice(), 2) : '—' }}
                                 </span>
                             </td>
                             <td class="px-6 py-4">

@@ -5,14 +5,12 @@
         'applies_to' => (string) ($u->applies_to ?? 'both'),
     ])->values();
 
+    // Duplicate unit ek hi dafa; purana saved unit (kg/bag/carton) Cotton mein map hoga, double nahi ayega
+    $unitItems = $unitItems->unique('code')->values();
     $selectedCode = (string) ($selected ?? '');
-    if ($selectedCode !== '' && !$unitItems->contains(fn ($u) => $u['code'] === $selectedCode)) {
-        $unitItems->prepend([
-            'code'       => $selectedCode,
-            'name'       => ucfirst(str_replace('_', ' ', $selectedCode)),
-            'applies_to' => 'custom',
-        ]);
-    }
+    $legacyMap = ['kg'=>'cotton','cotton_bag'=>'cotton','carton'=>'cotton','bag'=>'cotton','box'=>'cotton','pieces'=>'pcs','piece'=>'pcs','liters'=>'liter','litre'=>'liter','litres'=>'liter'];
+    if (isset($legacyMap[mb_strtolower($selectedCode)])) $selectedCode = $legacyMap[mb_strtolower($selectedCode)];
+    if ($selectedCode !== '' && !$unitItems->contains(fn ($u) => $u['code'] === $selectedCode)) $selectedCode = '';
     // By default kuch select nahi hoga — admin khud dropdown se select karega.
     // Edit page par saved unit hi selected ayega.
     $inputId = 'unit-search-' . $field;
@@ -22,6 +20,7 @@
         units: @js($unitItems),
         selectedCode: @js($selectedCode),
         query: '',
+        search: '',
         open: false,
         activeIdx: 0,
 
@@ -40,10 +39,8 @@
         },
 
         get filtered() {
-            const q = this.query.trim().toLowerCase();
-            if (!q || (this.selectedUnit && this.query === this.formatLabel(this.selectedUnit))) {
-                return this.units;
-            }
+            const q = this.search.trim().toLowerCase();
+            if (!q) return this.units;
             return this.units.filter(u =>
                 u.name.toLowerCase().includes(q) ||
                 u.code.toLowerCase().includes(q) ||
@@ -61,6 +58,7 @@
         clearSelection() {
             this.selectedCode = '';
             this.query = '';
+            this.search = '';
             this.open = true;
             this.activeIdx = 0;
             this.$nextTick(() => document.getElementById('{{ $inputId }}').focus());
@@ -99,15 +97,15 @@
         <input type="text"
                id="{{ $inputId }}"
                x-model="query"
-               @focus="open = true"
-               @input="open = true; if(selectedUnit && query !== formatLabel(selectedUnit)) { selectedCode = ''; } activeIdx = 0;"
+               readonly
+               @click="open = !open; search = ''"
                @keydown.arrow-down.prevent="move(1)"
                @keydown.arrow-up.prevent="move(-1)"
                @keydown.enter.prevent="pickActive()"
                @keydown.escape="open = false"
                autocomplete="off"
-               placeholder="{{ $placeholder ?? 'Search unit...' }}"
-               class="w-full pl-9 pr-9 py-3 rounded-xl border-2 border-slate-200 focus:border-[#E11D2E] focus:ring-4 focus:ring-red-200 outline-none transition bg-slate-50 focus:bg-white text-gray-900 font-bold text-sm">
+               placeholder="{{ $placeholder ?? 'Select' }}"
+               class="w-full pl-9 pr-9 py-3 rounded-xl border-2 border-slate-200 focus:border-[#E11D2E] focus:ring-4 focus:ring-red-200 outline-none transition bg-slate-50 focus:bg-white cursor-pointer text-gray-900 font-bold text-sm">
 
         <button type="button"
                 x-show="query.length > 0"
@@ -125,6 +123,10 @@
     <div x-show="open"
          style="display:none;"
          class="absolute left-0 right-0 z-50 mt-1.5 bg-white border-2 border-slate-200 rounded-xl shadow-2xl max-h-72 overflow-y-auto">
+        <div class="p-2 border-b border-slate-100 sticky top-0 bg-white">
+            <input type="text" x-model="search" @input="activeIdx = 0" placeholder="Search..." autocomplete="off"
+                   class="w-full px-3 py-2 rounded-lg border-2 border-slate-200 font-bold text-sm outline-none focus:border-[#E11D2E]">
+        </div>
         <template x-if="filtered.length === 0">
             <div class="px-4 py-4 text-center text-xs font-bold text-slate-400">
                 No matching units found

@@ -39,29 +39,33 @@
 
                         <div class="bg-slate-50 p-5 rounded-xl border-2 border-slate-200 space-y-5">
 
+                            @if($product->hasRetail())
                             {{-- Retail Price --}}
                             <div>
                                 <label class="block text-sm font-bold text-[#00A651] mb-2 flex items-center gap-1.5">
                                     <span class="w-2 h-2 bg-[#00A651] rounded-full"></span>
                                     Retail Price (Rs.) *
                                 </label>
-                                <input type="number" step="0.01" name="retail_price" value="{{ old('retail_price', $product->retailPrice()) }}" required
+                                <input type="number" step="0.01" name="retail_price" value="{{ old('retail_price', $product->hasRetail() ? $product->retailPrice() : '') }}"
                                        placeholder="e.g. 150"
                                        class="w-full px-4 py-3 rounded-xl border-2 border-green-200 focus:border-[#00A651] focus:ring-4 focus:ring-green-200 outline-none transition bg-white text-gray-900 font-black text-lg">
                                 <p class="text-xs text-slate-500 mt-1.5">Current: Rs. {{ number_format($product->retailPrice(), 2) }}</p>
                             </div>
 
+                            @endif
+                            @if($product->hasWholesale())
                             {{-- Wholesale Price --}}
                             <div>
                                 <label class="block text-sm font-bold text-[#0A2540] mb-2 flex items-center gap-1.5">
                                     <span class="w-2 h-2 bg-[#0A2540] rounded-full"></span>
                                     Wholesale Price (Rs.) *
                                 </label>
-                                <input type="number" step="0.01" name="wholesale_price" value="{{ old('wholesale_price', $product->wholesalePrice()) }}" required
+                                <input type="number" step="0.01" name="wholesale_price" value="{{ old('wholesale_price', $product->hasWholesale() ? $product->wholesalePrice() : '') }}"
                                        placeholder="e.g. 130"
                                        class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-[#E11D2E] focus:ring-4 focus:ring-red-200 outline-none transition bg-white text-gray-900 font-black text-lg">
                                 <p class="text-xs text-slate-500 mt-1.5">Current: Rs. {{ number_format($product->wholesalePrice(), 2) }}</p>
                             </div>
+                            @endif
 
                         </div>
                     </form>

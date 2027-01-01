@@ -135,7 +135,7 @@
                                     <span class="lg:hidden text-xs font-black text-[#0A2540]">Return Qty (Max: {{ $availableToReturn }})</span>
                                     <input type="hidden" name="items[{{ $index }}][sale_item_id]" value="{{ $item->id }}">
                                     @if($availableToReturn > 0)
-                                        <input type="number" step="0.01" name="items[{{ $index }}][quantity]" max="{{ $availableToReturn }}" min="0" value="0"
+                                        <input type="number" step="0.01" name="items[{{ $index }}][quantity]" max="{{ $availableToReturn }}" min="0" value="" placeholder=""
                                                class="w-24 text-center border-2 border-slate-200 focus:border-[#E11D2E] focus:ring-2 focus:ring-red-200 rounded-lg p-1.5 font-black text-sm bg-slate-50 focus:bg-white text-gray-900 outline-none tabular-nums">
                                     @else
                                         <span class="inline-flex bg-red-50 text-red-600 border border-red-200 px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider">Fully Returned</span>

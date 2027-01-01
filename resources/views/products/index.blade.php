@@ -55,8 +55,8 @@
                     @endif
                     <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
                         <div class="space-x-2">
-                            <span class="font-bold text-[#00A651]">R: Rs. {{ number_format($product->retailPrice(), 0) }}</span>
-                            <span class="font-bold text-[#0A2540]">W: Rs. {{ number_format($product->wholesalePrice(), 0) }}</span>
+                            @if($product->hasRetail())<span class="font-bold text-[#00A651]">R: Rs. {{ number_format($product->retailPrice(), 0) }}</span>@endif
+                            @if($product->hasWholesale())<span class="font-bold text-[#0A2540]">W: Rs. {{ number_format($product->wholesalePrice(), 0) }}</span>@endif
                         </div>
                         <a href="{{ route('products.show', $product) }}" class="px-3 py-1 rounded-lg bg-blue-50 text-[#0A2540] border border-slate-200 font-black text-xs">View</a>
                         <a href="{{ route('products.edit', $product) }}" class="px-3 py-1 rounded-lg bg-[#0A2540] text-white font-black text-xs">Edit</a>
@@ -129,14 +129,10 @@
                                 @endif
                             </td>
                             <td class="px-4 py-4">
-                                <span class="inline-flex items-center gap-1 bg-green-50 text-[#00A651] text-sm font-black px-2 py-1 rounded-md border border-green-200 tabular-nums">
-                                    Rs. {{ number_format($product->retailPrice(), 2) }}
-                                </span>
+                                @if($product->hasRetail())<span class="inline-flex items-center gap-1 bg-green-50 text-[#00A651] text-sm font-black px-2 py-1 rounded-md border border-green-200 tabular-nums">Rs. {{ number_format($product->retailPrice(), 2) }}</span>@else<span class="text-xs font-bold text-gray-400">—</span>@endif
                             </td>
                             <td class="px-4 py-4">
-                                <span class="inline-flex items-center gap-1 bg-blue-50 text-[#0A2540] text-sm font-black px-2 py-1 rounded-md border border-slate-200 tabular-nums">
-                                    Rs. {{ number_format($product->wholesalePrice(), 2) }}
-                                </span>
+                                @if($product->hasWholesale())<span class="inline-flex items-center gap-1 bg-blue-50 text-[#0A2540] text-sm font-black px-2 py-1 rounded-md border border-slate-200 tabular-nums">Rs. {{ number_format($product->wholesalePrice(), 2) }}</span>@else<span class="text-xs font-bold text-gray-400">—</span>@endif
                             </td>
                             <td class="px-4 py-4">
                                 @if($product->is_active)
