@@ -24,13 +24,14 @@ class FaviconCircleButtonsTest extends TestCase
         }
     }
 
-    public function test_naya_order_button_matches_reports_button_height(): void
+    public function test_shop_orders_top_buttons_are_customer_40px_height(): void
     {
         $content = file_get_contents(resource_path('views/shop-orders/index.blade.php'));
         $this->assertStringContainsString(
-            'inline-flex items-center px-5 py-2.5 rounded-xl border-2 border-transparent bg-[#00A651]',
+            'inline-flex items-center h-10 px-5 py-2.5 rounded-xl border-2 border-transparent bg-[#00A651]',
             $content
         );
+        $this->assertStringContainsString('inline-flex items-center h-10 px-5 py-2.5 rounded-xl bg-white border-2', $content);
         $this->assertStringContainsString('＋ Naya Order', $content);
     }
 
