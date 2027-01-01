@@ -3,9 +3,8 @@
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
                 <h2 class="font-black text-2xl text-[#0A2540] tracking-tight">All Locations</h2>
-                <p class="text-sm text-slate-500 mt-1">Main Warehouse location</p>
-            </div>
-            <a href="{{ route('locations.create') }}" class="bg-[#00A651] hover:bg-[#007A3D] text-white px-6 py-2.5 rounded-xl font-black transition shadow-lg shadow-green-200 text-sm whitespace-nowrap">+ Add Main Warehouse</a>
+                            </div>
+            <a href="{{ route('locations.create') }}" class="bg-[#00A651] hover:bg-[#007A3D] text-white px-6 py-2.5 rounded-xl font-black transition shadow-lg shadow-green-200 text-sm whitespace-nowrap">+ Add New Location</a>
         </div>
     </x-slot>
 
@@ -101,7 +100,7 @@
                                     <span class="text-3xl">📍</span>
                                 </div>
                                 <div class="text-lg font-black text-[#0A2540]">No locations found</div>
-                                <p class="text-sm text-gray-500 mt-1">+ Add Main Warehouse se location add karein</p>
+                                <p class="text-sm text-gray-500 mt-1">+ Add New Location se location add karein</p>
                             </td>
                         </tr>
                         @endforelse

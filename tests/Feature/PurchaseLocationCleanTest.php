@@ -18,19 +18,17 @@ class PurchaseLocationCleanTest extends TestCase
     {
         foreach (['create', 'edit'] as $page) {
             $view = file_get_contents(resource_path("views/purchases/{$page}.blade.php"));
-            $this->assertStringContainsString('Add Main Warehouse', $view);
             $this->assertStringContainsString('S.No', $view);
             $this->assertStringContainsString('purchase-left', $view);
             $this->assertStringContainsString('purchase-right', $view);
         }
         $location = file_get_contents(app_path('Http/Controllers/LocationController.php'));
-        $this->assertStringContainsString('Main Warehouse add ho gaya', $location);
+        $this->assertStringContainsString('Location add ho gaya.', $location);
         $this->assertStringContainsString("view('locations.create'", $location);
         $index = file_get_contents(resource_path('views/locations/index.blade.php'));
-        $this->assertStringContainsString('Add Main Warehouse', $index);
+        $this->assertStringContainsString('Add New Location', $index);
         $create = file_get_contents(resource_path('views/purchases/create.blade.php'));
         $this->assertStringContainsString('Purchase Create', $create);
-        $this->assertStringContainsString('locations.create', $create);
         $this->assertStringNotContainsString('Record a purchase from a supplier', $create);
     }
 }

@@ -19,26 +19,32 @@ class LocationController extends Controller
 
     public function create()
     {
-        // Create page hamesha khulega — sirf Main Warehouse add hoga
-        $mainLocation = Location::mainWarehouse();
+        // Add New par khali create form khulega — purani location ki
+        // values bhari hui nahi ayengi.
         $warehouses = Warehouse::where('is_active', true)->get();
-        return view('locations.create', compact('mainLocation', 'warehouses'));
+        return view('locations.create', compact('warehouses'));
     }
 
     public function store(Request $request)
     {
-        // Sirf Main Warehouse add hoga — doosri location nahi banegi.
-        // Main pehle se hai to wohi active/update ho jayega, duplicate nahi.
-        $data = $request->validate(['name' => 'nullable|string|max:255']);
-        $name = trim((string) ($data['name'] ?? '')) ?: 'Main Warehouse';
-        $main = Location::mainWarehouse() ?? Location::where('type', 'warehouse')->orderBy('id')->first();
-        if ($main) {
-            $main->update(['name' => $name, 'type' => 'warehouse', 'is_active' => true]);
-        } else {
-            Location::create(['name' => $name, 'type' => 'warehouse', 'is_active' => true]);
-        }
+        // Save par hamesha NAYA location record banega.
+        // Purani Main Warehouse update/overwrite nahi hogi.
+        $data = $request->validate([
+            'name' => 'required|string|max:255',
+            'type' => 'required|in:warehouse,vehicle,shop',
+            'warehouse_id' => 'nullable|exists:warehouses,id',
+            'is_active' => 'boolean',
+        ]);
+
+        Location::create([
+            'name' => trim($data['name']),
+            'type' => $data['type'],
+            'warehouse_id' => $data['warehouse_id'] ?? null,
+            'is_active' => $request->boolean('is_active', true),
+        ]);
+
         return redirect()->route('locations.index')
-            ->with('success', 'Main Warehouse add ho gaya — ab stock add hoga.');
+            ->with('success', 'Location add ho gaya.');
     }
 
     public function edit(Location $location)
