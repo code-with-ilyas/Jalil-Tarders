@@ -40,7 +40,7 @@
                             </td>
                             <td class="px-6 py-4 font-bold text-[#0A2540]">{{ $product->name }}</td>
                             <td class="px-6 py-4 text-sm text-slate-600">
-                                {{ ucfirst($product->unit) }} / {{ ucfirst(str_replace('_', ' ', $product->wholesale_unit)) }}
+                                {{ $product->displayUnit() }} / {{ $product->displayWholesaleUnit() }}
                             </td>
                             <td class="px-6 py-4">
                                 <span class="inline-flex items-center gap-1 bg-green-50 text-[#00A651] text-sm font-black px-2.5 py-1 rounded-md border border-green-200 tabular-nums">

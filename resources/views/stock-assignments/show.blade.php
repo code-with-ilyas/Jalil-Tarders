@@ -127,7 +127,7 @@
                     <tbody class="divide-y divide-slate-100">
                         @foreach($stockAssignment->items as $item)
                         @php
-                            $unit = $item->product->unit ?? '';
+                            $unit = $item->product?->displayUnit() ?? '';
                             $onVeh = max(0, (float) ($vehicleStockMap[$item->product_id] ?? 0));
                             $bookRem = max(0, (float) $item->quantity - (float) ($item->returned_quantity ?? 0));
                             $actualRemaining = min($bookRem, $onVeh);

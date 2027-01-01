@@ -39,7 +39,7 @@
                             <div>
                                 <label class="block text-sm font-bold text-[#0A2540] mb-1.5">Unit Display Name *</label>
                                 <input type="text" name="name" value="{{ old('name') }}" required
-                                       placeholder="e.g. Dozen (dz) / Carton / Pack"
+                                       placeholder="e.g. Cotton / Liters / Pieces"
                                        class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-[#E11D2E] focus:ring-4 focus:ring-red-200 outline-none transition bg-slate-50 focus:bg-white text-gray-900 font-medium text-sm">
                             </div>
                             <div>

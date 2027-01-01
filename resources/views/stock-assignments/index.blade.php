@@ -62,7 +62,7 @@
 
                             $totalReturned = (float) $a->items->sum(fn($i) => (float) ($i->returned_quantity ?? 0));
 
-                            $units = $a->items->map(fn($i) => $i->product->unit ?? null)->filter()->unique();
+                            $units = $a->items->map(fn($i) => $i->product?->displayUnit())->filter()->unique();
                             $unitLabel = $units->count() === 1 ? $units->first() : null;
                         @endphp
                         <tr class="hover:bg-slate-50 transition-colors">

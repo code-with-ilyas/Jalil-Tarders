@@ -41,7 +41,7 @@
                             </div>
                         </div>
                         <span class="shrink-0 px-3 py-1 rounded-full text-xs font-black tabular-nums {{ $totalStock > 10 ? 'bg-green-50 text-[#00A651] border border-green-200' : ($totalStock > 0 ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-red-50 text-[#E11D2E] border border-red-200') }}">
-                            Stock: {{ rtrim(rtrim(number_format($totalStock, 2, '.', ''), '0'), '.') }} {{ $product->unit }}
+                            Stock: {{ $product->formatBaseQuantity($totalStock) }}
                         </span>
                     </div>
                     @if($activeStocks->isNotEmpty())
@@ -100,8 +100,7 @@
                             <td class="px-4 py-4">
                                 <div class="font-bold text-[#0A2540]">{{ $product->name }}</div>
                                 <div class="text-xs text-slate-500 mt-1">
-                                    Retail: {{ ucfirst($product->unit) }} | Wholesale: {{ ucfirst(str_replace('_', ' ', $product->wholesale_unit)) }}
-                                    @if($product->unit_size) ({{ $product->unit_size }}kg) @endif
+                                    @if($product->hasConversion()) Wholesale: Cotton | Retail: {{ $product->displayUnit() }} (1 Cotton = {{ rtrim(rtrim(number_format($product->unit_size,2),'0'),'.') }} {{ $product->displayUnit() }}) @else Unit: {{ $product->displayUnit() }} @endif
                                 </div>
                             </td>
                             <td class="px-4 py-4 text-sm text-slate-600">
@@ -110,7 +109,7 @@
                             </td>
                             <td class="px-4 py-4">
                                 <span class="inline-flex items-center gap-1 text-xs font-black px-3 py-1 rounded-full tabular-nums {{ $totalStock > 10 ? 'bg-green-50 text-[#00A651] border border-green-200' : ($totalStock > 0 ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-red-50 text-[#E11D2E] border border-red-200') }}">
-                                    {{ rtrim(rtrim(number_format($totalStock, 2, '.', ''), '0'), '.') }} {{ $product->unit }}
+                                    {{ $product->formatBaseQuantity($totalStock) }}
                                 </span>
                                 @if($activeStocks->isNotEmpty())
                                     <div class="text-[11px] text-slate-500 mt-1 space-y-0.5">

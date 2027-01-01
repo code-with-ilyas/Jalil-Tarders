@@ -768,7 +768,7 @@
                                 <div class="py-2.5 flex items-center justify-between gap-2">
                                     <span class="text-xs sm:text-sm font-bold truncate" style="color:#0F172A;">{{ $stk->product->name ?? 'N/A' }}</span>
                                     <span class="text-xs font-black text-[#00A651] tabular-nums shrink-0">
-                                        {{ number_format($stk->quantity, 1) }} {{ $stk->product->unit ?? '' }}
+                                        {{ number_format($stk->quantity, 1) }} {{ $stk->product?->displayUnit() ?? '' }}
                                     </span>
                                 </div>
                             @empty

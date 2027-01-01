@@ -23,7 +23,7 @@
             'id'                => $p->id,
             'name'              => $p->name,
             'sku'               => $p->sku ?? '',
-            'unit'              => $p->unit ?? '',
+            'unit'              => $p->displayUnit(),
             'category'          => $p->category ?? '',
             'total_stock'       => (float) $p->stocks->sum('quantity'),
             'stock_by_location' => $p->stocks->pluck('quantity', 'location_id')->toArray(),

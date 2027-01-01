@@ -80,7 +80,7 @@
                     <div class="min-w-0">
                         <div class="text-sm font-black text-[#0A2540] truncate">#{{ $idx + 1 }} {{ $item->product->name ?? 'Product' }}</div>
                         <div class="text-xs font-semibold text-slate-500 mt-0.5">
-                            {{ $item->quantity }} {{ $item->unit }} × Rs. {{ number_format($item->unit_price, 2) }}
+                            {{ $item->quantity }} {{ \App\Models\Product::cleanUnitLabel($item->unit) }} × Rs. {{ number_format($item->unit_price, 2) }}
                         </div>
                     </div>
                     <div class="text-sm font-black text-[#0A2540] tabular-nums shrink-0">Rs. {{ number_format($item->total, 2) }}</div>
@@ -103,7 +103,7 @@
                         @foreach($sale->items as $item)
                         <tr class="hover:bg-slate-50 transition">
                             <td class="px-6 py-3 font-bold text-gray-900">{{ $item->product->name }}</td>
-                            <td class="px-6 py-3 text-right font-bold text-gray-700">{{ $item->quantity }} {{ $item->unit }}</td>
+                            <td class="px-6 py-3 text-right font-bold text-gray-700">{{ $item->quantity }} {{ \App\Models\Product::cleanUnitLabel($item->unit) }}</td>
                             <td class="px-6 py-3 text-right text-gray-700">Rs. {{ number_format($item->unit_price, 2) }}</td>
                             <td class="px-6 py-3 text-right font-black text-[#0A2540]">Rs. {{ number_format($item->total, 2) }}</td>
                         </tr>

@@ -51,7 +51,7 @@
                                 <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Product</label>
                                 <div class="text-sm font-bold text-[#0A2540]">
                                     {{ $stock->product->name }}
-                                    <span class="text-xs text-slate-500 font-semibold">({{ $stock->product->unit }})</span>
+                                    <span class="text-xs text-slate-500 font-semibold">({{ $stock->product->displayUnit() }})</span>
                                 </div>
                             </div>
 

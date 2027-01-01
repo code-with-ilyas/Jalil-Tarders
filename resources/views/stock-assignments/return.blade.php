@@ -65,7 +65,7 @@
                                             $bookRem = max(0, (float) $item->quantity - (float) ($item->returned_quantity ?? 0));
                                             $remaining = min($bookRem, $onVeh);
                                             $soldQty = max(0, $bookRem - $remaining);
-                                            $unit = $item->product->unit ?? '';
+                                            $unit = $item->product?->displayUnit() ?? '';
                                         @endphp
                                         <tr class="hover:bg-slate-50 transition">
                                             <td class="px-4 py-3 text-sm font-bold text-[#0A2540] tabular-nums">{{ $loop->iteration }}</td>

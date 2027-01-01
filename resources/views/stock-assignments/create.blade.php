@@ -138,7 +138,7 @@
             qty = parseFloat(qty ?? document.getElementById('qty-input').value);
             if (!pendingProduct || !(qty > 0)) return;
             const ex = cart.get(pendingProduct.id);
-            if (ex) ex.qty += qty; else cart.set(pendingProduct.id, { product: pendingProduct, qty, unit_type: 'wholesale' });
+            if (ex) ex.qty += qty; else cart.set(pendingProduct.id, { product: pendingProduct, qty, unit_type: pendingProduct.default_unit_type || 'wholesale' });
             closeQtyPopup();
             searchEl.value = '';
             renderCart();
@@ -167,12 +167,12 @@
                 const idx = i++;
                 return `<div class="sa-card">
                     <div class="flex-1 min-w-0">
-                        <div class="font-black text-[13px] leading-tight text-[#0A2540] truncate">${esc(p.name)} <span class="text-[11px] text-slate-400 font-bold">Stock: ${stock} ${esc(p.unit)} · Baqi: ${Math.max(0, stock - base)}</span></div>
+                        <div class="font-black text-[13px] leading-tight text-[#0A2540] truncate">${esc(p.name)} <span class="text-[11px] text-slate-400 font-bold">Stock: ${stock} ${esc(p.unit)} · Baqi: ${Math.max(0, stock - base)} ${esc(p.unit)}</span></div>
                     </div>
-                    <select onchange="setUnit(${p.id}, this.value)" class="px-1.5 py-1 rounded-lg border border-slate-200 text-xs font-bold">
-                        <option value="wholesale" ${it.unit_type==='wholesale'?'selected':''}>Wholesale (${esc(p.wholesale_unit || 'carton')})</option>
+                    ${p.has_conversion ? `<select onchange="setUnit(${p.id}, this.value)" class="px-1.5 py-1 rounded-lg border border-slate-200 text-xs font-bold">
+                        <option value="wholesale" ${it.unit_type==='wholesale'?'selected':''}>Wholesale (${esc(p.wholesale_unit || 'Cotton')})</option>
                         <option value="retail" ${it.unit_type==='retail'?'selected':''}>Retail (${esc(p.unit)})</option>
-                    </select>
+                    </select>` : `<span class="px-2 py-1 rounded-lg bg-slate-100 text-xs font-black text-[#0A2540]">${esc(it.unit_type==='wholesale' ? (p.wholesale_unit || 'Cotton') : p.unit)}</span>`}
                     <button type="button" class="sa-pm" onclick="changeQty(${p.id}, -1)">−</button>
                     <span class="font-black w-9 text-center text-sm">${it.qty}</span>
                     <span class="text-xs font-bold text-slate-500 w-24 text-right">Rs ${price.toLocaleString()}</span>

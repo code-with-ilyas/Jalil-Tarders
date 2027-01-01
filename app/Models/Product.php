@@ -29,49 +29,71 @@ class Product extends Model
         'is_active'  => 'boolean',
     ];
 
-    /** 1 wholesale unit (carton/bag) mein kitni retail/base quantity hai. */
+    /** 1 Cotton mein kitni Pieces/Liters quantity hai (conversion factor). */
     public function unitFactor(): float
     {
         $f = (float) ($this->unit_size ?? 0);
         return $f > 0 ? $f : 1.0;
     }
 
+    /** Poore software mein sirf Cotton / Liters / Pieces nazar ayega. Purane kg/bag/carton naam Cotton mein dikhenge, data delete nahi hoga. */
+    public static function cleanUnitLabel(?string $unit): string
+    {
+        $u = mb_strtolower(trim((string) $unit));
+        return match (true) {
+            $u === '' => '',
+            in_array($u, ['pcs','pc','piece','pieces'], true) => 'Pieces',
+            in_array($u, ['liter','liters','litre','litres','l'], true) => 'Liters',
+            default => 'Cotton',
+        };
+    }
+
+    public function displayUnit(): string { return static::cleanUnitLabel($this->unit); }
+    public function displayWholesaleUnit(): string { return static::cleanUnitLabel($this->wholesale_unit ?: $this->unit); }
+    public function hasLegacyUnit(): bool
+    {
+        $allowed = ['cotton','liter','liters','pcs','pieces',''];
+        return !in_array(mb_strtolower(trim((string) $this->unit)), $allowed, true)
+            || !in_array(mb_strtolower(trim((string) $this->wholesale_unit)), $allowed, true);
+    }
+
     public function hasConversion(): bool
     {
         return $this->unitFactor() > 1
-            && mb_strtolower(trim((string) $this->wholesale_unit)) !== mb_strtolower(trim((string) $this->unit));
+            && $this->displayWholesaleUnit() !== $this->displayUnit()
+            && $this->displayWholesaleUnit() === 'Cotton';
     }
 
     /** Quantity ko stock wali base (retail) quantity mein badlein. */
     public function toBaseQuantity(float $qty, ?string $unitTypeOrUnit = null): float
     {
         $u = mb_strtolower(trim((string) $unitTypeOrUnit));
-        $isWholesale = $u === 'wholesale'
-            || ($u !== '' && $u !== 'retail' && $u === mb_strtolower(trim((string) $this->wholesale_unit))
-                && $u !== mb_strtolower(trim((string) $this->unit)));
+        $isWholesale = $this->hasConversion() && ($u === 'wholesale'
+            || ($u !== '' && $u !== 'retail' && static::cleanUnitLabel($u) === $this->displayWholesaleUnit()
+                && static::cleanUnitLabel($u) !== $this->displayUnit()));
         return round($qty * ($isWholesale ? $this->unitFactor() : 1.0), 2);
     }
 
     public function isWholesaleUnit(?string $unit): bool
     {
         $u = mb_strtolower(trim((string) $unit));
-        return $u === 'wholesale'
-            || ($u !== '' && $u === mb_strtolower(trim((string) $this->wholesale_unit))
-                && $u !== mb_strtolower(trim((string) $this->unit)));
+        return $this->hasConversion() && ($u === 'wholesale'
+            || ($u !== '' && static::cleanUnitLabel($u) === $this->displayWholesaleUnit()
+                && static::cleanUnitLabel($u) !== $this->displayUnit()));
     }
 
-    /** Base stock ko dono surat mein: "91 pcs (7 carton + 7 pcs)" */
+    /** Base stock: "91 Pieces (7 Cotton + 7 Pieces)" ya sirf "80 Cotton" */
     public function formatBaseQuantity(float $baseQty): string
     {
         $fmt = fn ($n) => rtrim(rtrim(number_format((float) $n, 2), '0'), '.');
-        $base = $fmt($baseQty) . ' ' . $this->unit;
+        $base = $fmt($baseQty) . ' ' . $this->displayUnit();
         if (!$this->hasConversion()) {
             return $base;
         }
         $factor = $this->unitFactor();
         $full = (int) floor($baseQty / $factor);
         $rest = round($baseQty - $full * $factor, 2);
-        $whole = $full . ' ' . $this->wholesale_unit . ($rest > 0 ? ' + ' . $fmt($rest) . ' ' . $this->unit : '');
+        $whole = $full . ' ' . $this->displayWholesaleUnit() . ($rest > 0 ? ' + ' . $fmt($rest) . ' ' . $this->displayUnit() : '');
         return $base . ' (' . $whole . ')';
     }
 
