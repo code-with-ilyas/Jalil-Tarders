@@ -128,8 +128,8 @@
         tr.className = 'border-b border-slate-100 item-row';
         tr.innerHTML =
             '<td class="px-3 py-2"><select name="items[' + i + '][product_id]" class="item-product w-full px-3 py-2 rounded-lg border-2 border-slate-200 bg-slate-50 focus:bg-white focus:border-[#0A2540] outline-none text-sm font-medium">' + productOptions(data.product_id) + '</select></td>'
-            + '<td class="px-3 py-2"><input type="number" name="items[' + i + '][qty]" value="' + (data.qty ?? '') + '" min="0" step="0.01" placeholder="0" class="item-qty w-full px-3 py-2 rounded-lg border-2 border-slate-200 bg-slate-50 focus:bg-white focus:border-[#0A2540] outline-none text-sm font-medium"></td>'
-            + '<td class="px-3 py-2"><input type="number" name="items[' + i + '][price]" value="' + (data.price ?? '') + '" min="0" step="0.01" placeholder="0" class="item-price w-full px-3 py-2 rounded-lg border-2 border-slate-200 bg-slate-50 focus:bg-white focus:border-[#0A2540] outline-none text-sm font-medium"></td>'
+            + '<td class="px-3 py-2"><input type="number" name="items[' + i + '][qty]" value="' + (data.qty ?? '') + '" min="0" step="0.01" placeholder="" class="item-qty w-full px-3 py-2 rounded-lg border-2 border-slate-200 bg-slate-50 focus:bg-white focus:border-[#0A2540] outline-none text-sm font-medium"></td>'
+            + '<td class="px-3 py-2"><input type="number" name="items[' + i + '][price]" value="' + (data.price ?? '') + '" min="0" step="0.01" placeholder="" class="item-price w-full px-3 py-2 rounded-lg border-2 border-slate-200 bg-slate-50 focus:bg-white focus:border-[#0A2540] outline-none text-sm font-medium"></td>'
             + '<td class="px-3 py-2 text-right font-bold item-total">Rs 0</td>'
             + '<td class="px-3 py-2"><button type="button" class="item-remove px-2 py-1 rounded-lg bg-red-50 text-red-600 text-xs font-black hover:bg-red-100">✕</button></td>';
         tbody.appendChild(tr);

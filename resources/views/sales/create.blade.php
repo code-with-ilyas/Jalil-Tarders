@@ -1887,7 +1887,7 @@
                     </label>
                     <div class="m-dashed-val">
                         <span class="text-sm font-bold text-slate-600">Rs.</span>
-                        <input type="number" step="any" min="0" id="m-paid-input" placeholder="0.00"
+                        <input type="number" step="any" min="0" id="m-paid-input" placeholder=""
                                oninput="mOnPaidInput(this.value)"
                                class="w-full text-right text-base font-black text-[#00A651] bg-transparent border-0 outline-none p-0 tabular-nums">
                     </div>
@@ -2127,7 +2127,7 @@
                         </div>
                         <div class="pay-line">
                             <span>Discount (Rs.)</span>
-                            <input type="number" name="discount" id="discount" value="0" min="0" class="pos-nav-field f-input" data-next="paid_amount">
+                            <input type="number" name="discount" id="discount" value="" min="0" class="pos-nav-field f-input" data-next="paid_amount">
                         </div>
                     </div>
 
@@ -2148,7 +2148,7 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 10h18M5 6h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2zm7 6h.01"></path>
                             </svg>
                             <span class="totals-label">Paid Amount</span>
-                            <input type="number" name="paid_amount" id="paid_amount" value="0" min="0" class="paid-input pos-nav-field" data-next="complete-btn">
+                            <input type="number" name="paid_amount" id="paid_amount" value="" min="0" class="paid-input pos-nav-field" data-next="complete-btn">
                         </label>
 
                         <div class="totals-box balance-box">
@@ -2272,7 +2272,7 @@
             </div>
             <div>
                 <label class="f-label">Discount (Rs.)</label>
-                <input type="number" min="0" id="m-disc-input" value="0" oninput="document.getElementById('discount').value=this.value; updateTotalWithDiscount();" class="f-input">
+                <input type="number" min="0" id="m-disc-input" value="" oninput="document.getElementById('discount').value=this.value; updateTotalWithDiscount();" class="f-input">
             </div>
             <div>
                 <label class="f-label">Customer Email (Optional)</label>
@@ -3496,7 +3496,7 @@
             if (mode === 'cash') {
                 document.getElementById('paid_amount').value = total.toFixed(2);
             } else {
-                document.getElementById('paid_amount').value = 0;
+                document.getElementById('paid_amount').value = '';
             }
             updateBalance();
         }
@@ -3515,7 +3515,7 @@
                 document.getElementById('paid_amount').value = total.toFixed(2);
             } else {
                 mPayMode = 'credit';
-                document.getElementById('paid_amount').value = 0;
+                document.getElementById('paid_amount').value = '';
             }
             updateBalance();
         }

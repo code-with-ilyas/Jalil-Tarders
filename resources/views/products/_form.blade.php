@@ -80,7 +80,7 @@
                     <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-sm font-semibold text-gray-500">Rs.</span>
                     <input id="cost_price" type="number" step="0.01" min="0" name="cost_price"
                            value="{{ old('cost_price', $p->cost_price ?? '') }}"
-                           placeholder="0.00" class="{{ $input }} pl-12 font-semibold tabular-nums">
+                           placeholder="" class="{{ $input }} pl-12 font-semibold tabular-nums">
                 </div>
                 <p class="{{ $hint }}">Profit report asal cost par nikalne ke liye. Purchase par ye khud latest khareed qeemat se update ho jati hai.</p>
             </div>
@@ -90,7 +90,7 @@
                     <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-sm font-semibold text-gray-500">Rs.</span>
                     <input id="retail_price" type="number" step="0.01" min="0" name="retail_price" required
                            value="{{ old('retail_price', $p ? $p->retailPrice() : '') }}"
-                           placeholder="0.00" class="{{ $input }} pl-12 font-semibold tabular-nums">
+                           placeholder="" class="{{ $input }} pl-12 font-semibold tabular-nums">
                 </div>
             </div>
             <div>
@@ -99,7 +99,7 @@
                     <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-sm font-semibold text-gray-500">Rs.</span>
                     <input id="wholesale_price" type="number" step="0.01" min="0" name="wholesale_price" required
                            value="{{ old('wholesale_price', $p ? $p->wholesalePrice() : '') }}"
-                           placeholder="0.00" class="{{ $input }} pl-12 font-semibold tabular-nums">
+                           placeholder="" class="{{ $input }} pl-12 font-semibold tabular-nums">
                 </div>
             </div>
         </div>

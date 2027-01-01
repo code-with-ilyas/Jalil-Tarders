@@ -10,6 +10,20 @@ use Illuminate\Support\Facades\DB;
 
 class ProductController extends Controller
 {
+    /**
+     * Conversion factor optional hai: factor likha to Cotton -> Pieces/Litre
+     * convert hoga (biscuit/oil), factor khali ya 0 ho to koi conversion nahi,
+     * cheez Cotton mein hi rahegi (base unit = wholesale unit).
+     */
+    private function normalizedUnits($request): array
+    {
+        $factor = (float) ($request->unit_size ?? 0);
+        if ($factor <= 0) {
+            return [$request->wholesale_unit, null];
+        }
+        return [$request->unit, $factor];
+    }
+
     public function index(\Illuminate\Http\Request $request)
     {
         $search = trim((string) $request->get('search', ''));
@@ -39,30 +53,24 @@ class ProductController extends Controller
             'sku' => ['nullable', 'string', 'max:255', \Illuminate\Validation\Rule::unique('products', 'sku')->where('tenant_id', $tenantId)],
             'unit' => 'required|string|max:50',
             'wholesale_unit' => 'required|string|max:50',
-            'unit_size' => 'nullable|numeric|min:0.01',
+            'unit_size' => 'nullable|numeric|min:0',
             'category' => 'nullable|string|max:255',
             'cost_price' => 'nullable|numeric|min:0',
             'retail_price' => 'required|numeric|min:0',
             'wholesale_price' => 'required|numeric|min:0',
         ]);
 
-        // Wholesale unit retail se alag ho (carton vs pcs) to Unit Size lazmi hai:
-        // 1 carton = kitne pcs/kg, warna conversion nahi hogi.
-        if (mb_strtolower(trim((string) $request->wholesale_unit)) !== mb_strtolower(trim((string) $request->unit))
-            && (float) ($request->unit_size ?? 0) <= 0) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'unit_size' => 'Unit Size lazmi hai — 1 ' . $request->wholesale_unit . ' mein kitni ' . $request->unit . ' quantity hai, woh likhein (masalan 12).',
-            ]);
-        }
 
-        DB::transaction(function () use ($request) {
+        [$baseUnit, $unitSize] = $this->normalizedUnits($request);
+
+        DB::transaction(function () use ($request, $baseUnit, $unitSize) {
             // 1. Product create karein
             $product = Product::create([
                 'name' => $request->name,
                 'sku' => $request->sku,
-                'unit' => $request->unit,
+                'unit' => $baseUnit,
                 'wholesale_unit' => $request->wholesale_unit,
-                'unit_size' => $request->unit_size,
+                'unit_size' => $unitSize,
                 'category' => $request->category,
                 'cost_price' => $request->cost_price,
                 'is_active' => true,
@@ -113,7 +121,7 @@ class ProductController extends Controller
             'sku' => ['nullable', 'string', 'max:255', \Illuminate\Validation\Rule::unique('products', 'sku')->where('tenant_id', $tenantId)->ignore($product->id)],
             'unit' => 'required|string|max:50',
             'wholesale_unit' => 'required|string|max:50',
-            'unit_size' => 'nullable|numeric|min:0.01',
+            'unit_size' => 'nullable|numeric|min:0',
             'category' => 'nullable|string|max:255',
             'cost_price' => 'nullable|numeric|min:0',
             'retail_price' => 'required|numeric|min:0',
@@ -121,21 +129,17 @@ class ProductController extends Controller
             'is_active' => 'boolean',
         ]);
 
-        if (mb_strtolower(trim((string) $request->wholesale_unit)) !== mb_strtolower(trim((string) $request->unit))
-            && (float) ($request->unit_size ?? 0) <= 0) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'unit_size' => 'Unit Size lazmi hai — 1 ' . $request->wholesale_unit . ' mein kitni ' . $request->unit . ' quantity hai, woh likhein (masalan 12).',
-            ]);
-        }
 
-        DB::transaction(function () use ($request, $product) {
+        [$baseUnit, $unitSize] = $this->normalizedUnits($request);
+
+        DB::transaction(function () use ($request, $product, $baseUnit, $unitSize) {
             // 1. Product update karein
             $product->update([
                 'name' => $request->name,
                 'sku' => $request->sku,
-                'unit' => $request->unit,
+                'unit' => $baseUnit,
                 'wholesale_unit' => $request->wholesale_unit,
-                'unit_size' => $request->unit_size,
+                'unit_size' => $unitSize,
                 'category' => $request->category,
                 'cost_price' => $request->cost_price,
                 'is_active' => $request->has('is_active'),

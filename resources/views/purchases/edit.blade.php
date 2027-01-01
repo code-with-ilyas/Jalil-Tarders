@@ -110,7 +110,7 @@
                                     </td>
                                     <td class="px-3 py-2">
                                         <input type="number" step="0.01" min="0.01" :name="'items[' + index + '][quantity]'" x-model.number="row.quantity" @input="calcRow(row)" required
-                                               placeholder="0"
+                                               placeholder=""
                                                class="w-full px-3 py-2 rounded-lg border-2 border-slate-200 focus:border-[#E11D2E] outline-none bg-slate-50 focus:bg-white font-bold text-sm text-right tabular-nums">
                                     </td>
                                     <td class="px-3 py-2">
@@ -122,7 +122,7 @@
                                     </td>
                                     <td class="px-3 py-2">
                                         <input type="number" step="0.01" min="0" :name="'items[' + index + '][unit_price]'" x-model.number="row.unit_price" @input="calcRow(row)" required
-                                               placeholder="0.00"
+                                               placeholder=""
                                                class="w-full px-3 py-2 rounded-lg border-2 border-slate-200 focus:border-[#E11D2E] outline-none bg-slate-50 focus:bg-white font-bold text-sm text-right tabular-nums">
                                     </td>
                                     <td class="px-3 py-2 text-right font-black text-sm text-[#0A2540] tabular-nums" x-text="'Rs. ' + fmt(row.total)"></td>
@@ -191,9 +191,9 @@
                                 id: this.nextId++,
                                 product_id: item.product_id ? parseInt(item.product_id) : '',
                                 product_name: item.product_name || '',
-                                quantity: parseFloat(item.quantity) || 0,
+                                quantity: parseFloat(item.quantity) || '',
                                 unit: item.unit || '',
-                                unit_price: parseFloat(item.unit_price) || 0,
+                                unit_price: parseFloat(item.unit_price) || '',
                                 total: (parseFloat(item.quantity) || 0) * (parseFloat(item.unit_price) || 0),
                                 wholesale_unit: '', retail_unit: '', unit_size: 1, cost_price: 0,
                             });
@@ -208,9 +208,9 @@
                         id: this.nextId++,
                         product_id: '',
                         product_name: '',
-                        quantity: 0,
+                        quantity: '',
                         unit: '',
-                        unit_price: 0,
+                        unit_price: '',
                         total: 0,
                         wholesale_unit: '', retail_unit: '', unit_size: 1, cost_price: 0,
                     });

@@ -229,7 +229,7 @@
                             <div class="grid grid-cols-2 gap-3">
                                 <div>
                                     <label class="block text-xs font-extrabold uppercase tracking-wider text-[#0A2540] mb-1">Subscription Amount (Rs.)</label>
-                                    <input type="number" name="subscription_amount" min="0" step="0.01" value="0"
+                                    <input type="number" name="subscription_amount" min="0" step="0.01" value=""
                                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-[#0A2540]">
                                 </div>
                                 <div x-show="subType === 'expiring'" style="display: none;">

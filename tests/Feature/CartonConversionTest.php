@@ -188,10 +188,13 @@ class CartonConversionTest extends TestCase
         $this->assertSame(495.0, (float) Stock::where('location_id', $this->main->id)
             ->where('product_id', $sugar->id)->value('quantity'));
 
-        // Wholesale unit alag ho to Unit Size lazmi hai
+        // Conversion factor optional hai: khali ho to cheez Cotton mein hi rahegi
         $this->actingAs($this->admin)->post(route('products.store'), [
-            'name' => 'No Size Product', 'unit' => 'pcs', 'wholesale_unit' => 'carton',
+            'name' => 'No Size Product', 'unit' => 'pcs', 'wholesale_unit' => 'cotton',
             'retail_price' => 100, 'wholesale_price' => 1000,
-        ])->assertSessionHasErrors('unit_size');
+        ])->assertRedirect(route('products.index'));
+        $noSize = Product::where('name', 'No Size Product')->first();
+        $this->assertSame('cotton', $noSize->unit);
+        $this->assertNull($noSize->unit_size);
     }
 }

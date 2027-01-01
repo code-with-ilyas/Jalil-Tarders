@@ -32,7 +32,7 @@
     <div class="bg-[#0A2540] px-4 sm:px-5 py-3">
         <div class="flex items-center justify-between gap-3">
             <h3 class="font-black text-white text-sm uppercase tracking-widest">2&nbsp;&nbsp;Wholesale</h3>
-            <span class="text-[11px] text-slate-300 font-bold">Box / Bag hisaab</span>
+            <span class="text-[11px] text-slate-300 font-bold">Cotton hisaab</span>
         </div>
     </div>
     <div class="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50">
@@ -45,17 +45,17 @@
             'span'        => 'sm:col-span-2',
         ])
         <div>
-            <label id="unit-size-label" class="block text-sm font-bold text-[#0A2540] mb-1.5">1 Box/Bag mein Quantity *</label>
-            <input type="number" step="0.01" min="0.01" id="unit_size" name="unit_size"
+            <label id="unit-size-label" class="block text-sm font-bold text-[#0A2540] mb-1.5">Conversion Factor (optional)</label>
+            <input type="number" step="0.01" min="0" id="unit_size" name="unit_size"
                    value="{{ old('unit_size', $p->unit_size ?? '') }}"
-                   placeholder="e.g. 12"
+                   placeholder="Khali = no conversion"
                    class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-[#E11D2E] focus:ring-4 focus:ring-red-200 outline-none transition bg-white text-gray-900 font-bold text-sm">
-            <p class="text-[11px] text-slate-500 font-semibold mt-1">Ye stock quantity nahi hai — sirf ye hai ke 1 box/bag mein kitne pcs/kg hain.</p>
+            <p class="text-[11px] text-slate-500 font-semibold mt-1">1 Cotton mein kitne Pieces/Litre hain (biscuit/oil). Khali ya 0 chhoda to koi conversion nahi — cheez Cotton mein hi rahegi.</p>
         </div>
         <div>
             <label id="wholesale-price-label" class="block text-sm font-bold text-[#0A2540] mb-1.5">Wholesale Price / Box (Rs.) *</label>
             <input type="number" step="0.01" min="0" name="wholesale_price"
-                   value="{{ old('wholesale_price', $p ? $p->wholesalePrice() : '') }}" required
+                   value="{{ old('wholesale_price', $p && $p->wholesalePrice() > 0 ? $p->wholesalePrice() : '') }}" required
                    placeholder="e.g. 1440"
                    class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-[#E11D2E] focus:ring-4 focus:ring-red-200 outline-none transition bg-white text-gray-900 font-bold text-sm">
         </div>
@@ -74,7 +74,7 @@
     <div class="bg-[#00A651] px-4 sm:px-5 py-3">
         <div class="flex items-center justify-between gap-3">
             <h3 class="font-black text-white text-sm uppercase tracking-widest">3&nbsp;&nbsp;Retail</h3>
-            <span class="text-[11px] text-green-100 font-bold">Pieces / Kg hisaab</span>
+            <span class="text-[11px] text-green-100 font-bold">Pieces / Litre / Cotton hisaab</span>
         </div>
     </div>
     <div class="p-4 sm:p-5 grid grid-cols-1 gap-4 bg-green-50">
@@ -88,7 +88,7 @@
         <div>
             <label id="retail-price-label" class="block text-sm font-bold text-[#00A651] mb-1.5">Retail Price / Piece (Rs.) *</label>
             <input type="number" step="0.01" min="0" name="retail_price"
-                   value="{{ old('retail_price', $p ? $p->retailPrice() : '') }}" required
+                   value="{{ old('retail_price', $p && $p->retailPrice() > 0 ? $p->retailPrice() : '') }}" required
                    placeholder="e.g. 150"
                    class="w-full px-4 py-3 rounded-xl border-2 border-green-200 focus:border-[#00A651] focus:ring-4 focus:ring-green-200 outline-none transition bg-white text-gray-900 font-bold text-sm">
         </div>
@@ -101,7 +101,7 @@
 <div class="rounded-2xl border-2 border-amber-300 bg-amber-50 px-4 sm:px-5 py-4">
     <p class="text-sm font-black text-[#0A2540] mb-1">Example — entry ke baad system khud hisaab karega</p>
     <div id="unit-auto-hisaab" class="text-sm font-bold text-[#0A2540]">
-    1 Box = 12 Pieces — quantity likhein, hisaab yahan khud nazar ayega.
+    Factor likha to 1 Cotton = Pieces/Litre convert hoga, khali chhoda to Cotton hi rahega.
     </div>
 </div>
 
@@ -129,7 +129,7 @@
             var sizeEl = document.getElementById('unit_size');
             var size = parseFloat(sizeEl ? sizeEl.value : 0) || 0;
             var set = function (id, text) { var e = document.getElementById(id); if (e) e.textContent = text; };
-            set('unit-size-label', '1 ' + wholesale + ' mein Quantity *');
+            set('unit-size-label', 'Conversion Factor — 1 ' + wholesale + ' = kitne ' + retail + ' (optional)');
             set('wholesale-price-label', 'Wholesale Price / ' + wholesale + ' (Rs.) *');
             set('retail-price-label', 'Retail Price / ' + retail + ' (Rs.) *');
             set('cost-price-label', 'Cost Price / ' + retail + ' (Rs.)');
@@ -142,7 +142,7 @@
                         + ' · Wholesale sale 2 ' + wholesale + ' = ' + fmt(2 * size) + ' ' + retail + ' kam'
                         + ' · Retail sale 5 ' + retail + ' = 5 ' + retail + ' kam.';
                 } else {
-                    box.textContent = '1 ' + wholesale + ' mein kitne ' + retail + ' hain, woh quantity likhein — hisaab yahan khud nazar ayega.';
+                    box.textContent = 'Conversion factor khali hai — koi conversion nahi hoga, purchase/sale/stock sab ' + wholesale + ' mein hi rahega. Biscuit/oil ke liye factor likhein.';
                 }
             }
         }
