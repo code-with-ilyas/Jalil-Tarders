@@ -1,18 +1,27 @@
 <x-app-layout>
     <style>
-        /* Purchase design image jaisa: poora page, sidebar/topbar nahi, left 20% right 80% */
+        /* Purchase compact final: Stock Assignment style, left 20% dark, right 80% cart, 15 items */
         #sidebar, header.topbar-gold { display: none !important; }
         .lg\:pl-64 { padding-left: 0 !important; }
         .content-white { margin: 0 !important; padding: 0 !important; border-radius: 0 !important; box-shadow: none !important; min-height: 0 !important; background: #DCE6F2 !important; }
-        .purchase-page { height: 100dvh; display: flex; flex-direction: column; background: #DCE6F2; padding: 14px; }
-        .purchase-form { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(280px,20%) 1fr; gap: 1.25rem; }
+        .purchase-page { height: 100dvh; display: flex; flex-direction: column; background: #DCE6F2; padding: 10px; }
+        .purchase-form { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(250px,20%) 1fr; gap: .85rem; }
         .purchase-left { display: flex; flex-direction: column; overflow: hidden; }
         .purchase-left-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
         .purchase-right { min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
-        .purchase-cart { flex: 1; min-height: 0; overflow-y: auto; overflow-x: auto; padding: 0 1.25rem; }
-        .purchase-sno { width:2.35rem; height:2.35rem; border-radius:9999px; background:#009444; color:#fff; font-weight:900; font-size:15px; display:inline-flex; align-items:center; justify-content:center; }
-        .purchase-unit { appearance:none; -webkit-appearance:none; background:#D1FAE5; color:#047857; font-weight:800; border:0; border-radius:.65rem; padding:.55rem 1.4rem; text-align:center; cursor:pointer; }
-        .purchase-plain { width:100%; background:transparent; border:2px solid transparent; border-radius:.65rem; padding:.45rem .5rem; font-weight:600; color:#0A2540; outline:none; }
+        .purchase-cart { flex: 1; min-height: 0; overflow-y: auto; overflow-x: auto; padding: 0 .9rem; }
+        .purchase-cart tbody tr:nth-of-type(odd) td { background: #EAF2FB; }
+        .purchase-cart tbody tr:nth-of-type(even) td { background: #fff; }
+        .purchase-sno { width:1.65rem; height:1.65rem; border-radius:9999px; background:#DCEBFA; border:1px solid #B9D4F2; color:#0A2540; font-weight:800; font-size:12px; display:inline-flex; align-items:center; justify-content:center; }
+        .purchase-unit { appearance:none; -webkit-appearance:none; background:#CFF5DE; color:#047857; font-weight:800; font-size:13px; border:0; border-radius:.5rem; padding:.3rem .9rem; text-align:center; cursor:pointer; }
+        .purchase-plain { width:6.5rem; background:#fff; border:1.5px solid #94A3B8; border-radius:.55rem; padding:.32rem .4rem; font-weight:700; font-size:14px; text-align:center; color:#0A2540; outline:none; }
+        .purchase-qty { display:inline-flex; align-items:center; background:#fff; border:1.5px solid #64748B; border-radius:.55rem; overflow:hidden; }
+        .purchase-qty button { width:1.6rem; height:1.8rem; font-weight:900; color:#0A2540; background:#fff; }
+        .purchase-qty button.plus { color:#009444; }
+        .purchase-qty input { width:3rem; border:0; text-align:center; font-weight:800; font-size:14px; color:#0A2540; outline:none; padding:.22rem 0; background:#fff; }
+        .purchase-label { display:block; font-size:13px; font-weight:700; color:#7FB3E0; margin-bottom:.3rem; }
+        .purchase-input { width:100%; padding:.55rem .8rem; border-radius:.6rem; border:0; outline:none; background:#fff; font-weight:600; font-size:14px; color:#0A2540; }
+        .purchase-input:focus { box-shadow:0 0 0 3px #00A65166; }
         .purchase-plain:focus { border-color:#00A651; background:#fff; }
         @media (max-width: 1023px) { .purchase-form { grid-template-columns: 1fr; } .purchase-page { height: auto; } .purchase-cart { overflow: visible; } }
     </style>
@@ -31,13 +40,13 @@
             @csrf
 
             {{-- Left 20%: header --}}
-            <div class="purchase-left bg-white rounded-2xl border border-slate-200 shadow-lg overflow-hidden">
-                <div class="bg-[#0A2540] px-6 py-5"><h2 class="font-black text-2xl text-white">Purchase Create</h2><p class="text-sm text-slate-300 mt-1">Supplier se khareed</p></div>
-                <div class="purchase-left-body p-5 space-y-4">
+            <div class="purchase-left bg-[#06233D] rounded-2xl shadow-lg overflow-hidden">
+                <div class="px-5 pt-5 pb-1"><h2 class="font-black text-[28px] leading-tight text-white">Purchase Create</h2><span class="inline-block mt-2 px-3 py-0.5 rounded-full bg-[#00B36B] text-white text-[11px] font-black tracking-wide">CREATE</span></div>
+                <div class="purchase-left-body p-5 pt-3 space-y-3.5">
 
                     <div>
-                        <label class="block text-sm font-bold text-[#0A2540] mb-1.5">Supplier *</label>
-                        <select name="supplier_id" required class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-[#00A651] focus:ring-4 focus:ring-emerald-100 outline-none bg-slate-50 focus:bg-white font-medium text-gray-900">
+                        <label class="purchase-label">Supplier</label>
+                        <select name="supplier_id" required class="purchase-input">
                             <option value="">— Select Supplier —</option>
                             @foreach($suppliers as $s)
                                 <option value="{{ $s->id }}" {{ old('supplier_id', $selectedSupplierId) == $s->id ? 'selected' : '' }}>{{ $s->name }} @if($s->company_name)({{ $s->company_name }})@endif</option>
@@ -49,37 +58,36 @@
                     </div>
 
                     <div>
-                        <label class="block text-sm font-bold text-[#0A2540] mb-1.5">Location *</label>
-                        <div class="flex gap-2">
-                            <div class="flex-1 px-4 py-3 rounded-xl border-2 border-slate-200 bg-slate-50 font-bold text-sm text-[#0A2540]">{{ $mainLocation->name ?? 'Main Warehouse' }}</div>
-                            <a href="{{ route('locations.create') }}" title="Add Main Warehouse" class="px-4 py-3 rounded-xl bg-[#00A651] hover:bg-[#007A3D] text-white font-black text-sm whitespace-nowrap">+ Add</a>
-                        </div>
+                        <label class="purchase-label">Location</label>
+                        {{-- Default Main Warehouse select hai, stock yahi add hoga --}}
+                        <input type="hidden" name="location_id" value="{{ $mainLocation->id ?? '' }}">
+                        <div class="purchase-input">{{ $mainLocation->name ?? 'Main Warehouse' }}</div>
                     </div>
 
                     <div class="grid grid-cols-1 gap-4">
                         <div>
-                            <label class="block text-sm font-bold text-[#0A2540] mb-1.5">Purchase Date *</label>
-                            <input type="date" name="purchase_date" value="{{ old('purchase_date', date('Y-m-d')) }}" required class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-[#00A651] focus:ring-4 focus:ring-emerald-100 outline-none bg-slate-50 focus:bg-white font-medium text-gray-900">
+                            <label class="purchase-label">Purchase Date</label>
+                            <input type="date" name="purchase_date" value="{{ old('purchase_date', date('Y-m-d')) }}" required class="purchase-input">
                         </div>
                         <div>
-                            <label class="block text-sm font-bold text-[#0A2540] mb-1.5">Supplier Invoice #</label>
-                            <input type="text" name="supplier_invoice_no" value="{{ old('supplier_invoice_no') }}" class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-[#00A651] focus:ring-4 focus:ring-emerald-100 outline-none bg-slate-50 focus:bg-white font-medium text-gray-900">
+                            <label class="purchase-label">Supplier Invoice #</label>
+                            <input type="text" name="supplier_invoice_no" value="{{ old('supplier_invoice_no') }}" class="purchase-input">
                         </div>
                     </div>
 
                     <div>
-                        <label class="block text-sm font-bold text-[#0A2540] mb-1.5">Notes</label>
-                        <textarea name="notes" rows="1" class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-[#00A651] focus:ring-4 focus:ring-emerald-100 outline-none bg-slate-50 focus:bg-white font-medium text-gray-900">{{ old('notes') }}</textarea>
+                        <label class="purchase-label">Notes</label>
+                        <textarea name="notes" rows="1" class="purchase-input">{{ old('notes') }}</textarea>
                     </div>
 
-                    <div class="mt-auto rounded-xl border-2 border-emerald-300 bg-emerald-50 px-4 py-3 space-y-1.5">
-                        <div class="flex justify-between text-sm"><span class="font-bold text-slate-500">Total Items</span><span class="font-black text-[#0A2540]" x-text="rows.filter(r => r.product_id).length"></span></div>
-                        <div class="flex justify-between text-sm"><span class="font-bold text-slate-500">Total Qty</span><span class="font-black text-[#0A2540]" x-text="totalQtyText()"></span></div>
-                        <div class="flex justify-between text-sm"><span class="font-bold text-slate-500">Grand Total</span><span class="font-black text-[#00A651]" x-text="'Rs. ' + fmt(grandTotal())"></span></div>
+                    <div class="mt-auto rounded-xl border border-[#14507E] bg-[#0A2E4D] px-4 py-3 space-y-1.5"><p class="text-[11px] font-black tracking-widest text-[#22B8F0]">TOTAL</p>
+                        <div class="flex justify-between text-sm"><span class="font-semibold text-slate-300">Items</span><span class="font-black text-white" x-text="rows.filter(r => r.product_id).length"></span></div>
+                        <div class="flex justify-between text-sm"><span class="font-semibold text-slate-300">Quantity</span><span class="font-black text-white" x-text="totalQtyText()"></span></div>
+                        <div class="flex justify-between text-sm"><span class="font-semibold text-slate-300">Price</span><span class="font-black text-white" x-text="'Rs. ' + fmt(grandTotal())"></span></div>
                     </div>
 <div class="flex gap-3 mt-4">
-                <a href="{{ route('purchases.index') }}" class="flex-1 text-center py-3.5 rounded-xl border-2 border-[#E11D2E] text-[#E11D2E] hover:bg-red-50 font-black bg-white transition">Cancel</a>
-                <button type="submit" class="flex-1 bg-[#00A651] hover:bg-[#007A3D] text-white py-3.5 rounded-xl font-black shadow-lg shadow-green-200 transition">Save</button>
+                <a href="{{ route('purchases.index') }}" class="flex-1 text-center py-2.5 rounded-lg text-[#E11D2E] hover:bg-red-50 font-black bg-white transition">Cancel</a>
+                <button type="submit" class="flex-1 bg-[#00B36B] hover:bg-[#009444] text-white py-2.5 rounded-lg font-black transition">Save</button>
             </div>
                 </div>
             </div>
@@ -87,15 +95,14 @@
             {{-- Right 80%: cart --}}
             <div class="purchase-right bg-white rounded-2xl border border-slate-200 shadow-lg overflow-hidden">
 
-                <div class="px-5 pt-5 pb-3">
-                    <h3 class="font-black text-[#0A2540] text-2xl mb-3">Items</h3>
+                <div class="px-4 pt-4 pb-2.5">
                     <div class="relative">
-                        <button type="button" @click="pickerOpen = !pickerOpen" class="w-full text-left px-4 py-3.5 rounded-xl border-2 border-slate-200 focus:border-[#00A651] outline-none bg-slate-50 font-medium text-slate-500">Product select karein...&nbsp;&nbsp;(search andar hai)</button>
+                        <button type="button" @click="pickerOpen = !pickerOpen" class="w-full flex items-center justify-between text-left px-4 py-2.5 rounded-lg border-[1.5px] border-slate-400 focus:border-[#00A651] outline-none bg-slate-50 font-medium text-slate-500">Product select karein...<span class="text-[#0A2540] font-black">⌄</span></button>
                         <div x-show="pickerOpen" @click.outside="pickerOpen = false" x-cloak class="absolute left-0 right-0 top-full mt-2 z-50 bg-white border-2 border-slate-200 rounded-xl shadow-2xl overflow-hidden">
                             <div class="p-2 border-b border-slate-100"><input type="text" x-model="pickerSearch" placeholder="Search..." class="w-full px-3 py-2.5 rounded-lg border-2 border-slate-200 focus:border-[#00A651] outline-none font-medium"></div>
                             <div class="max-h-72 overflow-y-auto">
                                 <template x-for="product in filteredProducts()" :key="product.id">
-                                    <button type="button" @click="pickProduct(product)" class="w-full text-left px-4 py-3 hover:bg-emerald-50 font-bold text-[#0A2540] border-b border-slate-50"><span x-text="product.name"></span><span x-show="product.sku" class="text-slate-400 font-semibold" x-text="' (' + product.sku + ')'"></span></button>
+                                    <button type="button" @click="pickProduct(product)" class="w-full text-left px-4 py-2 hover:bg-emerald-50 font-bold text-sm text-[#0A2540] border-b border-slate-50"><span x-text="product.name"></span><span x-show="product.sku" class="text-slate-400 font-semibold" x-text="' (' + product.sku + ')'"></span></button>
                                 </template>
                                 <p x-show="filteredProducts().length === 0" class="px-4 py-3 text-slate-400 font-semibold">Koi product nahi mila</p>
                             </div>
@@ -103,29 +110,29 @@
                     </div>
                 </div>
                 <div class="purchase-cart">
-                    <table class="w-full" style="border-collapse:separate;border-spacing:0 .55rem">
+                    <table class="w-full" style="border-collapse:collapse">
                         <thead>
-                            <tr class="bg-[#0A2540] text-white [&>th:first-child]:rounded-l-xl [&>th:last-child]:rounded-r-xl">
-                                <th class="px-5 py-4 text-left text-sm font-bold text-white w-14">S.No</th>
-                                <th class="px-5 py-4 text-left text-sm font-bold text-white">Product</th>
-                                <th class="px-5 py-4 text-left text-sm font-bold text-white w-32">Unit</th>
-                                <th class="px-5 py-4 text-left text-sm font-bold text-white w-24">Qty</th>
-                                <th class="px-5 py-4 text-left text-sm font-bold text-white w-32">Price / Unit</th>
-                                <th class="px-5 py-4 text-right text-sm font-bold text-white w-28">Total</th>
-                                <th class="px-5 py-4 text-center text-sm font-bold text-white w-12"></th>
+                            <tr class="bg-[#0A2540] text-white shadow-[inset_0_-4px_0_#00B36B]">
+                                <th class="px-3 py-2.5 text-left text-[13px] font-bold text-white w-14">S.No</th>
+                                <th class="px-3 py-2.5 text-left text-[13px] font-bold text-white">Product</th>
+                                <th class="px-3 py-2.5 text-left text-[13px] font-bold text-white w-32">Unit</th>
+                                <th class="px-3 py-2.5 text-left text-[13px] font-bold text-white w-24">Qty</th>
+                                <th class="px-3 py-2.5 text-left text-[13px] font-bold text-white w-32">Price / Unit</th>
+                                <th class="px-3 py-2.5 text-right text-[13px] font-bold text-white w-28">Total</th>
+                                <th class="px-3 py-2.5 text-center text-[13px] font-bold text-white w-16">Action</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-100">
+                        <tbody>
                             <template x-for="(row, index) in rows" :key="row.id">
-                                <tr class="group [&>td]:bg-slate-50 [&>td]:border-y [&>td]:border-slate-200 [&>td:first-child]:border-l [&>td:first-child]:rounded-l-xl [&>td:last-child]:border-r [&>td:last-child]:rounded-r-xl">
-                                    <td class="px-3 py-2 text-center"><span class="purchase-sno" x-text="index + 1"></span></td>
-                                    <td class="px-3 py-2">
+                                <tr class="group">
+                                    <td class="px-3 py-[3px] text-center"><span class="purchase-sno" x-text="index + 1"></span></td>
+                                    <td class="px-3 py-[3px]">
                                         <input type="hidden" :name="'items[' + index + '][product_name]'" x-model="row.product_name">
                                         <input type="hidden" :name="'items[' + index + '][product_id]'" x-model="row.product_id">
-                                        <span class="font-black text-[#0A2540]" x-text="row.product_name || '—'"></span>
+                                        <span class="font-bold text-sm text-[#0A2540]" x-text="row.product_name || '—'"></span>
                                         <p x-show="!row.product_id && row.product_name" x-text="'Purana naam: ' + row.product_name + ' — product select karein'" class="text-[11px] font-semibold text-amber-600 mt-1"></p>
                                     </td>
-                                    <td class="px-3 py-2">
+                                    <td class="px-3 py-[3px]">
                                         <template x-if="row.has_conversion">
                                             <select :name="'items[' + index + '][unit]'" x-model="row.unit" @change="changeUnit(row)" class="purchase-unit">
                                                 <option :value="row.wholesale_unit" x-text="row.wholesale_unit || 'Cotton'"></option>
@@ -136,20 +143,17 @@
                                             <span><input type="hidden" :name="'items[' + index + '][unit]'" x-model="row.unit"><span class="purchase-unit inline-block" x-text="row.unit || 'Cotton'"></span></span>
                                         </template>
                                     </td>
-                                    <td class="px-3 py-2">
-                                        <input type="number" step="0.01" min="0.01" :name="'items[' + index + '][quantity]'" x-model.number="row.quantity" @input="calcRow(row)" required
-                                               placeholder=""
-                                               class="purchase-plain tabular-nums">
-                                    </td>                                    <td class="px-3 py-2">
+                                    <td class="px-3 py-[3px]">
+                                        <span class="purchase-qty"><button type="button" @click="decQty(row)">−</button><input type="number" step="0.01" min="0.01" :name="'items[' + index + '][quantity]'" x-model.number="row.quantity" @input="calcRow(row)" required placeholder="" class="tabular-nums"><button type="button" class="plus" @click="incQty(row)">+</button></span>
+                                    </td>                                    <td class="px-3 py-[3px]">
                                         <input type="number" step="0.01" min="0" :name="'items[' + index + '][unit_price]'" x-model.number="row.unit_price" @input="calcRow(row)" required
                                                placeholder=""
                                                class="purchase-plain tabular-nums">
                                     </td>
-                                    <td class="px-3 py-2 text-right font-black text-sm text-[#0A2540] tabular-nums" x-text="'Rs. ' + fmt(row.total)"></td>
-                                    <td class="px-3 py-2 text-center">
+                                    <td class="px-3 py-[3px] text-right font-black text-sm text-[#0A2540] tabular-nums whitespace-nowrap" x-text="'Rs. ' + fmt(row.total)"></td>
+                                    <td class="px-3 py-[3px] text-center">
                                         <button type="button" @click="removeRow(index)" 
-                                                class="w-7 h-7 rounded-lg text-slate-300 hover:text-red-600 opacity-0 group-hover:opacity-100 transition inline-flex items-center justify-center">
-                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                                class="w-7 h-7 rounded-full bg-red-100 text-red-600 hover:bg-red-200 font-black inline-flex items-center justify-center">×
                                         </button>
                                     </td>
                                 </tr>
@@ -157,10 +161,11 @@
                         </tbody>
                     </table>
                 </div>
-                <div class="px-5 pb-5 pt-3">
-                    <div class="bg-[#0A2540] rounded-xl px-6 py-5 flex items-center justify-between">
-                        <span class="text-lg font-black text-white">Grand Total</span>
-                        <span class="font-black text-2xl text-emerald-300 tabular-nums" x-text="'Rs. ' + fmt(grandTotal())"></span>
+                <div class="px-4 pb-4 pt-2.5">
+                    <div class="bg-[#D9F7E3] border border-emerald-300 rounded-lg px-5 py-3 flex flex-wrap gap-x-8 gap-y-1 items-center justify-between text-[#065F46] font-black">
+                        <span>Total Items: <span x-text="rows.filter(r => r.product_id).length"></span></span>
+                        <span>Total Qty: <span x-text="totalQtyText()"></span></span>
+                        <span>Grand Total: Rs <span class="tabular-nums" x-text="fmt(grandTotal())"></span></span>
                     </div>
                 </div>
             </div>
@@ -263,6 +268,8 @@
                         + ' = ' + this.fmt(base) + ' ' + (row.retail_unit || '') + ' stock Main Warehouse mein plus hoga'
                         + ' · Price per ' + (row.unit || 'unit') + ' hai.';
                 },
+                incQty(row) { row.quantity = Math.round(((parseFloat(row.quantity) || 0) + 1) * 100) / 100; this.calcRow(row); },
+                decQty(row) { row.quantity = Math.max(0, Math.round(((parseFloat(row.quantity) || 0) - 1) * 100) / 100) || ''; this.calcRow(row); },
                 calcRow(row) {
                     row.total = (parseFloat(row.quantity) || 0) * (parseFloat(row.unit_price) || 0);
                 },
