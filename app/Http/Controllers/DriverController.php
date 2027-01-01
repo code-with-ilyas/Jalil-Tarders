@@ -104,7 +104,7 @@ class DriverController extends Controller
                 'items'         => $sale->items->map(fn ($i) => [
                     'name'       => $i->product->name ?? 'Product',
                     'qty'        => (float) $i->quantity,
-                    'unit'       => $i->unit,
+                    'unit'       => \App\Models\Product::cleanUnitLabel($i->unit),
                     'unit_price' => (float) $i->unit_price,
                     'total'      => (float) $i->total,
                 ])->values(),
@@ -252,7 +252,7 @@ class DriverController extends Controller
                 'name'            => $p->name,
                 'sku'             => $p->sku,
                 'retail_price'    => (float) $p->retailPrice(),
-                'unit'            => $p->unit,
+                'unit'            => $p->displayUnit(),
                 'available_stock' => (float) $stock->quantity,
             ];
         })->values();
@@ -481,7 +481,7 @@ class DriverController extends Controller
             'items'        => $sale->items->map(fn ($i) => [
                 'name'       => $i->product->name,
                 'qty'        => (float) $i->quantity,
-                'unit'       => $i->unit,
+                'unit'       => \App\Models\Product::cleanUnitLabel($i->unit),
                 'unit_price' => (float) $i->unit_price,
                 'total'      => (float) $i->total,
             ])->values(),
@@ -1009,7 +1009,7 @@ class DriverController extends Controller
                 'name'            => $p->name,
                 'sku'             => $p->sku,
                 'retail_price'    => (float) $p->retailPrice(),
-                'unit'            => $p->unit,
+                'unit'            => $p->displayUnit(),
                 'available_stock' => (float) $stock->quantity,
             ];
         })->values();
@@ -1089,7 +1089,7 @@ class DriverController extends Controller
                     'name'  => $p->name,
                     'sku'   => $p->sku,
                     'price' => (float) $p->retailPrice(),
-                    'unit'  => $p->unit,
+                    'unit'  => $p->displayUnit(),
                 ])->values();
 
             $myOrders = \App\Models\ShopOrder::where('driver_id', $user->id)

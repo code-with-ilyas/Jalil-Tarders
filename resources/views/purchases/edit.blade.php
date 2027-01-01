@@ -78,8 +78,6 @@
                         Add Item
                     </button>
                 </div>
-
-                <p class="px-5 py-2 text-xs font-semibold text-slate-500">Product dropdown se select karein — save karne par stock <span class="font-black text-[#0A2540]">Main Warehouse</span> mein automatic plus ho jayega, manual stock dalne ki zaroorat nahi. Quantity <span class="font-black text-[#0A2540]">Cotton</span> mein likhein — conversion factor hai to stock Pieces/Liters mein convert hoga, factor nahi hai to stock Cotton mein hi plus hoga (masalan 100 Cotton purchase = 100 Cotton stock).</p>
                 <div class="overflow-x-auto">
                     <table class="w-full">
                         <thead>
@@ -116,8 +114,8 @@
                                     <td class="px-3 py-2">
                                         <select :name="'items[' + index + '][unit]'" x-model="row.unit" @change="changeUnit(row)"
                                                 class="w-full px-3 py-2 rounded-lg border-2 border-slate-200 focus:border-[#E11D2E] outline-none bg-slate-50 focus:bg-white font-bold text-sm">
-                                            <option :value="row.wholesale_unit" x-text="'Wholesale (' + (row.wholesale_unit || 'Cotton') + ')'"></option>
-                                            <option :value="row.retail_unit" x-text="'Retail (' + (row.retail_unit || 'pcs') + ')'"></option>
+                                            <option :value="row.wholesale_unit" x-text="row.wholesale_unit || 'Cotton'"></option>
+                                            <option x-show="row.has_conversion" :value="row.retail_unit" x-text="row.retail_unit || 'Pieces'"></option>
                                         </select>
                                     </td>
                                     <td class="px-3 py-2">
@@ -133,7 +131,7 @@
                                         </button>
                                     </td>
                                 </tr>
-                                <tr x-show="row.product_id" class="bg-blue-50">
+                                <tr x-show="row.product_id && row.has_conversion" class="bg-blue-50">
                                     <td colspan="7" class="px-3 py-1.5 text-xs font-bold text-[#0A2540]" x-text="stockText(row)"></td>
                                 </tr>
                             </template>
@@ -171,7 +169,7 @@
     @php
         $productsJson = $products->map(fn ($pr) => [
             'id' => $pr->id, 'name' => $pr->name,
-            'unit' => $pr->displayUnit(), 'wholesale_unit' => $pr->displayWholesaleUnit(), 'unit_size' => $pr->unitFactor(), 'cost_price' => (float) ($pr->cost_price ?? 0),
+            'unit' => $pr->displayUnit(), 'wholesale_unit' => $pr->displayWholesaleUnit(), 'unit_size' => $pr->unitFactor(), 'has_conversion' => $pr->hasConversion(), 'cost_price' => (float) ($pr->cost_price ?? 0),
         ])->values()->all();
     @endphp
 
@@ -195,7 +193,7 @@
                                 unit: item.unit || '',
                                 unit_price: parseFloat(item.unit_price) || '',
                                 total: (parseFloat(item.quantity) || 0) * (parseFloat(item.unit_price) || 0),
-                                wholesale_unit: '', retail_unit: '', unit_size: 1, cost_price: 0,
+                                wholesale_unit: '', retail_unit: '', unit_size: 1, cost_price: 0, has_conversion: false,
                             });
                             this.enrichRow(this.rows[this.rows.length - 1]);
                         });
@@ -212,7 +210,7 @@
                         unit: '',
                         unit_price: '',
                         total: 0,
-                        wholesale_unit: '', retail_unit: '', unit_size: 1, cost_price: 0,
+                        wholesale_unit: '', retail_unit: '', unit_size: 1, cost_price: 0, has_conversion: false,
                     });
                 },
                 removeRow(index) {
@@ -226,6 +224,7 @@
                         row.wholesale_unit = product.wholesale_unit || product.unit || '';
                         row.retail_unit = product.unit || '';
                         row.unit_size = product.unit_size || 1;
+                        row.has_conversion = !!product.has_conversion;
                         row.cost_price = product.cost_price || 0;
                         if (!row.unit) row.unit = row.wholesale_unit;
                     }

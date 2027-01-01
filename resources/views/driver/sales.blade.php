@@ -29,7 +29,7 @@
                     return [
                         'name'       => $i->product->name ?? 'N/A',
                         'qty'        => (float) $i->quantity,
-                        'unit'       => $i->unit,
+                        'unit'       => \App\Models\Product::cleanUnitLabel($i->unit),
                         'unit_price' => (float) $i->unit_price,
                         'total'      => (float) $i->total,
                     ];

@@ -20,8 +20,7 @@
             <div><span class="text-[10px] font-black text-slate-500 uppercase">SKU</span><div class="font-black text-gray-900">{{ $product->sku ?? '—' }}</div></div>
             <div><span class="text-[10px] font-black text-slate-500 uppercase">Category</span><div class="font-black text-gray-900">{{ $product->category ?? '—' }}</div></div>
             <div><span class="text-[10px] font-black text-slate-500 uppercase">Status</span><div class="font-black {{ $product->is_active ? 'text-[#00A651]' : 'text-[#E11D2E]' }}">{{ $product->is_active ? 'Active' : 'Inactive' }}</div></div>
-            <div><span class="text-[10px] font-black text-slate-500 uppercase">Retail Unit</span><div class="font-black text-gray-900">{{ $product->displayUnit() }}</div></div>
-            <div><span class="text-[10px] font-black text-slate-500 uppercase">Wholesale Unit</span><div class="font-black text-gray-900">{{ $product->displayWholesaleUnit() }}{{ $product->hasConversion() ? ' (1 Cotton = ' . rtrim(rtrim(number_format($product->unit_size, 2), '0'), '.') . ' ' . $product->displayUnit() . ')' : '' }}</div></div>
+            <div><span class="text-[10px] font-black text-slate-500 uppercase">Unit</span><div class="font-black text-gray-900">{{ $product->unitLabel() }}{{ $product->hasConversion() ? ' (1 Cotton = ' . rtrim(rtrim(number_format($product->unit_size, 2), '0'), '.') . ' ' . $product->displayUnit() . ')' : '' }}</div></div>
         </div>
 
         {{-- Prices + Stock Stats --}}
@@ -35,15 +34,15 @@
             </div>
             <div class="bg-white rounded-xl border border-slate-200 p-5 border-t-[3px] border-t-[#0A2540] shadow-sm">
                 <div class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Retail Price</div>
-                <div class="text-2xl font-black text-[#0A2540] tabular-nums">Rs. {{ number_format($product->retailPrice(), 0) }}</div>
+                <div class="text-2xl font-black text-[#0A2540] tabular-nums">{{ $product->hasRetail() ? 'Rs. ' . number_format($product->retailPrice(), 0) : '—' }}</div>
             </div>
             <div class="bg-white rounded-xl border border-slate-200 p-5 border-t-[3px] border-t-[#00A651] shadow-sm">
                 <div class="text-[10px] font-black text-[#00A651] uppercase tracking-widest mb-1">Wholesale Price</div>
-                <div class="text-2xl font-black text-[#00A651] tabular-nums">Rs. {{ number_format($product->wholesalePrice(), 0) }}</div>
+                <div class="text-2xl font-black text-[#00A651] tabular-nums">{{ $product->hasWholesale() ? 'Rs. ' . number_format($product->wholesalePrice(), 0) : '—' }}</div>
             </div>
             <div class="bg-white rounded-xl border border-slate-200 p-5 border-t-[3px] border-t-[#E11D2E] shadow-sm">
                 <div class="text-[10px] font-black text-red-700 uppercase tracking-widest mb-1">Total Stock</div>
-                <div class="text-2xl font-black text-[#E11D2E] tabular-nums">{{ number_format($product->currentStock(), 0) }}</div>
+                <div class="text-2xl font-black text-[#E11D2E] tabular-nums">{{ $product->formatBaseQuantity((float) $product->currentStock()) }}</div>
             </div>
         </div>
 

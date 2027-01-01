@@ -6,8 +6,6 @@ use App\Models\Unit;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 
 class UnitController extends Controller
 {
@@ -33,7 +31,7 @@ class UnitController extends Controller
         $typeFilter = $request->get('type', 'all');
 
         // Sirf Cotton/Liters/Pieces — extra units yahan bhi nahi dikhengi (delete nahi hoti)
-        $query = Unit::whereIn('code', Unit::ALLOWED_CODES);
+        $query = Unit::whereIn('code', Unit::ALLOWED_CODES)->whereIn('id', Unit::whereIn('code', Unit::ALLOWED_CODES)->selectRaw('MIN(id)')->groupBy('code'));
 
         if ($search !== '') {
             $query->where(function ($q) use ($search) {
@@ -74,79 +72,30 @@ class UnitController extends Controller
         ]);
     }
 
+    // Sirf 3 units band hain: Cotton, Liters, Pieces — naya unit add/edit/delete nahi hoga,
+    // taake duplicate Cotton dobara na bane.
     public function create()
     {
-        return view('units.create');
+        return redirect()->route('units.index')->with('error', 'Sirf Cotton, Liters aur Pieces units hain.');
     }
 
     public function store(Request $request)
     {
-        if (!Schema::hasTable('units')) {
-            return redirect()->route('units.index')
-                ->with('error', 'Units table not found. Please run database migrations first (php artisan migrate).');
-        }
-
-        $rawCode = $request->filled('code')
-            ? Str::slug((string) $request->input('code'), '_')
-            : Str::slug((string) $request->input('name'), '_');
-
-        $request->merge(['code' => $rawCode]);
-
-        $tenantId = auth()->user()?->tenant_id;
-
-        $validated = $request->validate([
-            'name'       => 'required|string|max:100',
-            'code'       => ['required', 'string', 'max:50', Rule::unique('units', 'code')->where('tenant_id', $tenantId)],
-            'applies_to' => 'required|in:retail,wholesale,both',
-            'is_active'  => 'nullable|boolean',
-        ]);
-
-        Unit::create([
-            'name'       => $validated['name'],
-            'code'       => $validated['code'],
-            'applies_to' => $validated['applies_to'],
-            'is_active'  => $request->boolean('is_active', true),
-        ]);
-
-        return redirect()->route('units.index')->with('success', 'Unit added successfully!');
+        return redirect()->route('units.index')->with('error', 'Sirf Cotton, Liters aur Pieces units hain.');
     }
 
     public function edit(Unit $unit)
     {
-        return view('units.edit', compact('unit'));
+        return redirect()->route('units.index')->with('error', 'Sirf Cotton, Liters aur Pieces units hain.');
     }
 
     public function update(Request $request, Unit $unit)
     {
-        $rawCode = $request->filled('code')
-            ? Str::slug((string) $request->input('code'), '_')
-            : Str::slug((string) $request->input('name'), '_');
-
-        $request->merge(['code' => $rawCode]);
-
-        $tenantId = auth()->user()?->tenant_id;
-
-        $validated = $request->validate([
-            'name'       => 'required|string|max:100',
-            'code'       => ['required', 'string', 'max:50', Rule::unique('units', 'code')->where('tenant_id', $tenantId)->ignore($unit->id)],
-            'applies_to' => 'required|in:retail,wholesale,both',
-            'is_active'  => 'nullable|boolean',
-        ]);
-
-        $unit->update([
-            'name'       => $validated['name'],
-            'code'       => $validated['code'],
-            'applies_to' => $validated['applies_to'],
-            'is_active'  => $request->has('is_active'),
-        ]);
-
-        return redirect()->route('units.index')->with('success', 'Unit updated successfully!');
+        return redirect()->route('units.index')->with('error', 'Sirf Cotton, Liters aur Pieces units hain.');
     }
 
     public function destroy(Unit $unit)
     {
-        $unit->delete();
-
-        return redirect()->route('units.index')->with('success', 'Unit deleted successfully!');
+        return redirect()->route('units.index')->with('error', 'Sirf Cotton, Liters aur Pieces units hain.');
     }
 }

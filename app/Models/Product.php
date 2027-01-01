@@ -103,6 +103,21 @@ class Product extends Model
         return in_array(mb_strtolower(trim((string) $this->unit)), ['pcs', 'pc', 'piece', 'pieces', 'unit', 'units', 'item', 'items'], true);
     }
 
+    /** Sirf wholesale diya to wholesale only, dono+factor to dono, sirf retail to retail only. */
+    public function hasWholesale(): bool { return $this->wholesalePrice() > 0; }
+    public function hasRetail(): bool
+    {
+        return $this->retailPrice() > 0
+            && ($this->hasConversion() || $this->displayUnit() !== 'Cotton' || !$this->hasWholesale());
+    }
+    /** Ek hi unit label: conversion hai to Cotton / Pieces, warna sirf ek unit (double nahi). */
+    public function unitLabel(): string
+    {
+        return $this->hasConversion()
+            ? $this->displayWholesaleUnit() . ' / ' . $this->displayUnit()
+            : $this->displayUnit();
+    }
+
     public function prices()
     {
         return $this->hasMany(ProductPrice::class);

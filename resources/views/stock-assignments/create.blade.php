@@ -10,6 +10,8 @@
         .sa-right { width: 80%; flex: 1; min-width: 0; display: flex; flex-direction: column; }
         #items-container { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
         .sa-card { display:flex; align-items:center; gap:.45rem; background:#fff; border:1px solid #e2e8f0; border-radius:.55rem; padding:.18rem .5rem; min-height:2.05rem; }
+        .sa-head { display:flex; align-items:center; gap:.45rem; background:#0A2540; color:#fff; border-radius:.55rem; padding:.3rem .5rem; font-size:11px; font-weight:900; text-transform:uppercase; letter-spacing:.04em; }
+        .sa-sno { width:1.55rem; height:1.55rem; flex:none; border-radius:9999px; background:#E11D2E; color:#fff; font-weight:900; font-size:12px; display:flex; align-items:center; justify-content:center; }
         .sa-pm { width:1.55rem; height:1.55rem; border-radius:.45rem; font-weight:900; background:#0A2540; color:#fff; line-height:1; }
         .sa-result { display:flex; justify-content:space-between; width:100%; text-align:left; padding:.35rem .7rem; font-size:.8rem; font-weight:700; color:#0A2540; }
         .sa-result:hover { background:#fff1f2; }
@@ -79,7 +81,16 @@
                     <div id="search-list" class="max-h-72 overflow-y-auto"></div>
                 </div>
             </div>
-            <div id="items-container" class="mt-1.5"></div>
+            <div class="sa-head mt-1.5">
+                <span class="w-[1.55rem] flex-none text-center">S.No</span>
+                <span class="flex-1 min-w-0">Product</span>
+                <span class="w-28 text-center">Unit</span>
+                <span class="w-[7.5rem] text-center">Qty</span>
+                <span class="w-24 text-right">Price</span>
+                <span class="w-24 text-right">Total</span>
+                <span class="w-6 text-center"></span>
+            </div>
+            <div id="items-container" class="mt-1"></div>
             </div>
         </form>
     </div>
@@ -166,13 +177,14 @@
                 totalPrice += lineTotal;
                 const idx = i++;
                 return `<div class="sa-card">
+                    <span class="sa-sno">${idx + 1}</span>
                     <div class="flex-1 min-w-0">
                         <div class="font-black text-[13px] leading-tight text-[#0A2540] truncate">${esc(p.name)} <span class="text-[11px] text-slate-400 font-bold">Stock: ${stock} ${esc(p.unit)} · Baqi: ${Math.max(0, stock - base)} ${esc(p.unit)}</span></div>
                     </div>
-                    ${p.has_conversion ? `<select onchange="setUnit(${p.id}, this.value)" class="px-1.5 py-1 rounded-lg border border-slate-200 text-xs font-bold">
-                        <option value="wholesale" ${it.unit_type==='wholesale'?'selected':''}>Wholesale (${esc(p.wholesale_unit || 'Cotton')})</option>
-                        <option value="retail" ${it.unit_type==='retail'?'selected':''}>Retail (${esc(p.unit)})</option>
-                    </select>` : `<span class="px-2 py-1 rounded-lg bg-slate-100 text-xs font-black text-[#0A2540]">${esc(it.unit_type==='wholesale' ? (p.wholesale_unit || 'Cotton') : p.unit)}</span>`}
+                    ${p.has_conversion ? `<select onchange="setUnit(${p.id}, this.value)" class="w-28 px-1.5 py-1 rounded-lg border border-slate-200 text-xs font-bold">
+                        <option value="wholesale" ${it.unit_type==='wholesale'?'selected':''}>${esc(p.wholesale_unit || 'Cotton')}</option>
+                        <option value="retail" ${it.unit_type==='retail'?'selected':''}>${esc(p.unit)}</option>
+                    </select>` : `<span class="w-28 text-center px-2 py-1 rounded-lg bg-slate-100 text-xs font-black text-[#0A2540]">${esc(it.unit_type==='wholesale' ? (p.wholesale_unit || 'Cotton') : p.unit)}</span>`}
                     <button type="button" class="sa-pm" onclick="changeQty(${p.id}, -1)">−</button>
                     <span class="font-black w-9 text-center text-sm">${it.qty}</span>
                     <span class="text-xs font-bold text-slate-500 w-24 text-right">Rs ${price.toLocaleString()}</span>

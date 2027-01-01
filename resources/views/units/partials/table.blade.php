@@ -9,7 +9,6 @@
                     <th class="px-6 py-4 text-left text-[11px] font-black uppercase tracking-widest">Code / Key</th>
                     <th class="px-6 py-4 text-center text-[11px] font-black uppercase tracking-widest">Applies To</th>
                     <th class="px-6 py-4 text-center text-[11px] font-black uppercase tracking-widest">Status</th>
-                    <th class="px-6 py-4 text-right text-[11px] font-black uppercase tracking-widest">Actions</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -52,31 +51,15 @@
                             </span>
                         @endif
                     </td>
-                    <td class="px-6 py-4">
-                        <div class="flex items-center justify-end gap-2">
-                            <a href="{{ route('units.edit', $unit) }}"
-                               class="inline-flex items-center gap-1 bg-blue-50 text-[#0A2540] border border-slate-200 hover:bg-[#123A62] hover:text-white px-3 py-1.5 rounded-lg font-black text-xs transition">
-                                Edit
-                            </a>
-                            <form method="POST" action="{{ route('units.destroy', $unit) }}" onsubmit="return confirm('Delete this unit?');" class="inline">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit"
-                                        class="inline-flex items-center gap-1 bg-red-50 text-red-600 border border-red-200 hover:bg-red-600 hover:text-white px-3 py-1.5 rounded-lg font-black text-xs transition">
-                                    Delete
-                                </button>
-                            </form>
-                        </div>
-                    </td>
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="6" class="px-6 py-16 text-center">
+                    <td colspan="5" class="px-6 py-16 text-center">
                         <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-slate-100 flex items-center justify-center">
                             <span class="text-3xl">⚖️</span>
                         </div>
                         <div class="text-lg font-black text-[#0A2540]">No units found</div>
-                        <p class="text-sm text-gray-500 mt-1">Click "Add Unit" to create retail or wholesale units</p>
+                        
                     </td>
                 </tr>
                 @endforelse

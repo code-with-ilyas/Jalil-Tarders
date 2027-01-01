@@ -77,9 +77,10 @@ class Unit extends Model
             // Sirf Cotton/Liters/Pieces — purani extra units dropdown mein nahi ayengi
             // (data delete nahi hota). Cotton retail/base mein bhi hai taake
             // conversion factor ke baghair cheez Cotton mein hi rahe.
+            // Duplicate rows (masalan Cotton do dafa) dropdown mein ek hi dafa ayengi
             return [
-                'retail'    => static::active()->whereIn('code', ['liter', 'pcs'])->orderBy('name')->get(),
-                'wholesale' => static::active()->where('code', 'cotton')->orderBy('name')->get(),
+                'retail'    => static::active()->whereIn('code', ['liter', 'pcs'])->orderBy('name')->get()->unique('code')->values(),
+                'wholesale' => static::active()->where('code', 'cotton')->orderBy('name')->get()->unique('code')->values(),
             ];
         }
 
