@@ -6,8 +6,8 @@
                 <p class="text-sm text-slate-500 mt-1">Driver, shop aur product ki order performance — {{ $rangeLabel }}</p>
             </div>
             <div class="flex items-center gap-3 so-no-print">
-                <a href="{{ route('shop-orders.index') }}" class="px-4 py-2 rounded-lg bg-white border-2 border-[#0A2540] text-[#0A2540] hover:bg-[#0A2540] hover:text-white text-sm font-black transition shadow-sm">← Live Board</a>
-                <button type="button" onclick="window.print()" class="px-4 py-2 rounded-lg bg-[#0A2540] hover:bg-[#123A62] text-white text-sm font-black transition shadow-sm">🖨 Print</button>
+                <a href="{{ route('shop-orders.index') }}" class="px-5 py-2.5 rounded-xl bg-white border-2 border-[#0A2540] text-[#0A2540] hover:bg-[#0A2540] hover:text-white text-sm font-black transition shadow-sm">← Live Board</a>
+                <button type="button" onclick="window.print()" class="px-5 py-2.5 rounded-xl bg-[#0A2540] hover:bg-[#123A62] text-white text-sm font-black transition shadow-sm">🖨 Print</button>
             </div>
         </div>
     </x-slot>
@@ -54,7 +54,7 @@
                     <input type="date" name="to" value="{{ $to->toDateString() }}"
                            class="mt-1 block px-3 py-2 rounded-lg border-2 border-slate-200 bg-slate-50 focus:bg-white focus:border-[#0A2540] outline-none text-sm font-medium">
                 </div>
-                <button type="submit" class="px-4 py-2 rounded-lg bg-[#00A651] hover:bg-[#007A3D] text-white text-sm font-black transition shadow-sm">Apni Date Lagayein</button>
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#00A651] hover:bg-[#007A3D] text-white text-sm font-black transition shadow-sm">Apni Date Lagayein</button>
             </div>
             <p class="text-xs text-slate-400 mt-3 font-medium">Hisab ka usool: <b>Kul Value mein Cancelled orders shamil nahi hote</b> — woh sirf Cancelled column mein gine jate hain.</p>
         </form>

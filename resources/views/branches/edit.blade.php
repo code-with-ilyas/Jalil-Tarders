@@ -56,7 +56,7 @@
             @endif
 
             <div class="flex justify-end pt-3 border-t border-slate-100">
-                <button type="submit" class="bg-[#0A2540] hover:bg-[#123A62] text-white px-6 py-2.5 rounded-xl font-black text-sm">
+                <button type="submit" class="bg-[#0A2540] hover:bg-[#123A62] text-white px-5 py-2.5 rounded-xl font-black text-sm">
                     Update Branch
                 </button>
             </div>

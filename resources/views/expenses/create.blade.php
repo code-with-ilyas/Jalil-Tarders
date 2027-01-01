@@ -13,7 +13,7 @@
                 </a>
 
                 <button type="submit" form="expense-form"
-                        class="bg-[#00A651] hover:bg-[#007A3D] text-white px-6 py-2.5 rounded-xl font-black shadow-lg shadow-green-200 text-sm transition">
+                        class="bg-[#00A651] hover:bg-[#007A3D] text-white px-5 py-2.5 rounded-xl font-black shadow-lg shadow-green-200 text-sm transition">
                     Save Expense
                 </button>
             </div>

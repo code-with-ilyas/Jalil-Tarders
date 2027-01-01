@@ -13,17 +13,17 @@
                 <span class="px-3 py-1.5 rounded-full {{ $shopOrder->statusBadgeClass() }} text-xs font-black uppercase tracking-wider">
                     {{ $shopOrder->status === \App\Models\ShopOrder::STATUS_PENDING ? '● ' : '' }}{{ $shopOrder->statusLabel() }}
                 </span>
-                <a href="{{ route('shop-orders.print', $shopOrder) }}" target="_blank" class="px-4 py-2 rounded-lg bg-white border-2 border-[#0A2540] text-[#0A2540] hover:bg-slate-50 text-sm font-black transition">🖨 Order Slip Print</a>
+                <a href="{{ route('shop-orders.print', $shopOrder) }}" target="_blank" class="px-5 py-2.5 rounded-xl bg-white border-2 border-[#0A2540] text-[#0A2540] hover:bg-slate-50 text-sm font-black transition">🖨 Order Slip Print</a>
                 @if($shopOrder->isEditable())
                     @can('edit shop orders')
-                        <a href="{{ route('shop-orders.edit', $shopOrder) }}" class="px-4 py-2 rounded-lg bg-[#0A2540] hover:bg-[#123A62] text-white text-sm font-black transition shadow-sm">Edit karo</a>
+                        <a href="{{ route('shop-orders.edit', $shopOrder) }}" class="px-5 py-2.5 rounded-xl bg-[#0A2540] hover:bg-[#123A62] text-white text-sm font-black transition shadow-sm">Edit karo</a>
                     @endcan
                 @endif
                 @if($shopOrder->isDeletable())
                     @can('delete shop orders')
                         <form method="POST" action="{{ route('shop-orders.destroy', $shopOrder) }}" onsubmit="return confirm('Order {{ $shopOrder->order_no }} delete kar dein? Yeh wapas nahi ayega.')">
                             @csrf @method('DELETE')
-                            <button type="submit" class="px-4 py-2 rounded-lg bg-white border-2 border-[#E11D2E] text-[#E11D2E] hover:bg-red-50 text-sm font-black transition">Delete</button>
+                            <button type="submit" class="px-5 py-2.5 rounded-xl bg-white border-2 border-[#E11D2E] text-[#E11D2E] hover:bg-red-50 text-sm font-black transition">Delete</button>
                         </form>
                     @endcan
                 @endif
@@ -240,7 +240,7 @@
                                 @csrf
                                 <input type="text" name="cancelled_reason" required maxlength="255" placeholder="Cancel ki wajah (zaroori) — e.g. shop ne mana kar diya"
                                        class="flex-1 px-3 py-2 rounded-lg border-2 border-slate-200 bg-slate-50 focus:bg-white focus:border-[#E11D2E] outline-none text-sm font-medium">
-                                <button type="submit" class="px-4 py-2 rounded-lg bg-white border-2 border-[#E11D2E] text-[#E11D2E] hover:bg-red-50 text-sm font-black transition shrink-0">Cancel karo</button>
+                                <button type="submit" class="px-5 py-2.5 rounded-xl bg-white border-2 border-[#E11D2E] text-[#E11D2E] hover:bg-red-50 text-sm font-black transition shrink-0">Cancel karo</button>
                             </form>
                         </div>
                     @endif

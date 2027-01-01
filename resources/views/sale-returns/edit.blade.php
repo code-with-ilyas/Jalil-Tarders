@@ -11,7 +11,7 @@
                     Cancel
                 </a>
                 <button type="submit" form="edit-return-form"
-                        class="bg-[#E11D2E] hover:bg-[#B80A1A] text-white px-6 py-2.5 rounded-xl font-black transition shadow-lg shadow-red-200 hover:-translate-y-0.5 text-sm">
+                        class="bg-[#E11D2E] hover:bg-[#B80A1A] text-white px-5 py-2.5 rounded-xl font-black transition shadow-lg shadow-red-200 hover:-translate-y-0.5 text-sm">
                     Update Return
                 </button>
             </div>

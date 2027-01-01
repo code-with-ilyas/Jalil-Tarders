@@ -49,7 +49,7 @@
                         <input type="date" name="period_to" required value="{{ old('period_to', now()->format('Y-m-d')) }}"
                                class="mt-1 block px-3 py-2.5 border-2 border-slate-200 focus:border-[#E11D2E] outline-none rounded-xl font-semibold bg-slate-50 focus:bg-white text-gray-900 text-sm">
                     </div>
-                    <button type="submit" class="px-6 py-2.5 bg-[#00A651] hover:bg-[#007A3D] text-white rounded-xl font-black text-sm transition shadow-md">
+                    <button type="submit" class="px-5 py-2.5 bg-[#00A651] hover:bg-[#007A3D] text-white rounded-xl font-black text-sm transition shadow-md">
                         Statement Generate Karein
                     </button>
                 </form>

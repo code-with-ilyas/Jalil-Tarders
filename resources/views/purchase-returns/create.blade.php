@@ -31,7 +31,7 @@
                     <input type="text" name="purchase_no" value="{{ request('purchase_no') }}" placeholder="e.g. PUR-..."
                            class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-[#E11D2E] focus:ring-4 focus:ring-red-200 outline-none font-semibold text-sm transition bg-slate-50 focus:bg-white text-gray-900" required>
                 </div>
-                <button type="submit" class="w-full sm:w-auto sm:mt-5 bg-[#0A2540] hover:bg-[#123A62] text-white px-8 py-3 rounded-xl font-black text-sm transition-all duration-300 shadow-lg shadow-slate-300">
+                <button type="submit" class="w-full sm:w-auto sm:mt-5 bg-[#0A2540] hover:bg-[#123A62] text-white px-5 py-2.5 rounded-xl font-black text-sm transition-all duration-300 shadow-lg shadow-slate-300">
                     Find Purchase
                 </button>
             </form>
@@ -155,7 +155,7 @@
                     <div class="text-sm font-bold text-gray-600">Total Return Amount:
                         <span id="return-total" class="font-black text-[#E11D2E] text-lg tabular-nums">Rs. 0</span>
                     </div>
-                    <button type="submit" class="w-full sm:w-auto bg-[#E11D2E] hover:bg-[#B80A1A] text-white px-8 py-3 rounded-xl font-black text-sm transition shadow-lg shadow-red-200">
+                    <button type="submit" class="w-full sm:w-auto bg-[#E11D2E] hover:bg-[#B80A1A] text-white px-5 py-2.5 rounded-xl font-black text-sm transition shadow-lg shadow-red-200">
                         Process Return
                     </button>
                 </div>

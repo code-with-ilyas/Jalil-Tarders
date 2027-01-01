@@ -46,7 +46,7 @@
             </div>
 
             <div class="flex justify-end pt-3 border-t border-slate-100">
-                <button type="submit" class="bg-[#E11D2E] hover:bg-[#B80A1A] text-white px-6 py-2.5 rounded-xl font-black text-sm">
+                <button type="submit" class="bg-[#E11D2E] hover:bg-[#B80A1A] text-white px-5 py-2.5 rounded-xl font-black text-sm">
                     Save Branch
                 </button>
             </div>

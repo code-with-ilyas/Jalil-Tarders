@@ -40,8 +40,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $brandFullName }} — {{ $brandTagline }}</title>
 
-    <link rel="icon" type="image/png" href="{{ asset($homeFavicon) }}">
-    <link rel="shortcut icon" type="image/png" href="{{ asset($homeFavicon) }}">
+    <link rel="icon" type="image/svg+xml" href="{{ route('favicon.circle') }}">
+    <link rel="shortcut icon" type="image/svg+xml" href="{{ route('favicon.circle') }}">
     <link rel="apple-touch-icon" href="{{ asset($homeFavicon) }}">
 
     <link rel="preconnect" href="https://fonts.bunny.net">

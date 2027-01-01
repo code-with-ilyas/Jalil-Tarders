@@ -61,8 +61,8 @@
                 </div>
             </div>
             <div class="flex gap-2 mt-3">
-                <button type="submit" class="bg-[#0A2540] hover:bg-[#123A62] text-white px-6 py-2.5 rounded-xl font-black text-sm transition">Filter</button>
-                <a href="{{ route('purchase-returns.index') }}" class="px-6 py-2.5 rounded-xl border-2 border-slate-200 text-[#0A2540] hover:bg-gray-50 font-bold text-sm transition">Reset</a>
+                <button type="submit" class="bg-[#0A2540] hover:bg-[#123A62] text-white px-5 py-2.5 rounded-xl font-black text-sm transition">Filter</button>
+                <a href="{{ route('purchase-returns.index') }}" class="px-5 py-2.5 rounded-xl border-2 border-slate-200 text-[#0A2540] hover:bg-gray-50 font-bold text-sm transition">Reset</a>
             </div>
         </form>
 

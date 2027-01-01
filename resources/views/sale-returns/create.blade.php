@@ -41,7 +41,7 @@
                     <input type="text" name="invoice_no" value="{{ $invoiceNo }}" placeholder="e.g. INV-01"
                            class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-[#E11D2E] focus:ring-4 focus:ring-red-200 outline-none font-semibold text-sm transition bg-slate-50 focus:bg-white text-gray-900" required>
                 </div>
-                <button type="submit" class="w-full sm:w-auto sm:mt-5 bg-[#0A2540] hover:bg-[#123A62] text-white px-8 py-3 rounded-xl font-black text-sm transition-all duration-300 shadow-lg shadow-slate-300">
+                <button type="submit" class="w-full sm:w-auto sm:mt-5 bg-[#0A2540] hover:bg-[#123A62] text-white px-5 py-2.5 rounded-xl font-black text-sm transition-all duration-300 shadow-lg shadow-slate-300">
                     Find Sale
                 </button>
             </form>
@@ -173,7 +173,7 @@
                 {{-- Submit --}}
                 <div class="pt-4 border-t-2 border-slate-200 flex justify-end">
                     <button type="submit"
-                            class="bg-[#00A651] hover:bg-[#007A3D] text-white px-8 py-3 rounded-lg font-black shadow-lg shadow-green-200 transition-all duration-300 flex items-center gap-2">
+                            class="bg-[#00A651] hover:bg-[#007A3D] text-white px-5 py-2.5 rounded-lg font-black shadow-lg shadow-green-200 transition-all duration-300 flex items-center gap-2">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>
                         Process Return
                     </button>
