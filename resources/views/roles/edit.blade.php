@@ -70,11 +70,11 @@
                         {{-- Submit --}}
                         <div class="flex items-center gap-3 pt-4">
                             <button type="submit"
-                                class="flex-1 bg-[#00A651] hover:bg-[#007A3D] text-white px-6 py-3.5 rounded-xl font-black transition-all duration-300 shadow-lg shadow-green-200 hover:-translate-y-0.5">
+                                class="flex-1 bg-[#00A651] hover:bg-[#007A3D] text-white px-5 py-2.5 rounded-xl font-black transition-all duration-300 shadow-lg shadow-green-200 hover:-translate-y-0.5">
                                 Update Role
                             </button>
                             <a href="{{ route('roles.index') }}"
-                               class="px-6 py-3.5 rounded-xl border-2 border-slate-200 text-[#0A2540] hover:bg-gray-50 font-bold transition">
+                               class="px-5 py-2.5 rounded-xl border-2 border-slate-200 text-[#0A2540] hover:bg-gray-50 font-bold transition">
                                 Cancel
                             </a>
                         </div>

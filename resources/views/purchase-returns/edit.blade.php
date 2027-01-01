@@ -11,7 +11,7 @@
                     Cancel
                 </a>
                 <button type="submit" form="edit-return-form"
-                        class="bg-[#E11D2E] hover:bg-[#B80A1A] text-white px-6 py-2.5 rounded-xl font-black transition shadow-lg shadow-red-200 hover:-translate-y-0.5 text-sm">
+                        class="bg-[#E11D2E] hover:bg-[#B80A1A] text-white px-5 py-2.5 rounded-xl font-black transition shadow-lg shadow-red-200 hover:-translate-y-0.5 text-sm">
                     Update Return
                 </button>
             </div>
@@ -116,7 +116,7 @@
                             <div class="text-sm font-bold text-gray-600">Total Return Amount:
                                 <span id="return-total" class="font-black text-[#E11D2E] text-lg tabular-nums">Rs. 0</span>
                             </div>
-                            <button type="submit" class="w-full sm:w-auto bg-[#E11D2E] hover:bg-[#B80A1A] text-white px-8 py-3 rounded-xl font-black text-sm transition shadow-lg shadow-red-200">
+                            <button type="submit" class="w-full sm:w-auto bg-[#E11D2E] hover:bg-[#B80A1A] text-white px-5 py-2.5 rounded-xl font-black text-sm transition shadow-lg shadow-red-200">
                                 Update Return
                             </button>
                         </div>

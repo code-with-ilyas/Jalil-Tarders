@@ -17,8 +17,8 @@
     @endif
 
     {{-- ⭐ FAVICON --}}
-    <link rel="icon" type="image/png" href="{{ $dPosBrand['favicon_url'] }}">
-    <link rel="shortcut icon" type="image/png" href="{{ $dPosBrand['favicon_url'] }}">
+    <link rel="icon" type="image/svg+xml" href="{{ route('favicon.circle') }}">
+    <link rel="shortcut icon" type="image/svg+xml" href="{{ route('favicon.circle') }}">
     <link rel="apple-touch-icon" href="{{ $dPosBrand['favicon_url'] }}">
 
     <title>Driver POS - {{ $dPosBrand['full_name'] }}</title>

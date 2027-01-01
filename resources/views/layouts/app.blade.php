@@ -98,8 +98,8 @@
 
     <title>{{ $brandFullName }} — {{ $panelLabel }}</title>
 
-    <link rel="icon" type="image/png" href="{{ asset($appFavicon) }}">
-    <link rel="shortcut icon" type="image/png" href="{{ asset($appFavicon) }}">
+    <link rel="icon" type="image/svg+xml" href="{{ route('favicon.circle') }}">
+    <link rel="shortcut icon" type="image/svg+xml" href="{{ route('favicon.circle') }}">
     <link rel="apple-touch-icon" href="{{ asset($appFavicon) }}">
 
     <link rel="preconnect" href="https://fonts.bunny.net">

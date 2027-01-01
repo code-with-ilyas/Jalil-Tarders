@@ -6,7 +6,7 @@
             </div>
             <div class="flex items-center gap-3">
                 <a href="{{ route('locations.index') }}" class="px-5 py-2.5 rounded-xl border-2 border-[#E11D2E] text-[#E11D2E] hover:bg-red-50 font-black transition text-sm bg-white">Cancel</a>
-                <button type="submit" form="location-form" class="bg-[#00A651] hover:bg-[#007A3D] text-white px-6 py-2.5 rounded-xl font-black transition shadow-lg shadow-green-200 text-sm">Save</button>
+                <button type="submit" form="location-form" class="bg-[#00A651] hover:bg-[#007A3D] text-white px-5 py-2.5 rounded-xl font-black transition shadow-lg shadow-green-200 text-sm">Save</button>
             </div>
         </div>
     </x-slot>
@@ -59,7 +59,7 @@
                         </div>
                         <div class="flex items-center justify-end gap-3 pt-2">
                             <a href="{{ route('locations.index') }}" class="px-5 py-2.5 rounded-xl border-2 border-[#E11D2E] text-[#E11D2E] hover:bg-red-50 font-black transition text-sm bg-white">Cancel</a>
-                            <button type="submit" class="bg-[#00A651] hover:bg-[#007A3D] text-white px-6 py-2.5 rounded-xl font-black transition shadow-lg shadow-green-200 text-sm">Save</button>
+                            <button type="submit" class="bg-[#00A651] hover:bg-[#007A3D] text-white px-5 py-2.5 rounded-xl font-black transition shadow-lg shadow-green-200 text-sm">Save</button>
                         </div>
                     </form>
                 </div>

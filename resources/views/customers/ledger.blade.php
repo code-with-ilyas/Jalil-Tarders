@@ -24,11 +24,11 @@
                 @if($totalDue > 0)
                     <button type="button"
                             onclick="openReceivePaymentModal({ customerId: {{ $customer->id }}, customerName: @js($customer->name), dueAmount: {{ (float) $totalDue }} })"
-                            class="bg-[#00A651] hover:bg-[#007A3D] text-white px-6 py-2.5 rounded-xl font-black transition shadow-lg shadow-green-200 text-sm">
+                            class="bg-[#00A651] hover:bg-[#007A3D] text-white px-5 py-2.5 rounded-xl font-black transition shadow-lg shadow-green-200 text-sm">
                         + Receive Payment
                     </button>
                 @else
-                    <span class="bg-green-50 text-[#00A651] px-6 py-2.5 rounded-xl font-black text-sm border-2 border-green-200">
+                    <span class="bg-green-50 text-[#00A651] px-5 py-2.5 rounded-xl font-black text-sm border-2 border-green-200">
                         ✓ Account Cleared
                     </span>
                 @endif

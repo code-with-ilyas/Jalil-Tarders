@@ -42,12 +42,12 @@
 
                     <div class="flex flex-col sm:flex-row justify-end gap-3 mt-8 pt-5 border-t border-slate-200">
                         <a href="{{ route('expenses.index') }}"
-                           class="px-6 py-2.5 rounded-xl border-2 border-slate-200 text-[#0A2540] font-bold text-sm text-center hover:bg-gray-50 transition">
+                           class="px-5 py-2.5 rounded-xl border-2 border-slate-200 text-[#0A2540] font-bold text-sm text-center hover:bg-gray-50 transition">
                             Cancel
                         </a>
 
                         <button type="submit"
-                                class="px-6 py-2.5 rounded-xl bg-[#00A651] hover:bg-[#007A3D] text-white font-black text-sm shadow-lg shadow-green-200 transition">
+                                class="px-5 py-2.5 rounded-xl bg-[#00A651] hover:bg-[#007A3D] text-white font-black text-sm shadow-lg shadow-green-200 transition">
                             Update Expense
                         </button>
                     </div>

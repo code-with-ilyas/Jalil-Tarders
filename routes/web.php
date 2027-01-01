@@ -17,6 +17,7 @@ use App\Http\Controllers\DriverController;
 use App\Http\Controllers\DriverShopOrderController;
 use App\Http\Controllers\DriverMonitorController;
 use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\FaviconController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ImpersonateController;
 use App\Http\Controllers\LocationController;
@@ -49,6 +50,7 @@ use App\Http\Controllers\WhatsAppController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
+Route::get('/favicon-circle.svg', FaviconController::class)->name('favicon.circle');
 
 // ==========================================
 // SUPER ADMIN SAAS PLATFORM ROUTES

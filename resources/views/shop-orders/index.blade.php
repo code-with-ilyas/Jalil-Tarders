@@ -9,9 +9,9 @@
                 <span class="px-3 py-1.5 rounded-full bg-[#E11D2E] text-white text-xs font-black flex items-center gap-2">
                     <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span> LIVE • har 15 sec refresh
                 </span>
-                <a href="{{ route('shop-orders.reports') }}" class="px-4 py-2 rounded-lg bg-white border-2 border-[#0A2540] text-[#0A2540] hover:bg-[#0A2540] hover:text-white text-sm font-black transition shadow-sm">📊 Reports</a>
+                <a href="{{ route('shop-orders.reports') }}" class="px-5 py-2.5 rounded-xl bg-white border-2 border-[#0A2540] text-[#0A2540] hover:bg-[#0A2540] hover:text-white text-sm font-black transition shadow-sm">📊 Reports</a>
                 @can('create shop orders')
-                    <a href="{{ route('shop-orders.create') }}" class="px-4 py-2 rounded-lg bg-[#00A651] hover:bg-[#007A3D] text-white text-sm font-black transition shadow-sm">＋ Naya Order</a>
+                    <a href="{{ route('shop-orders.create') }}" class="px-5 py-2.5 rounded-xl bg-[#00A651] hover:bg-[#007A3D] text-white text-sm font-black transition shadow-sm">＋ Naya Order</a>
                 @endcan
             </div>
         </div>
@@ -106,7 +106,7 @@
                     </select>
                 </div>
                 <div class="flex items-end">
-                    <button type="submit" class="px-4 py-2 rounded-lg bg-[#0A2540] hover:bg-[#123A62] text-white text-sm font-black transition shadow-sm w-full">Filter</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#0A2540] hover:bg-[#123A62] text-white text-sm font-black transition shadow-sm w-full">Filter</button>
                 </div>
             </div>
         </form>

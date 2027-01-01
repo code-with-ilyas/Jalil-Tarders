@@ -9,7 +9,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>کھاتہ اسٹیٹمنٹ — {{ $customer->name }} | {{ $brand['full_name'] }}</title>
-    <link rel="icon" type="image/png" href="{{ $brand['favicon_url'] }}">
+    <link rel="icon" type="image/svg+xml" href="{{ route('favicon.circle') }}">
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800,900&display=swap" rel="stylesheet" />
     <link rel="preconnect" href="https://fonts.googleapis.com">

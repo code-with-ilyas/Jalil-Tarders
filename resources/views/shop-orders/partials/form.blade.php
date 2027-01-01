@@ -96,10 +96,10 @@
     </div>
 
     <div class="flex flex-wrap gap-3 mt-5">
-        <button type="submit" class="px-6 py-3 rounded-lg bg-[#00A651] hover:bg-[#007A3D] text-white text-sm font-black transition shadow-sm">
+        <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#00A651] hover:bg-[#007A3D] text-white text-sm font-black transition shadow-sm">
             {{ $order ? 'Order Update karo' : 'Order Banao' }}
         </button>
-        <a href="{{ $order ? route('shop-orders.show', $order) : route('shop-orders.index') }}" class="px-6 py-3 rounded-lg bg-white border-2 border-slate-200 text-[#0A2540] hover:bg-slate-50 text-sm font-black transition">Wapas</a>
+        <a href="{{ $order ? route('shop-orders.show', $order) : route('shop-orders.index') }}" class="px-5 py-2.5 rounded-xl bg-white border-2 border-slate-200 text-[#0A2540] hover:bg-slate-50 text-sm font-black transition">Wapas</a>
     </div>
 </form>
 
