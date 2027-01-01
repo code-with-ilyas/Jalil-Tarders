@@ -19,7 +19,7 @@
 
             <div class="mb-3">
                 <label for="wa_amount" class="block text-sm font-bold text-[#0A2540] mb-1">Total Pending (Rs.)</label>
-                <input type="number" id="wa_amount" class="w-full border-2 border-slate-200 focus:border-[#E11D2E] focus:ring-4 focus:ring-red-200 rounded-lg p-2.5 font-bold outline-none transition bg-slate-50 focus:bg-white text-gray-900" placeholder="0">
+                <input type="number" id="wa_amount" class="w-full border-2 border-slate-200 focus:border-[#E11D2E] focus:ring-4 focus:ring-red-200 rounded-lg p-2.5 font-bold outline-none transition bg-slate-50 focus:bg-white text-gray-900" placeholder="">
             </div>
 
             <div class="mb-4 p-4 bg-white rounded-xl text-sm text-[#0A2540] border-2 border-slate-200 text-right leading-7" dir="rtl">
