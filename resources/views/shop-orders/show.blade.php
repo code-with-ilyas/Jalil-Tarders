@@ -215,7 +215,7 @@
                                 </div>
                                 <div>
                                     <label class="text-xs font-black text-[#0A2540] uppercase tracking-wider">Abhi mili raqam (Rs)</label>
-                                    <input type="number" name="paid_amount" value="0" min="0" step="0.01" class="mt-1 w-full px-3 py-2 rounded-lg border-2 border-slate-200 bg-slate-50 focus:bg-white focus:border-[#00A651] outline-none text-sm font-medium">
+                                    <input type="number" name="paid_amount" value="" min="0" step="0.01" class="mt-1 w-full px-3 py-2 rounded-lg border-2 border-slate-200 bg-slate-50 focus:bg-white focus:border-[#00A651] outline-none text-sm font-medium">
                                 </div>
                                 <div>
                                     <label class="text-xs font-black text-[#0A2540] uppercase tracking-wider">Payment method</label>

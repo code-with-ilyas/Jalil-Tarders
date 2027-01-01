@@ -40,15 +40,15 @@ class Unit extends Model
         return $query->whereIn('applies_to', ['wholesale', 'both']);
     }
 
+    /** Sirf ye 3 units istemal hongi — Cotton, Liters, Pieces. Extra units (Bag/KG/Box) nahi. */
+    public const ALLOWED_CODES = ['cotton', 'liter', 'pcs'];
+
     public static function defaultSeedRows(): array
     {
         return [
-            ['name' => 'Liters (L)',    'code' => 'liter',      'applies_to' => 'retail',    'is_active' => true],
-            ['name' => 'Kilogram (kg)', 'code' => 'kg',         'applies_to' => 'retail',    'is_active' => true],
-            ['name' => 'Pieces (pcs)',  'code' => 'pcs',        'applies_to' => 'retail',    'is_active' => true],
-            ['name' => 'Cotton (KG)',   'code' => 'cotton_kg',  'applies_to' => 'wholesale', 'is_active' => true],
-            ['name' => 'Cotton (Bag)',  'code' => 'cotton_bag', 'applies_to' => 'wholesale', 'is_active' => true],
-            ['name' => 'Cotton (Box)',  'code' => 'cotton_box', 'applies_to' => 'wholesale', 'is_active' => true],
+            ['name' => 'Cotton',  'code' => 'cotton', 'applies_to' => 'wholesale', 'is_active' => true],
+            ['name' => 'Liters',  'code' => 'liter',  'applies_to' => 'retail',    'is_active' => true],
+            ['name' => 'Pieces',  'code' => 'pcs',    'applies_to' => 'retail',    'is_active' => true],
         ];
     }
 
@@ -61,10 +61,8 @@ class Unit extends Model
             return;
         }
 
-        if (static::count() === 0) {
-            foreach (static::defaultSeedRows() as $row) {
-                static::firstOrCreate(['code' => $row['code']], $row);
-            }
+        foreach (static::defaultSeedRows() as $row) {
+            static::firstOrCreate(['code' => $row['code']], $row);
         }
     }
 
@@ -76,17 +74,20 @@ class Unit extends Model
         if (Schema::hasTable('units')) {
             static::ensureDefaultsExist();
 
+            // Sirf Cotton/Liters/Pieces — purani extra units dropdown mein nahi ayengi
+            // (data delete nahi hota). Cotton retail/base mein bhi hai taake
+            // conversion factor ke baghair cheez Cotton mein hi rahe.
             return [
-                'retail'    => static::active()->forRetail()->orderBy('name')->get(),
-                'wholesale' => static::active()->forWholesale()->orderBy('name')->get(),
+                'retail'    => static::active()->whereIn('code', self::ALLOWED_CODES)->orderBy('name')->get(),
+                'wholesale' => static::active()->where('code', 'cotton')->orderBy('name')->get(),
             ];
         }
 
         $defaults = Collection::make(static::defaultSeedRows())->map(fn ($r) => (object) $r);
 
         return [
-            'retail'    => $defaults->whereIn('applies_to', ['retail', 'both'])->values(),
-            'wholesale' => $defaults->whereIn('applies_to', ['wholesale', 'both'])->values(),
+            'retail'    => $defaults->values(),
+            'wholesale' => $defaults->where('code', 'cotton')->values(),
         ];
     }
 }

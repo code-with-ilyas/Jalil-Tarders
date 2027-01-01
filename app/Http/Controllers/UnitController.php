@@ -32,7 +32,8 @@ class UnitController extends Controller
         $search     = trim((string) $request->get('search', ''));
         $typeFilter = $request->get('type', 'all');
 
-        $query = Unit::query();
+        // Sirf Cotton/Liters/Pieces — extra units yahan bhi nahi dikhengi (delete nahi hoti)
+        $query = Unit::whereIn('code', Unit::ALLOWED_CODES);
 
         if ($search !== '') {
             $query->where(function ($q) use ($search) {
@@ -56,10 +57,10 @@ class UnitController extends Controller
                 ->header('Cache-Control', 'no-cache, no-store, must-revalidate');
         }
 
-        $totalUnits     = Unit::count();
-        $retailCount    = Unit::where('applies_to', 'retail')->count();
-        $wholesaleCount = Unit::where('applies_to', 'wholesale')->count();
-        $bothCount      = Unit::where('applies_to', 'both')->count();
+        $totalUnits     = Unit::whereIn('code', Unit::ALLOWED_CODES)->count();
+        $retailCount    = Unit::whereIn('code', Unit::ALLOWED_CODES)->where('applies_to', 'retail')->count();
+        $wholesaleCount = Unit::whereIn('code', Unit::ALLOWED_CODES)->where('applies_to', 'wholesale')->count();
+        $bothCount      = Unit::whereIn('code', Unit::ALLOWED_CODES)->where('applies_to', 'both')->count();
 
         return view('units.index', [
             'units'          => $units,

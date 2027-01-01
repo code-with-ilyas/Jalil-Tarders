@@ -499,7 +499,7 @@
                     </label>
                     <div class="m-dashed-val">
                         <span class="text-sm font-bold text-slate-600">Rs.</span>
-                        <input type="number" step="any" min="0" id="m-paid-input" placeholder="0.00"
+                        <input type="number" step="any" min="0" id="m-paid-input" placeholder=""
                                oninput="mOnPaidInput(this.value)"
                                class="w-full text-right text-base font-black text-[#00A651] bg-transparent border-0 outline-none p-0 tabular-nums">
                     </div>
@@ -678,7 +678,7 @@
 
                             <div>
                                 <label class="f-label">Discount (Rs.)</label>
-                                <input type="number" name="discount" id="discount" value="0" min="0" class="f-input" style="color:#111827;">
+                                <input type="number" name="discount" id="discount" value="" min="0" class="f-input" style="color:#111827;">
                             </div>
                         </div>
                     </div>
@@ -695,7 +695,7 @@
                     <label for="paid-amount" class="w-[22%] totals-box bg-gradient-to-br from-[#00A651] to-[#007A3D] cursor-text">
                         <svg class="t-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 10h18M5 6h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2zm7 6h.01"></path></svg>
                         <span class="totals-label">Paid</span>
-                        <input type="number" id="paid-amount" name="paid_amount" value="0" min="0" class="paid-input">
+                        <input type="number" id="paid-amount" name="paid_amount" value="" min="0" class="paid-input">
                     </label>
 
                     <div class="w-[22%] totals-box bg-gradient-to-br from-[#E11D2E] to-[#B80A1A]">
@@ -824,7 +824,7 @@
             </div>
             <div>
                 <label class="f-label">Discount (Rs.)</label>
-                <input type="number" min="0" id="m-disc-input" value="0" oninput="document.getElementById('discount').value=this.value; updateTotals();" class="f-input">
+                <input type="number" min="0" id="m-disc-input" value="" oninput="document.getElementById('discount').value=this.value; updateTotals();" class="f-input">
             </div>
             <div>
                 <label class="f-label">Customer Email (Optional)</label>
