@@ -34,10 +34,10 @@
                     @endif
 
                     <form id="product-form" method="POST" action="{{ route('products.update', $product) }}" class="space-y-5"
-                          onsubmit="if(!this.unit.value || !this.wholesale_unit.value){ alert('Please search and select both Retail and Wholesale units.'); return false; }">
+                          onsubmit="if(!this.unit.value && !this.wholesale_unit.value){ return false; }">
                         @csrf
                         @method('PUT')
-                        <input type="hidden" name="_base_updated_at" value="{{ $product->
+                        <input type="hidden" name="_base_updated_at" value="{{ $product->updated_at }}">
                         @include('products.partials.easy-form-fields', ['product' => $product])
                     </form>
                 </div>

@@ -63,7 +63,6 @@
 
     <div class="flex items-center justify-between mb-1.5">
         <label for="category-search-input" class="block text-sm font-bold text-[#0A2540]">Category</label>
-        <a href="{{ route('categories.index') }}" class="text-[11px] font-black text-[#E11D2E] hover:underline">+ Categories</a>
     </div>
 
     <input type="hidden" name="category" :value="selectedName || query.trim()">
@@ -85,7 +84,7 @@
                @keydown.enter.prevent="pickActive()"
                @keydown.escape="open = false"
                autocomplete="off"
-               placeholder="Search or select category..."
+               placeholder="Select"
                class="w-full pl-9 pr-9 py-3 rounded-xl border-2 border-slate-200 focus:border-[#E11D2E] focus:ring-4 focus:ring-red-200 outline-none transition bg-slate-50 focus:bg-white text-gray-900 placeholder-gray-400 font-bold text-sm">
 
         <button type="button"

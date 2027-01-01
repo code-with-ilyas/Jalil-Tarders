@@ -78,7 +78,7 @@ class Unit extends Model
             // (data delete nahi hota). Cotton retail/base mein bhi hai taake
             // conversion factor ke baghair cheez Cotton mein hi rahe.
             return [
-                'retail'    => static::active()->whereIn('code', self::ALLOWED_CODES)->orderBy('name')->get(),
+                'retail'    => static::active()->whereIn('code', ['liter', 'pcs'])->orderBy('name')->get(),
                 'wholesale' => static::active()->where('code', 'cotton')->orderBy('name')->get(),
             ];
         }
@@ -86,7 +86,7 @@ class Unit extends Model
         $defaults = Collection::make(static::defaultSeedRows())->map(fn ($r) => (object) $r);
 
         return [
-            'retail'    => $defaults->values(),
+            'retail'    => $defaults->whereIn('code', ['liter', 'pcs'])->values(),
             'wholesale' => $defaults->where('code', 'cotton')->values(),
         ];
     }
