@@ -108,8 +108,8 @@ class SaleController extends Controller
                 'sku'             => $p->sku,
                 'retail_price'    => (float) $p->retailPrice(),
                 'wholesale_price' => (float) $p->wholesalePrice(),
-                'unit'            => $p->unit,
-                'wholesale_unit'  => $p->wholesale_unit,
+                'unit'            => $p->displayUnit(),
+                'wholesale_unit'  => $p->displayWholesaleUnit(),
                 'unit_size'       => $p->unitFactor(),
                 'stock_by_location' => $p->stocks->pluck('quantity', 'location_id')->toArray(),
             ];

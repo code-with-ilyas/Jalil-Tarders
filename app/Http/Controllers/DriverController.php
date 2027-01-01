@@ -436,7 +436,7 @@ class DriverController extends Controller
                     'sale_id'    => $sale->id,
                     'product_id' => $item['product_id'],
                     'quantity'   => $qty,
-                    'unit'       => $product->unit,
+                    'unit'       => $product->displayUnit(),
                     'unit_price' => $price,
                     'total'      => $qty * $price,
                 ]);

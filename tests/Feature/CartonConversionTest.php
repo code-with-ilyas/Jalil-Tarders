@@ -83,7 +83,7 @@ class CartonConversionTest extends TestCase
         $this->purchaseCartons(10);
         $this->assertSame(120.0, $this->stockQty());
         $this->assertSame(100.0, (float) $this->product->fresh()->cost_price);
-        $this->assertSame('91 pcs (7 carton + 7 pcs)', $this->product->formatBaseQuantity(91));
+        $this->assertSame('91 Pieces (7 Cotton + 7 Pieces)', $this->product->formatBaseQuantity(91));
 
         // Wholesale 2 carton = 24 pcs kam, baqi 96
         $this->actingAs($this->admin)->post(route('sales.store'), [

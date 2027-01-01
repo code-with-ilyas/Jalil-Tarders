@@ -93,7 +93,7 @@
                                                 <span class="font-black text-sm tabular-nums {{ $stock->quantity > 10 ? 'text-[#00A651]' : ($stock->quantity > 0 ? 'text-amber-700' : 'text-[#E11D2E]') }}">
                                                     {{ number_format($stock->quantity, 2) }}
                                                 </span>
-                                                <span class="text-[10px] text-gray-400 font-bold ml-1">{{ $stock->product->unit }}</span>
+                                                <span class="text-[10px] text-gray-400 font-bold ml-1">{{ $stock->product->displayUnit() }}</span>
                                             </td>
                                             <td class="px-4 py-3 text-right font-semibold text-xs text-slate-600 tabular-nums">
                                                 Rs. {{ number_format($stock->quantity * ($stock->product->retailPrice() ?? 0), 0) }}

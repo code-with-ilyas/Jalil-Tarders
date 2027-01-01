@@ -72,7 +72,7 @@
                     </button>
                 </div>
 
-                <p class="px-5 py-2 text-xs font-semibold text-slate-500">Product dropdown se select karein — save karne par stock <span class="font-black text-[#0A2540]">Main Warehouse</span> mein automatic plus ho jayega, manual stock dalne ki zaroorat nahi. Quantity <span class="font-black text-[#0A2540]">carton/wholesale unit</span> mein likhein — stock pieces/kg mein automatic convert ho kar plus hoga (masalan 10 carton x 12 = 120 pcs).</p>
+                <p class="px-5 py-2 text-xs font-semibold text-slate-500">Product dropdown se select karein — save karne par stock <span class="font-black text-[#0A2540]">Main Warehouse</span> mein automatic plus ho jayega, manual stock dalne ki zaroorat nahi. Quantity <span class="font-black text-[#0A2540]">Cotton</span> mein likhein — conversion factor hai to stock Pieces/Liters mein convert hoga, factor nahi hai to stock Cotton mein hi plus hoga (masalan 100 Cotton purchase = 100 Cotton stock).</p>
                 <div class="overflow-x-auto">
                     <table class="w-full">
                         <thead>
@@ -109,7 +109,7 @@
                                     <td class="px-3 py-2">
                                         <select :name="'items[' + index + '][unit]'" x-model="row.unit" @change="changeUnit(row)"
                                                 class="w-full px-3 py-2 rounded-lg border-2 border-slate-200 focus:border-[#E11D2E] outline-none bg-slate-50 focus:bg-white font-bold text-sm">
-                                            <option :value="row.wholesale_unit" x-text="'Wholesale (' + (row.wholesale_unit || 'carton') + ')'"></option>
+                                            <option :value="row.wholesale_unit" x-text="'Wholesale (' + (row.wholesale_unit || 'Cotton') + ')'"></option>
                                             <option :value="row.retail_unit" x-text="'Retail (' + (row.retail_unit || 'pcs') + ')'"></option>
                                         </select>
                                     </td>
@@ -154,7 +154,7 @@
     @php
         $productsJson = $products->map(fn ($pr) => [
             'id' => $pr->id, 'name' => $pr->name,
-            'unit' => $pr->unit ?? '', 'wholesale_unit' => $pr->wholesale_unit ?? '', 'unit_size' => $pr->unitFactor(), 'cost_price' => (float) ($pr->cost_price ?? 0),
+            'unit' => $pr->displayUnit(), 'wholesale_unit' => $pr->displayWholesaleUnit(), 'unit_size' => $pr->unitFactor(), 'cost_price' => (float) ($pr->cost_price ?? 0),
         ])->values()->all();
     @endphp
 

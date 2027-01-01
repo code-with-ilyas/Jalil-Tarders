@@ -20,8 +20,8 @@
             <div><span class="text-[10px] font-black text-slate-500 uppercase">SKU</span><div class="font-black text-gray-900">{{ $product->sku ?? '—' }}</div></div>
             <div><span class="text-[10px] font-black text-slate-500 uppercase">Category</span><div class="font-black text-gray-900">{{ $product->category ?? '—' }}</div></div>
             <div><span class="text-[10px] font-black text-slate-500 uppercase">Status</span><div class="font-black {{ $product->is_active ? 'text-[#00A651]' : 'text-[#E11D2E]' }}">{{ $product->is_active ? 'Active' : 'Inactive' }}</div></div>
-            <div><span class="text-[10px] font-black text-slate-500 uppercase">Retail Unit</span><div class="font-black text-gray-900">{{ $product->unit ?? '—' }}</div></div>
-            <div><span class="text-[10px] font-black text-slate-500 uppercase">Wholesale Unit</span><div class="font-black text-gray-900">{{ $product->wholesale_unit ?? '—' }}{{ $product->unit_size ? ' (' . rtrim(rtrim(number_format($product->unit_size, 2), '0'), '.') . ')' : '' }}</div></div>
+            <div><span class="text-[10px] font-black text-slate-500 uppercase">Retail Unit</span><div class="font-black text-gray-900">{{ $product->displayUnit() }}</div></div>
+            <div><span class="text-[10px] font-black text-slate-500 uppercase">Wholesale Unit</span><div class="font-black text-gray-900">{{ $product->displayWholesaleUnit() }}{{ $product->hasConversion() ? ' (1 Cotton = ' . rtrim(rtrim(number_format($product->unit_size, 2), '0'), '.') . ' ' . $product->displayUnit() . ')' : '' }}</div></div>
         </div>
 
         {{-- Prices + Stock Stats --}}

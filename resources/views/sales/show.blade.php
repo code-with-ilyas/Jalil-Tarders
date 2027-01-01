@@ -145,7 +145,7 @@
                             <tr class="hover:bg-slate-50 transition-colors item-row">
                                 <td class="py-4 px-4 text-sm font-black text-[#0A2540] tabular-nums">{{ $loop->iteration }}</td>
                                 <td class="py-4 px-4 font-bold text-gray-900 item-name">{{ $item->product->name }}</td>
-                                <td class="py-4 px-4 text-center font-bold text-gray-800 tabular-nums">{{ number_format($item->quantity, 2) }} <span class="text-xs text-slate-500 font-black">{{ $item->unit }}</span></td>
+                                <td class="py-4 px-4 text-center font-bold text-gray-800 tabular-nums">{{ number_format($item->quantity, 2) }} <span class="text-xs text-slate-500 font-black">{{ \App\Models\Product::cleanUnitLabel($item->unit) }}</span></td>
                                 <td class="py-4 px-4 text-right text-gray-600 font-semibold tabular-nums">Rs. {{ number_format($item->unit_price, 2) }}</td>
                                 <td class="py-4 px-4 text-right font-black text-[#0A2540] tabular-nums">Rs. {{ number_format($item->total, 2) }}</td>
                             </tr>

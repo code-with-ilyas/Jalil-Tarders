@@ -64,7 +64,7 @@
                             @foreach($purchase->items as $item)
                             <tr>
                                 <td class="py-1.5 font-bold text-gray-800">{{ $item->product_name }}</td>
-                                <td class="py-1.5 text-center font-bold text-gray-700">{{ rtrim(rtrim(number_format($item->quantity, 2, '.', ''), '0'), '.') }} {{ $item->unit }}</td>
+                                <td class="py-1.5 text-center font-bold text-gray-700">{{ rtrim(rtrim(number_format($item->quantity, 2, '.', ''), '0'), '.') }} {{ \App\Models\Product::cleanUnitLabel($item->unit) }}</td>
                                 <td class="py-1.5 text-right font-semibold text-gray-600 tabular-nums">Rs. {{ number_format($item->unit_price, 2) }}</td>
                                 <td class="py-1.5 text-right font-black text-[#0A2540] tabular-nums">Rs. {{ number_format($item->total, 2) }}</td>
                             </tr>

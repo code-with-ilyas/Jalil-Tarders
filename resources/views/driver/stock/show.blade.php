@@ -106,7 +106,7 @@
                 </div>
                 @foreach($stockAssignment->items as $item)
                     @php
-                        $unit     = $item->product->unit ?? '';
+                        $unit     = $item->product?->displayUnit() ?? '';
                         $loaded   = (float) $item->quantity;
                         $returned = (float) ($item->returned_quantity ?? 0);
                         $onVeh    = (float) (\App\Models\Stock::where('location_id', $stockAssignment->to_location_id)
@@ -159,7 +159,7 @@
                     <tbody class="divide-y divide-slate-100">
                         @foreach($stockAssignment->items as $item)
                             @php
-                                $unit     = $item->product->unit ?? '';
+                                $unit     = $item->product?->displayUnit() ?? '';
                                 $loaded   = (float) $item->quantity;
                                 $returned = (float) ($item->returned_quantity ?? 0);
                                 $onVeh    = (float) (\App\Models\Stock::where('location_id', $stockAssignment->to_location_id)

@@ -68,7 +68,7 @@
                             <td class="px-4 py-3 text-sm font-bold text-gray-500">{{ $loop->iteration }}</td>
                             <td class="px-4 py-3 font-bold text-gray-900">{{ $stock->product->name ?? 'N/A' }}</td>
                             <td class="px-4 py-3 text-center text-xs font-mono text-gray-500">{{ $stock->product->sku ?? '—' }}</td>
-                            <td class="px-4 py-3 text-center font-black text-[#0A2540]">{{ $stock->quantity }} {{ $stock->product->unit ?? '' }}</td>
+                            <td class="px-4 py-3 text-center font-black text-[#0A2540]">{{ $stock->quantity }} {{ $stock->product?->displayUnit() ?? '' }}</td>
                         </tr>
                         @endforeach
                     </tbody>

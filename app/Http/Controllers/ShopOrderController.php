@@ -408,7 +408,7 @@ class ShopOrderController extends Controller
                 'name'  => $p->name,
                 'sku'   => $p->sku,
                 'price' => (float) $p->retailPrice(),
-                'unit'  => $p->unit,
+                'unit'  => $p->displayUnit(),
             ]);
         $drivers = $this->tenantDrivers();
 

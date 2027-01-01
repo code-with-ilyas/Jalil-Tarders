@@ -155,7 +155,7 @@
                         <td class="num">{{ number_format($item->in_qty, 2) }}</td>
                         <td class="num">{{ number_format($item->out_qty, 2) }}</td>
                         <td class="num strong">{{ number_format($item->closing, 2) }}</td>
-                        <td>{{ $item->unit }}</td>
+                        <td>{{ \App\Models\Product::cleanUnitLabel($item->unit) }}</td>
                         <td class="num">{{ number_format($item->rate, 2) }}</td>
                         <td class="num">{{ number_format($item->value, 2) }}</td>
                     </tr>

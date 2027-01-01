@@ -45,16 +45,16 @@
             <div>
                 <label for="unit" class="{{ $label }}">Retail Unit <span class="text-red-500">*</span></label>
                 <select id="unit" name="unit" required class="{{ $input }}">
-                    @foreach(['liter' => 'Liters (L)', 'kg' => 'Kilogram (kg)', 'pcs' => 'Pieces (pcs)'] as $v => $t)
-                        <option value="{{ $v }}" @selected(old('unit', $p->unit ?? 'kg') == $v)>{{ $t }}</option>
+                    @foreach(['liter' => 'Liters', 'pcs' => 'Pieces'] as $v => $t)
+                        <option value="{{ $v }}" @selected(old('unit', $p->unit ?? 'pcs') == $v)>{{ $t }}</option>
                     @endforeach
                 </select>
             </div>
             <div>
                 <label for="wholesale_unit" class="{{ $label }}">Wholesale Unit <span class="text-red-500">*</span></label>
                 <select id="wholesale_unit" name="wholesale_unit" required class="{{ $input }}">
-                    @foreach(['cotton_kg' => 'Cotton (KG)', 'cotton_bag' => 'Cotton (Bag)', 'cotton_box' => 'Cotton (Box)'] as $v => $t)
-                        <option value="{{ $v }}" @selected(old('wholesale_unit', $p->wholesale_unit ?? 'cotton_bag') == $v)>{{ $t }}</option>
+                    @foreach(['cotton' => 'Cotton'] as $v => $t)
+                        <option value="{{ $v }}" @selected(old('wholesale_unit', 'cotton') == $v)>{{ $t }}</option>
                     @endforeach
                 </select>
             </div>
@@ -63,7 +63,7 @@
                 <input id="unit_size" type="number" step="0.01" min="0" name="unit_size"
                        value="{{ old('unit_size', $p->unit_size ?? '') }}"
                        placeholder="e.g. 50" class="{{ $input }}">
-                <p class="{{ $hint }}">Quantity per wholesale unit (e.g. 50 kg per bag).</p>
+                <p class="{{ $hint }}">Conversion factor (optional): 1 Cotton = kitne Pieces/Liters.</p>
             </div>
         </div>
     </section>
