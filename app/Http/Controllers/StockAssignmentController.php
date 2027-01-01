@@ -32,7 +32,7 @@ class StockAssignmentController extends Controller
         $mainLocation = Location::mainWarehouse();
         $locations = $mainLocation ? collect([$mainLocation]) : collect();
         $vehicles  = Vehicle::where('is_active', true)->with('location')->get();
-        $products  = Product::where('is_active', true)->with('stocks')->get();
+        $products  = Product::where('is_active', true)->with(['stocks', 'prices'])->get();
 
         $productsData = $products->map(function ($p) {
             return [
@@ -42,6 +42,8 @@ class StockAssignmentController extends Controller
                 'unit' => $p->unit,
                 'wholesale_unit' => $p->wholesale_unit,
                 'unit_size' => $p->unitFactor(),
+                'wholesale_price' => (float) $p->wholesalePrice(),
+                'retail_price' => (float) $p->retailPrice(),
                 'stock_by_location' => $p->stocks->pluck('quantity', 'location_id')->toArray(),
             ];
         });
