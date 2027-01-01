@@ -88,14 +88,21 @@
                             @endforeach
                         </select>
                     </div>
-                    <div>
-                        <select x-model="productId" @change="doSearch()"
-                                class="w-full px-3 py-2 rounded-lg border-2 border-slate-200 focus:border-[#E11D2E] focus:ring-2 focus:ring-red-200 outline-none bg-slate-50 focus:bg-white text-gray-900 font-semibold text-sm">
-                            <option value="">All Products</option>
-                            @foreach($products as $p)
-                                <option value="{{ $p->id }}">{{ $p->name }}</option>
-                            @endforeach
-                        </select>
+                    <div class="relative">
+                        <button type="button" @click.stop="toggleProductPicker($event)"
+                                class="w-full flex items-center justify-between gap-2 text-left px-3 py-2 rounded-lg border-2 border-slate-200 focus:border-[#E11D2E] outline-none bg-slate-50 focus:bg-white text-gray-900 font-semibold text-sm">
+                            <span class="truncate" x-text="productLabel()"></span><span class="font-black text-[#0A2540]">⌄</span>
+                        </button>
+                        <div x-show="productOpen" @click.stop class="bg-white border border-slate-200 rounded-xl shadow-2xl" :style="productPanelStyle" style="display:none;position:fixed;z-index:9999">
+                            <div class="p-2 border-b border-slate-100"><input type="text" x-model="productSearch" x-ref="productSearchInput" placeholder="Search..." class="w-full px-3 py-2 rounded-lg border-2 border-slate-200 focus:border-[#00A651] outline-none text-sm font-medium"></div>
+                            <div class="max-h-56 overflow-y-auto py-1">
+                                <button type="button" @click="selectProduct('')" class="w-full text-left px-3 py-2 text-sm font-semibold hover:bg-slate-50">All Products</button>
+                                <template x-for="p in filteredProducts()" :key="p.id">
+                                    <button type="button" @click="selectProduct(p.id)" class="w-full text-left px-3 py-2 text-sm font-medium hover:bg-slate-50" x-text="p.name + (p.sku ? ' (' + p.sku + ')' : '')"></button>
+                                </template>
+                                <p x-show="filteredProducts().length === 0" class="px-3 py-2 text-sm text-slate-400 font-medium">Product nahi mila</p>
+                            </div>
+                        </div>
                     </div>
                     <div>
                         <select x-model="showZero" @change="doSearch()"
@@ -128,6 +135,10 @@
                 showZero: '0',
                 loading: false,
                 resultCount: 0,
+                productOpen: false,
+                productSearch: '',
+                productPanelStyle: '',
+                products: @json($products->map(fn ($p) => ['id' => $p->id, 'name' => $p->name, 'sku' => $p->sku])->values()),
                 timer: null,
 
                 init() {
@@ -139,6 +150,10 @@
                     this.updateCount();
                 },
 
+                productLabel() { const p = this.products.find(x => String(x.id) === String(this.productId)); return p ? p.name + (p.sku ? ' (' + p.sku + ')' : '') : 'All Products'; },
+                filteredProducts() { const q = (this.productSearch || '').toLowerCase(); return this.products.filter(p => !q || (p.name + ' ' + (p.sku || '')).toLowerCase().includes(q)); },
+                toggleProductPicker(e) { const r = e.currentTarget.getBoundingClientRect(); this.productPanelStyle = `left:${r.left}px;top:${r.bottom + 4}px;width:${Math.max(r.width, 280)}px`; this.productOpen = !this.productOpen; this.productSearch = ''; if (this.productOpen) this.$nextTick(() => this.$refs.productSearchInput.focus()); },
+                selectProduct(id) { this.productId = id ? String(id) : ''; this.productOpen = false; this.doSearch(); },
                 doSearch() {
                     clearTimeout(this.timer);
                     this.timer = setTimeout(() => this.performSearch(), 250);

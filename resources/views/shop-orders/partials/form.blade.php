@@ -111,15 +111,8 @@
     var grandEl = document.getElementById('grand-total');
     var rowIndex = 0;
 
-    function productOptions(selectedId) {
-        var html = '<option value="">— Product chunein —</option>';
-        products.forEach(function (p) {
-            var sel = String(p.id) === String(selectedId) ? ' selected' : '';
-            html += '<option value="' + p.id + '" data-price="' + p.price + '"' + sel + '>'
-                + p.name.replace(/</g, '&lt;') + (p.sku ? ' (' + p.sku + ')' : '') + ' — Rs ' + Number(p.price).toLocaleString() + '</option>';
-        });
-        return html;
-    }
+    function esc(t){return String(t??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+    function productLabel(p){return p.name+(p.sku?' ('+p.sku+')':'')+' — Rs '+Number(p.price).toLocaleString();}
 
     function addRow(data) {
         data = data || { product_id: '', qty: '', price: '' };
@@ -127,24 +120,27 @@
         var tr = document.createElement('tr');
         tr.className = 'border-b border-slate-100 item-row';
         tr.innerHTML =
-            '<td class="px-3 py-2"><select name="items[' + i + '][product_id]" class="item-product w-full px-3 py-2 rounded-lg border-2 border-slate-200 bg-slate-50 focus:bg-white focus:border-[#0A2540] outline-none text-sm font-medium">' + productOptions(data.product_id) + '</select></td>'
+            '<td class="px-3 py-2"><div class="relative"><input type="hidden" name="items[' + i + '][product_id]" class="item-product" value="' + esc(data.product_id) + '"><button type="button" class="item-product-btn w-full flex items-center justify-between gap-2 text-left px-3 py-2 rounded-lg border-2 border-slate-200 bg-slate-50 focus:bg-white focus:border-[#0A2540] outline-none text-sm font-medium"><span class="item-product-label truncate">— Product chunein —</span><span class="font-black text-[#0A2540]">⌄</span></button><div class="item-product-panel hidden bg-white border border-slate-200 rounded-xl shadow-2xl" style="position:fixed;z-index:9999"><div class="p-2 border-b border-slate-100"><input type="text" class="item-product-search w-full px-3 py-2 rounded-lg border-2 border-slate-200 focus:border-[#00A651] outline-none text-sm font-medium" placeholder="Search..."></div><div class="item-product-list max-h-56 overflow-y-auto py-1"></div></div></div></td>'
             + '<td class="px-3 py-2"><input type="number" name="items[' + i + '][qty]" value="' + (data.qty ?? '') + '" min="0" step="0.01" placeholder="" class="item-qty w-full px-3 py-2 rounded-lg border-2 border-slate-200 bg-slate-50 focus:bg-white focus:border-[#0A2540] outline-none text-sm font-medium"></td>'
             + '<td class="px-3 py-2"><input type="number" name="items[' + i + '][price]" value="' + (data.price ?? '') + '" min="0" step="0.01" placeholder="" class="item-price w-full px-3 py-2 rounded-lg border-2 border-slate-200 bg-slate-50 focus:bg-white focus:border-[#0A2540] outline-none text-sm font-medium"></td>'
             + '<td class="px-3 py-2 text-right font-bold item-total">Rs 0</td>'
             + '<td class="px-3 py-2"><button type="button" class="item-remove px-2 py-1 rounded-lg bg-red-50 text-red-600 text-xs font-black hover:bg-red-100">✕</button></td>';
         tbody.appendChild(tr);
 
-        var productSel = tr.querySelector('.item-product');
+        var productInput = tr.querySelector('.item-product');
+        var productBtn = tr.querySelector('.item-product-btn');
+        var productLabelEl = tr.querySelector('.item-product-label');
+        var panel = tr.querySelector('.item-product-panel');
+        var searchInput = tr.querySelector('.item-product-search');
+        var listEl = tr.querySelector('.item-product-list');
         var qtyInput = tr.querySelector('.item-qty');
         var priceInput = tr.querySelector('.item-price');
-
-        productSel.addEventListener('change', function () {
-            var opt = productSel.options[productSel.selectedIndex];
-            if (opt && opt.dataset.price !== undefined && opt.value) {
-                priceInput.value = opt.dataset.price;
-            }
-            recalc();
-        });
+        function setLabel(){var p=products.find(function(x){return String(x.id)===String(productInput.value);});productLabelEl.textContent=p?productLabel(p):'— Product chunein —';}
+        function renderList(){var q=(searchInput.value||'').toLowerCase();var rows=products.filter(function(p){return !q||(p.name+' '+(p.sku||'')).toLowerCase().includes(q);});listEl.innerHTML=rows.length?rows.map(function(p){return '<button type="button" data-id="'+p.id+'" class="w-full text-left px-3 py-2 text-sm font-medium hover:bg-slate-50">'+esc(productLabel(p))+'</button>';}).join(''):'<p class="px-3 py-2 text-sm text-slate-400 font-medium">Product nahi mila</p>';listEl.querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){var p=products.find(function(x){return String(x.id)===String(b.dataset.id);});productInput.value=p.id;priceInput.value=p.price;setLabel();panel.classList.add('hidden');recalc();});});}
+        productBtn.addEventListener('click',function(e){e.stopPropagation();document.querySelectorAll('.item-product-panel').forEach(function(x){if(x!==panel)x.classList.add('hidden');});var r=productBtn.getBoundingClientRect();panel.style.left=r.left+'px';panel.style.top=(r.bottom+4)+'px';panel.style.width=Math.max(r.width,280)+'px';panel.classList.toggle('hidden');searchInput.value='';renderList();if(!panel.classList.contains('hidden'))searchInput.focus();});
+        searchInput.addEventListener('input',renderList);
+        panel.addEventListener('click',function(e){e.stopPropagation();});
+        setLabel();
         qtyInput.addEventListener('input', recalc);
         priceInput.addEventListener('input', recalc);
         tr.querySelector('.item-remove').addEventListener('click', function () {
@@ -166,6 +162,7 @@
         grandEl.textContent = 'Rs ' + grand.toLocaleString('en-US', { maximumFractionDigits: 0 });
     }
 
+    document.addEventListener('click',function(){document.querySelectorAll('.item-product-panel').forEach(function(x){x.classList.add('hidden');});});
     document.getElementById('add-item-row').addEventListener('click', function () { addRow(); });
 
     if (initialRows.length) {
