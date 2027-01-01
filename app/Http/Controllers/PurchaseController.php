@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Location;
 use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\Supplier;
@@ -53,7 +54,8 @@ class PurchaseController extends Controller
         $products = Product::where('is_active', true)->orderBy('name')
             ->get(['id', 'name', 'sku', 'unit', 'wholesale_unit', 'unit_size', 'cost_price']);
 
-        return view('purchases.create', compact('suppliers', 'selectedSupplierId', 'products'));
+        $mainLocation = Location::mainWarehouse();
+        return view('purchases.create', compact('suppliers', 'selectedSupplierId', 'products', 'mainLocation'));
     }
 
     public function store(Request $request)
@@ -85,7 +87,7 @@ class PurchaseController extends Controller
             'supplier_invoice_no' => $request->supplier_invoice_no,
             'purchase_date'       => $request->purchase_date,
             'notes'               => $request->notes,
-            'items'               => $request->items,
+            'items'               => $this->mergeDuplicateItems($request->items),
         ], auth()->user());
 
         $message = 'Purchase record ho gaya! Stock Main Warehouse mein automatic plus ho gaya hai. Ab payments add karein.';
@@ -120,7 +122,8 @@ class PurchaseController extends Controller
 
         $purchase->load('items');
 
-        return view('purchases.edit', compact('purchase', 'suppliers', 'products'));
+        $mainLocation = Location::mainWarehouse();
+        return view('purchases.edit', compact('purchase', 'suppliers', 'products', 'mainLocation'));
     }
 
     public function update(Request $request, Purchase $purchase)
@@ -166,7 +169,7 @@ class PurchaseController extends Controller
             'supplier_invoice_no' => $request->supplier_invoice_no,
             'purchase_date'       => $request->purchase_date,
             'notes'               => $request->notes,
-            'items'               => $request->items,
+            'items'               => $this->mergeDuplicateItems($request->items),
         ], auth()->user());
 
         $message = 'Purchase update ho gaya! Stock Main Warehouse mein dobara hisaab ho gaya hai.';
@@ -178,11 +181,27 @@ class PurchaseController extends Controller
         return redirect()->route('purchases.index')->with('success', $message);
     }
 
+    /** Same product + unit + price dobara aye to nayi row nahi, quantity merge hogi. Unit clean label mein jayegi. */
+    private function mergeDuplicateItems(array $items): array
+    {
+        $merged = [];
+        foreach ($items as $item) {
+            $item['unit'] = Product::cleanUnitLabel($item['unit'] ?? '') ?: 'Cotton';
+            $key = ($item['product_id'] ?? mb_strtolower(trim((string) ($item['product_name'] ?? ''))))
+                . '|' . $item['unit'] . '|' . (float) ($item['unit_price'] ?? 0);
+            if (isset($merged[$key])) {
+                $merged[$key]['quantity'] = round((float) $merged[$key]['quantity'] + (float) $item['quantity'], 2);
+            } else {
+                $merged[$key] = $item;
+            }
+        }
+        return array_values($merged);
+    }
+
     /**
      * Server par unit lazmi product ke wholesale/retail unit se match kare —
      * galat unit aye to purchase rukegi, chup chaap galat stock nahi banega.
-     * Pieces wali base unit mein decimal quantity bhi nahi chalegi
-     * (kg mein decimal chalega).
+     * Pieces wali base unit mein decimal quantity nahi chalegi.
      */
     private function validateItemUnits(array $items): void
     {
@@ -193,11 +212,12 @@ class PurchaseController extends Controller
             if (!$product) {
                 continue;
             }
-            $unit = mb_strtolower(trim((string) ($item['unit'] ?? '')));
-            $allowed = array_filter([
-                mb_strtolower(trim((string) $product->unit)),
-                mb_strtolower(trim((string) $product->wholesale_unit)),
-            ]);
+            // Sirf Cotton / Liters / Pieces — purana kg/cotton_bag Cotton mein map hoga, error nahi ayega
+            $unit = Product::cleanUnitLabel($item['unit'] ?? '');
+            $allowed = array_values(array_unique(array_filter([
+                $product->displayUnit(),
+                $product->hasConversion() ? $product->displayWholesaleUnit() : null,
+            ])));
             if ($unit !== '' && !in_array($unit, $allowed, true)) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
                     'items' => 'Product ' . $product->name . ' ki unit galat hai — sirf '
@@ -205,7 +225,7 @@ class PurchaseController extends Controller
                 ]);
             }
             if ($product->baseIsPieces()) {
-                $baseQty = $product->toBaseQuantity((float) $item['quantity'], $unit !== '' ? $unit : $product->wholesale_unit);
+                $baseQty = $product->toBaseQuantity((float) $item['quantity'], $unit !== '' ? $unit : $product->displayWholesaleUnit());
                 if (abs($baseQty - round($baseQty)) > 0.001) {
                     throw \Illuminate\Validation\ValidationException::withMessages([
                         'items' => 'Product ' . $product->name . ' pieces mein hai — decimal pieces nahi chalenge, poori quantity likhein.',
