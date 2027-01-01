@@ -34,5 +34,10 @@ class StockAssignmentEasyFormTest extends TestCase
         // Cart cards plus/minus + total
         $this->assertStringContainsString('changeQty', $blade);
         $this->assertStringContainsString('id="total-qty"', $blade);
+        // Compact: left header 20% right cart 80%, topbar nahi, total price
+        $this->assertStringContainsString('.sa-left { width: 20%;', $blade);
+        $this->assertStringContainsString('.sa-right { width: 80%;', $blade);
+        $this->assertStringContainsString('header.topbar-gold { display: none !important; }', $blade);
+        $this->assertStringContainsString('id="total-price"', $blade);
     }
 }
