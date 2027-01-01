@@ -16,6 +16,8 @@ class PurchaseDesignImageTest extends TestCase
             $this->assertStringContainsString('grid-template-columns: minmax(250px,20%) 1fr', $view);
             // Left dark card, totals box, Cancel/Save
             $this->assertStringContainsString('bg-[#06233D]', $view);
+            // Side header mein scroll nahi, saare fields bina scroll nazar ayenge
+            $this->assertStringContainsString('.purchase-left-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }', $view);
             $this->assertStringContainsString('>TOTAL</p>', $view);
             // Default Main Warehouse select, Add Location link nahi
             $this->assertStringContainsString('name="location_id"', $view);

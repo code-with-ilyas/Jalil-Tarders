@@ -7,7 +7,7 @@
         .purchase-page { height: 100dvh; display: flex; flex-direction: column; background: #DCE6F2; padding: 10px; }
         .purchase-form { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(250px,20%) 1fr; gap: .85rem; }
         .purchase-left { display: flex; flex-direction: column; overflow: hidden; }
-        .purchase-left-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
+        .purchase-left-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
         .purchase-right { min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
         .purchase-cart { flex: 1; min-height: 0; overflow-y: auto; overflow-x: auto; padding: 0 .9rem; }
         .purchase-cart tbody tr:nth-of-type(odd) td { background: #EAF2FB; }
@@ -19,11 +19,11 @@
         .purchase-qty button { width:1.6rem; height:1.8rem; font-weight:900; color:#0A2540; background:#fff; }
         .purchase-qty button.plus { color:#009444; }
         .purchase-qty input { width:3rem; border:0; text-align:center; font-weight:800; font-size:14px; color:#0A2540; outline:none; padding:.22rem 0; background:#fff; }
-        .purchase-label { display:block; font-size:13px; font-weight:700; color:#7FB3E0; margin-bottom:.3rem; }
-        .purchase-input { width:100%; padding:.55rem .8rem; border-radius:.6rem; border:0; outline:none; background:#fff; font-weight:600; font-size:14px; color:#0A2540; }
+        .purchase-label { display:block; font-size:12px; font-weight:700; color:#7FB3E0; margin-bottom:.15rem; }
+        .purchase-input { width:100%; padding:.42rem .7rem; border-radius:.6rem; border:0; outline:none; background:#fff; font-weight:600; font-size:14px; color:#0A2540; }
         .purchase-input:focus { box-shadow:0 0 0 3px #00A65166; }
         .purchase-plain:focus { border-color:#00A651; background:#fff; }
-        @media (max-width: 1023px) { .purchase-form { grid-template-columns: 1fr; } .purchase-page { height: auto; } .purchase-cart { overflow: visible; } }
+        @media (max-width: 1023px) { .purchase-form { grid-template-columns: 1fr; } .purchase-page { height: auto; } .purchase-cart, .purchase-left-body { overflow: visible; } }
     </style>
 
     <div class="purchase-page" x-data="purchaseForm()" x-init="init()">
@@ -48,8 +48,8 @@
 
             {{-- Left 20%: header --}}
             <div class="purchase-left bg-[#06233D] rounded-2xl shadow-lg overflow-hidden">
-                <div class="px-5 pt-5 pb-1"><h2 class="font-black text-[28px] leading-tight text-white">Purchase Edit</h2><span class="inline-block mt-2 px-3 py-0.5 rounded-full bg-[#00B36B] text-white text-[11px] font-black tracking-wide">EDIT</span><p class="text-sm text-slate-300 mt-2">{{ $purchase->purchase_no }} — {{ $purchase->supplier->name ?? '—' }}</p></div>
-                <div class="purchase-left-body p-5 pt-3 space-y-3.5">
+                <div class="px-4 pt-4 pb-0"><h2 class="font-black text-[24px] leading-tight text-white">Purchase Edit</h2><span class="inline-block mt-2 px-3 py-0.5 rounded-full bg-[#00B36B] text-white text-[11px] font-black tracking-wide">EDIT</span><p class="text-sm text-slate-300 mt-2">{{ $purchase->purchase_no }} — {{ $purchase->supplier->name ?? '—' }}</p></div>
+                <div class="purchase-left-body p-4 pt-2 space-y-2.5">
 
                     <div>
                         <label class="purchase-label">Supplier</label>
@@ -71,7 +71,7 @@
                         <div class="purchase-input">{{ $mainLocation->name ?? 'Main Warehouse' }}</div>
                     </div>
 
-                    <div class="grid grid-cols-1 gap-4">
+                    <div class="grid grid-cols-1 gap-2.5">
                         <div>
                             <label class="purchase-label">Purchase Date</label>
                             <input type="date" name="purchase_date" value="{{ old('purchase_date', $purchase->purchase_date->format('Y-m-d')) }}" required class="purchase-input">
@@ -87,13 +87,13 @@
                         <textarea name="notes" rows="1" class="purchase-input">{{ old('notes', $purchase->notes) }}</textarea>
                     </div>
 
-                    <div class="mt-auto rounded-xl border border-[#14507E] bg-[#0A2E4D] px-4 py-3 space-y-1.5"><p class="text-[11px] font-black tracking-widest text-[#22B8F0]">TOTAL</p>
+                    <div class="mt-auto rounded-xl border border-[#14507E] bg-[#0A2E4D] px-4 py-2 space-y-1"><p class="text-[11px] font-black tracking-widest text-[#22B8F0]">TOTAL</p>
                         <div class="flex justify-between text-sm"><span class="font-semibold text-slate-300">Items</span><span class="font-black text-white" x-text="rows.filter(r => r.product_id).length"></span></div>
                         <div class="flex justify-between text-sm"><span class="font-semibold text-slate-300">Quantity</span><span class="font-black text-white" x-text="totalQtyText()"></span></div>
                         <div class="flex justify-between text-sm"><span class="font-semibold text-slate-300">Price</span><span class="font-black text-white" x-text="'Rs. ' + fmt(grandTotal())"></span></div>
                     </div>
-<div class="flex gap-3 mt-4">
-                <a href="{{ route('purchases.index') }}" class="flex-1 text-center py-2.5 rounded-lg text-[#E11D2E] hover:bg-red-50 font-black bg-white transition">Cancel</a>
+<div class="flex gap-3 mt-2">
+                <a href="{{ route('purchases.index') }}" class="flex-1 text-center py-2 rounded-lg text-[#E11D2E] hover:bg-red-50 font-black bg-white transition">Cancel</a>
                 <button type="submit" class="flex-1 bg-[#00B36B] hover:bg-[#009444] text-white py-2.5 rounded-lg font-black transition">Update</button>
             </div>
                 </div>
