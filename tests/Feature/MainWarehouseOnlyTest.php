@@ -65,7 +65,7 @@ class MainWarehouseOnlyTest extends TestCase
         $this->actingAs($this->admin)->get(route('warehouses.index'))
             ->assertOk()->assertSee('Main Warehouse')->assertDontSee('Add Warehouse');
         $this->actingAs($this->admin)->get(route('locations.index'))
-            ->assertOk()->assertDontSee('Add Location');
+            ->assertOk()->assertSee('Add Main Warehouse');
 
         // Direct URL / POST se bhi add band hai
         $this->actingAs($this->admin)->get(route('warehouses.create'))
@@ -74,12 +74,15 @@ class MainWarehouseOnlyTest extends TestCase
             ->assertRedirect(route('warehouses.index'))->assertSessionHas('error');
         $this->assertSame(1, Warehouse::count());
 
+        // Location create page khulta hai, add bhi hota hai — sirf Main Warehouse
         $this->actingAs($this->admin)->get(route('locations.create'))
-            ->assertRedirect(route('locations.index'))->assertSessionHas('error');
+            ->assertOk()->assertSee('Add Main Warehouse');
+        $countBefore = Location::count();
         $this->actingAs($this->admin)->post(route('locations.store'), [
-            'name' => 'New Shop', 'type' => 'shop',
-        ])->assertRedirect(route('locations.index'))->assertSessionHas('error');
-        $this->assertDatabaseMissing('locations', ['name' => 'New Shop']);
+            'name' => 'Main Warehouse', 'type' => 'shop',
+        ])->assertRedirect(route('locations.index'))->assertSessionHas('success');
+        $this->assertSame($countBefore, Location::count());
+        $this->assertSame('warehouse', $this->mainLocation->fresh()->type);
     }
 
     public function test_stock_assignment_uses_main_warehouse_only_without_select(): void

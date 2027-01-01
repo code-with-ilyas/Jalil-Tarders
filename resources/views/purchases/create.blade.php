@@ -9,21 +9,9 @@
         .purchase-right { min-width: 0; display: flex; flex-direction: column; grid-row: 1 / 3; }
         .purchase-actions { grid-column: 1; }
         .purchase-right .overflow-x-auto { flex: 1; min-height: 0; overflow-y: auto; }
-        .purchase-sno { width:1.55rem; height:1.55rem; border-radius:9999px; background:#E11D2E; color:#fff; font-weight:900; font-size:12px; display:inline-flex; align-items:center; justify-content:center; }
-        @media (max-width: 1023px) { .purchase-form { flex-direction: column; } .purchase-left, .purchase-right { width: 100%; } .purchase-page { height: auto; } }
+        .purchase-sno { width:1.55rem; height:1.55rem; border-radius:9999px; background:#00A651; color:#fff; font-weight:900; font-size:12px; display:inline-flex; align-items:center; justify-content:center; }
+        @media (max-width: 1023px) { .purchase-form { grid-template-columns: 1fr; grid-template-rows: auto auto auto; } .purchase-right { grid-row: auto; } .purchase-left, .purchase-right { width: 100%; } .purchase-page { height: auto; } }
     </style>
-    <form id="add-location-form" method="POST" action="{{ route('locations.store') }}" class="hidden">@csrf<input type="hidden" name="name" value="Main Warehouse"></form>
-    <x-slot name="header">
-        <div class="flex items-center gap-3">
-            <a href="{{ route('purchases.index') }}" class="w-9 h-9 flex items-center justify-center rounded-lg bg-white border-2 border-slate-200 hover:bg-gray-50 transition">
-                <svg class="w-5 h-5 text-[#0A2540]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
-            </a>
-            <div>
-                <h2 class="font-black text-2xl text-[#0A2540]">New Purchase</h2>
-                <p class="text-sm text-slate-500 mt-1">Record a purchase from a supplier</p>
-            </div>
-        </div>
-    </x-slot>
 
     <div class="purchase-page bg-[#F1F5F9] -m-4 sm:-m-6 p-2" x-data="purchaseForm()" x-init="init()">
 
@@ -40,7 +28,7 @@
 
             {{-- Left 20%: header --}}
             <div class="purchase-left bg-white rounded-2xl border border-slate-200 shadow-lg overflow-hidden">
-                <div class="h-1 bg-gradient-to-r from-[#0A2540] via-[#123A62] to-[#E11D2E]"></div>
+                <div class="bg-[#0A2540] px-6 py-5"><h2 class="font-black text-2xl text-white">Purchase Create</h2><p class="text-sm text-slate-300 mt-1">Supplier se khareed</p></div>
                 <div class="p-6 space-y-4">
 
                     <div>
@@ -57,12 +45,11 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-[#0A2540] uppercase mb-1">Location</label>
-                        @if($mainLocation)
-                            <div class="px-4 py-3 rounded-xl bg-slate-100 font-bold text-sm text-[#0A2540]">{{ $mainLocation->name }}</div>
-                        @else
-                            <button type="submit" form="add-location-form" class="w-full px-4 py-3 rounded-xl bg-[#E11D2E] text-white font-black text-sm">+ Add Main Warehouse</button>
-                        @endif
+                        <label class="block text-xs font-bold text-[#0A2540] uppercase mb-1">Location *</label>
+                        <div class="flex gap-2">
+                            <div class="flex-1 px-4 py-3 rounded-xl border-2 border-slate-200 bg-slate-50 font-bold text-sm text-[#0A2540]">{{ $mainLocation->name ?? 'Main Warehouse' }}</div>
+                            <a href="{{ route('locations.create') }}" title="Add Main Warehouse" class="px-4 py-3 rounded-xl bg-[#00A651] hover:bg-[#007A3D] text-white font-black text-sm whitespace-nowrap">+ Add</a>
+                        </div>
                     </div>
 
                     <div class="grid grid-cols-1 gap-4">
@@ -80,6 +67,12 @@
                         <label class="block text-xs font-bold text-[#0A2540] uppercase mb-1">Notes</label>
                         <textarea name="notes" rows="2" class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-[#E11D2E] focus:ring-4 focus:ring-red-200 outline-none bg-slate-50 focus:bg-white font-medium text-gray-900">{{ old('notes') }}</textarea>
                     </div>
+
+                    <div class="rounded-xl border-2 border-emerald-300 bg-emerald-50 px-4 py-3 space-y-1.5">
+                        <div class="flex justify-between text-sm"><span class="font-bold text-slate-500">Total Items</span><span class="font-black text-[#0A2540]" x-text="rows.filter(r => r.product_id).length"></span></div>
+                        <div class="flex justify-between text-sm"><span class="font-bold text-slate-500">Total Qty</span><span class="font-black text-[#0A2540]" x-text="fmt(totalQty())"></span></div>
+                        <div class="flex justify-between text-sm"><span class="font-bold text-slate-500">Grand Total</span><span class="font-black text-[#00A651]" x-text="'Rs. ' + fmt(grandTotal())"></span></div>
+                    </div>
                 </div>
             </div>
 
@@ -87,21 +80,23 @@
             <div class="purchase-right bg-white rounded-2xl border border-slate-200 shadow-lg overflow-hidden">
                 <div class="h-1 bg-gradient-to-r from-[#0A2540] via-[#123A62] to-[#E11D2E]"></div>
 
-                <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-                    <h3 class="font-black text-[#0A2540] text-sm uppercase tracking-widest">Items</h3>
-                    <button type="button" @click="addRow()" class="inline-flex items-center gap-1 bg-[#0A2540] text-white hover:bg-[#123A62] px-3 py-1.5 rounded-lg font-black text-xs transition">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path></svg>
-                        Add Item
-                    </button>
+                <div class="px-5 pt-5 pb-3">
+                    <h3 class="font-black text-[#0A2540] text-2xl mb-3">Items</h3>
+                    <select x-model="picker" @change="addPicked()" class="w-full px-4 py-3.5 rounded-xl border-2 border-slate-200 focus:border-[#00A651] outline-none bg-slate-50 focus:bg-white font-medium text-slate-600">
+                        <option value="">Product select karein...</option>
+                        @foreach($products as $product)
+                            <option value="{{ $product->id }}">{{ $product->name }}@if($product->sku) ({{ $product->sku }})@endif</option>
+                        @endforeach
+                    </select>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full">
+                    <table class="w-full" style="border-collapse:separate;border-spacing:0 .55rem">
                         <thead>
                             <tr class="bg-[#0A2540] text-white border-b-2 border-[#E11D2E]">
                                 <th class="px-3 py-2.5 text-left text-[10px] font-black uppercase text-white w-14">S.No</th>
                                 <th class="px-3 py-2.5 text-left text-[10px] font-black uppercase text-white">Product *</th>
+                                <th class="px-3 py-2.5 text-left text-[10px] font-black uppercase text-white w-32">Unit</th>
                                 <th class="px-3 py-2.5 text-left text-[10px] font-black uppercase text-white w-24">Qty *</th>
-                                <th class="px-3 py-2.5 text-left text-[10px] font-black uppercase text-white w-40">Unit Select</th>
                                 <th class="px-3 py-2.5 text-left text-[10px] font-black uppercase text-white w-32">Price / Unit *</th>
                                 <th class="px-3 py-2.5 text-right text-[10px] font-black uppercase text-white w-28">Total</th>
                                 <th class="px-3 py-2.5 text-center text-[10px] font-black uppercase text-white w-12"></th>
@@ -109,7 +104,7 @@
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             <template x-for="(row, index) in rows" :key="row.id">
-                                <tr>
+                                <tr class="[&>td]:bg-slate-50 [&>td]:border-y [&>td]:border-slate-200 [&>td:first-child]:border-l [&>td:first-child]:rounded-l-xl [&>td:last-child]:border-r [&>td:last-child]:rounded-r-xl">
                                     <td class="px-3 py-2 text-center"><span class="purchase-sno" x-text="index + 1"></span></td>
                                     <td class="px-3 py-2">
                                         <input type="hidden" :name="'items[' + index + '][product_name]'" x-model="row.product_name">
@@ -123,18 +118,17 @@
                                         <p x-show="!row.product_id && row.product_name" x-text="'Purana naam: ' + row.product_name + ' — product select karein'" class="text-[11px] font-semibold text-amber-600 mt-1"></p>
                                     </td>
                                     <td class="px-3 py-2">
-                                        <input type="number" step="0.01" min="0.01" :name="'items[' + index + '][quantity]'" x-model.number="row.quantity" @input="calcRow(row)" required
-                                               placeholder=""
-                                               class="w-full px-3 py-2 rounded-lg border-2 border-slate-200 focus:border-[#E11D2E] outline-none bg-slate-50 focus:bg-white font-bold text-sm text-right tabular-nums">
-                                    </td>
-                                    <td class="px-3 py-2">
                                         <select :name="'items[' + index + '][unit]'" x-model="row.unit" @change="changeUnit(row)"
-                                                class="w-full px-3 py-2 rounded-lg border-2 border-slate-200 focus:border-[#E11D2E] outline-none bg-slate-50 focus:bg-white font-bold text-sm">
+                                                class="px-3 py-2 rounded-lg border-0 outline-none bg-emerald-100 text-emerald-700 font-black text-sm text-center">
                                             <option :value="row.wholesale_unit" x-text="row.wholesale_unit || 'Cotton'"></option>
                                             <option x-show="row.has_conversion" :value="row.retail_unit" x-text="row.retail_unit || 'Pieces'"></option>
                                         </select>
                                     </td>
                                     <td class="px-3 py-2">
+                                        <input type="number" step="0.01" min="0.01" :name="'items[' + index + '][quantity]'" x-model.number="row.quantity" @input="calcRow(row)" required
+                                               placeholder=""
+                                               class="w-full px-3 py-2 rounded-lg border-2 border-slate-200 focus:border-[#E11D2E] outline-none bg-slate-50 focus:bg-white font-bold text-sm text-right tabular-nums">
+                                    </td>                                    <td class="px-3 py-2">
                                         <input type="number" step="0.01" min="0" :name="'items[' + index + '][unit_price]'" x-model.number="row.unit_price" @input="calcRow(row)" required
                                                placeholder=""
                                                class="w-full px-3 py-2 rounded-lg border-2 border-slate-200 focus:border-[#E11D2E] outline-none bg-slate-50 focus:bg-white font-bold text-sm text-right tabular-nums">
@@ -147,15 +141,12 @@
                                         </button>
                                     </td>
                                 </tr>
-                                <tr x-show="row.product_id && row.has_conversion" class="bg-blue-50">
-                                    <td colspan="7" class="px-3 py-1.5 text-xs font-bold text-[#0A2540]" x-text="stockText(row)"></td>
-                                </tr>
                             </template>
                         </tbody>
                         <tfoot>
-                            <tr class="bg-slate-50 border-t-2 border-slate-200">
-                                <td colspan="5" class="px-4 py-3 text-right text-sm font-black text-[#0A2540] uppercase tracking-widest">Grand Total</td>
-                                <td class="px-3 py-3 text-right font-black text-lg text-[#00A651] tabular-nums" x-text="'Rs. ' + fmt(grandTotal())"></td>
+                            <tr class="bg-[#0A2540] [&>td]:bg-[#0A2540] [&>td:first-child]:rounded-l-xl [&>td:last-child]:rounded-r-xl">
+                                <td colspan="5" class="px-4 py-4 text-left text-base font-black text-white">Grand Total</td>
+                                <td class="px-3 py-4 text-right font-black text-xl text-emerald-300 tabular-nums" x-text="'Rs. ' + fmt(grandTotal())"></td>
                                 <td></td>
                             </tr>
                         </tfoot>
@@ -164,10 +155,8 @@
             </div>
 
             <div class="flex gap-3 purchase-actions">
-                <button type="submit" class="flex-1 bg-[#00A651] hover:bg-[#007A3D] text-white py-4 rounded-xl font-black shadow-lg shadow-green-200 transition">
-                    Save Purchase (<span x-text="fmt(grandTotal())"></span>)
-                </button>
-                <a href="{{ route('purchases.index') }}" class="px-6 py-4 rounded-xl border-2 border-slate-200 text-[#0A2540] hover:bg-gray-50 font-bold bg-white transition">Cancel</a>
+                <a href="{{ route('purchases.index') }}" class="flex-1 text-center py-3.5 rounded-xl border-2 border-[#E11D2E] text-[#E11D2E] hover:bg-red-50 font-black bg-white transition">Cancel</a>
+                <button type="submit" class="flex-1 bg-[#00A651] hover:bg-[#007A3D] text-white py-3.5 rounded-xl font-black shadow-lg shadow-green-200 transition">Save</button>
             </div>
         </form>
     </div>
@@ -183,6 +172,7 @@
         function purchaseForm() {
             return {
                 rows: [],
+                picker: '',
                 products: @json($productsJson),
                 nextId: 1,
                 init() {
@@ -272,6 +262,20 @@
                 },
                 calcRow(row) {
                     row.total = (parseFloat(row.quantity) || 0) * (parseFloat(row.unit_price) || 0);
+                },
+                totalQty() {
+                    return this.rows.reduce((sum, r) => sum + (parseFloat(r.quantity) || 0), 0);
+                },
+                addPicked() {
+                    const id = parseInt(this.picker);
+                    this.picker = '';
+                    if (!id) return;
+                    const dup = this.rows.find(r => parseInt(r.product_id) === id);
+                    if (dup) { dup.quantity = (parseFloat(dup.quantity) || 0) + 1; this.calcRow(dup); return; }
+                    let row = this.rows.find(r => !r.product_id);
+                    if (!row) { this.addRow(); row = this.rows[this.rows.length - 1]; }
+                    row.product_id = id;
+                    this.selectProduct(row);
                 },
                 grandTotal() {
                     return this.rows.reduce((sum, r) => sum + (parseFloat(r.total) || 0), 0);

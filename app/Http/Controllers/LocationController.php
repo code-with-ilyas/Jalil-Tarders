@@ -19,25 +19,26 @@ class LocationController extends Controller
 
     public function create()
     {
-        // Sirf Main Warehouse — yahan se koi aur location add nahi hogi
-        return redirect()->route('locations.index')
-            ->with('error', 'Sirf Main Warehouse hai — nayi location add band hai.');
+        // Create page hamesha khulega — sirf Main Warehouse add hoga
+        $mainLocation = Location::mainWarehouse();
+        $warehouses = Warehouse::where('is_active', true)->get();
+        return view('locations.create', compact('mainLocation', 'warehouses'));
     }
 
     public function store(Request $request)
     {
-        // Sirf Main Warehouse — agar wohi nahi hai to Add button se banega,
-        // warna bina location stock add nahi hota. Dusri location add band hai.
-        if (Location::mainWarehouse()) {
-            return back()->with('error', 'Main Warehouse pehle se hai — nayi location add band hai.');
-        }
+        // Sirf Main Warehouse add hoga — doosri location nahi banegi.
+        // Main pehle se hai to wohi active/update ho jayega, duplicate nahi.
         $data = $request->validate(['name' => 'nullable|string|max:255']);
-        Location::create([
-            'name' => trim((string) ($data['name'] ?? '')) ?: 'Main Warehouse',
-            'type' => 'warehouse',
-            'is_active' => true,
-        ]);
-        return back()->with('success', 'Main Warehouse add ho gaya — ab stock add hoga.');
+        $name = trim((string) ($data['name'] ?? '')) ?: 'Main Warehouse';
+        $main = Location::mainWarehouse() ?? Location::where('type', 'warehouse')->orderBy('id')->first();
+        if ($main) {
+            $main->update(['name' => $name, 'type' => 'warehouse', 'is_active' => true]);
+        } else {
+            Location::create(['name' => $name, 'type' => 'warehouse', 'is_active' => true]);
+        }
+        return redirect()->route('locations.index')
+            ->with('success', 'Main Warehouse add ho gaya — ab stock add hoga.');
     }
 
     public function edit(Location $location)
