@@ -12,9 +12,9 @@ class ProductsIndexNoSidebarTest extends TestCase
         $view = file_get_contents(resource_path('views/products/index.blade.php'));
 
         // Sirf Products index page par sidebar nahi; baqi pages waisay hi.
-        $this->assertStringContainsString("\$isProductsNoSidebarPage = request()->routeIs('products.index')", $layout);
-        $this->assertStringContainsString('@unless($isProductsNoSidebarPage)', $layout);
-        $this->assertStringContainsString("{{ \$isProductsNoSidebarPage ? '' : 'lg:pl-64' }}", $layout);
+        $this->assertStringContainsString("\$isNoSidebarPage = request()->routeIs('products.index', 'stocks.index')", $layout);
+        $this->assertStringContainsString('@unless($isNoSidebarPage)', $layout);
+        $this->assertStringContainsString("{{ \$isNoSidebarPage ? '' : 'lg:pl-64' }}", $layout);
         $this->assertStringContainsString("'max-w-none' : 'max-w-7xl'", $layout);
 
         // Sidebar na ho to us ki script error na de.
