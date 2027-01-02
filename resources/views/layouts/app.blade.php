@@ -595,12 +595,16 @@
     $createRouteName = request()->route()?->getName() ?? '';
     $isCreateCompactPage = str_ends_with($createRouteName, '.create')
         && !in_array($createRouteName, ['purchases.create', 'stock-assignments.create'], true);
+    // Products index: sidebar nahi, page full-width taake table ko zyada jagah mile.
+    // Sirf yehi page hai; baqi tamam pages ka sidebar waisa hi rahega.
+    $isProductsNoSidebarPage = request()->routeIs('products.index');
 @endphp
-<body class="font-sans antialiased {{ $isDriverRole ? 'drv-mobile-shell' : '' }} {{ $isAdminMobile ? 'adm-mobile-shell' : '' }} {{ $isAdmMobileAppPage ? 'adm-mobile-home' : '' }} {{ $isCreateCompactPage ? 'create-compact-page' : '' }}">
+<body class="font-sans antialiased {{ $isDriverRole ? 'drv-mobile-shell' : '' }} {{ $isAdminMobile ? 'adm-mobile-shell' : '' }} {{ $isAdmMobileAppPage ? 'adm-mobile-home' : '' }} {{ $isCreateCompactPage ? 'create-compact-page' : '' }} {{ $isProductsNoSidebarPage ? 'products-no-sidebar-page' : '' }}">
 
     <div class="min-h-screen flex">
 
-        {{-- SIDEBAR --}}
+        {{-- SIDEBAR (Products index par nahi — full-width page) --}}
+        @unless($isProductsNoSidebarPage)
         <aside id="sidebar"
             class="sidebar-gradient fixed inset-y-0 left-0 z-50 w-64 h-screen text-white transform -translate-x-full lg:translate-x-0 transition-transform duration-300 flex flex-col overflow-hidden">
 
@@ -1254,9 +1258,10 @@
             onclick="toggleSidebar()"
             class="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 hidden lg:hidden">
         </div>
+        @endunless
 
         {{-- MAIN AREA --}}
-        <div class="flex-1 flex flex-col lg:pl-64 min-w-0">
+        <div class="flex-1 flex flex-col {{ $isProductsNoSidebarPage ? '' : 'lg:pl-64' }} min-w-0">
 
             {{-- LOCKED NON-SHRINKING TOPBAR --}}
             <header class="topbar-gold sticky top-0 z-30 shrink-0">
@@ -1305,6 +1310,7 @@
 
                     <div class="flex items-center gap-3 min-w-0">
 
+                        @unless($isProductsNoSidebarPage)
                         <button onclick="toggleSidebar()"
                             class="lg:hidden w-10 h-10 flex items-center justify-center rounded-lg bg-red-700 hover:bg-red-800 text-white transition shrink-0">
 
@@ -1313,6 +1319,7 @@
                             </svg>
 
                         </button>
+                        @endunless
 
                         <div class="lg:hidden font-black text-[#E11D2E] text-lg truncate">
                             {{ $brandFullName }}
@@ -1548,7 +1555,7 @@
 
             <header class="page-header {{ ($isDriverRole || $isAdmMobileAppPage) ? 'hidden lg:block' : '' }}">
 
-                <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
+                <div class="{{ $isProductsNoSidebarPage ? 'max-w-none' : 'max-w-7xl' }} mx-auto py-6 px-4 sm:px-6 lg:px-8">
                     {{ $header }}
                 </div>
 
@@ -1600,6 +1607,8 @@
             const sidebar = document.getElementById('sidebar');
             const overlay = document.getElementById('sidebar-overlay');
 
+            if (!sidebar || !overlay) return;
+
             sidebar.classList.toggle('-translate-x-full');
             overlay.classList.toggle('hidden');
 
@@ -1610,6 +1619,9 @@
             const sidebar = document.getElementById('sidebar');
             const overlay = document.getElementById('sidebar-overlay');
             const nav = document.getElementById('sidebar-nav');
+
+            // Products index par sidebar nahi hota — baqi script rukay baghair chalti rahe.
+            if (!sidebar || !overlay || !nav) return;
 
             // Scroll sidebar to the active link on page load.
             const activeLink = nav.querySelector('.nav-link.active');
@@ -2079,6 +2091,7 @@
                 <span>{{ $admCanPos ? 'SALES' : 'REPORTS' }}</span>
             </a>
 
+            @unless($isProductsNoSidebarPage)
             <button type="button" onclick="toggleSidebar()" class="drv-bnav-btn">
                 <span class="drv-bnav-icon">
                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -2087,6 +2100,7 @@
                 </span>
                 <span>MENU</span>
             </button>
+            @endunless
         </nav>
     @endif
 
