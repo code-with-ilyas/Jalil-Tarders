@@ -44,6 +44,7 @@
             @forelse($products as $product)
                 @php
                     $totalStock = (float) $product->stocks->sum('quantity');
+                    $activeStocks = $product->stocks->filter(fn ($s) => (float) $s->quantity > 0 && $s->location);
                 @endphp
                 <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-sm space-y-2">
                     <div class="flex items-start justify-between gap-2">
@@ -57,6 +58,15 @@
                             Stock: {{ $product->formatBaseQuantity($totalStock) }}
                         </span>
                     </div>
+                    @if($activeStocks->isNotEmpty())
+                        <div class="flex flex-wrap gap-2">
+                            @foreach($activeStocks as $st)
+                                <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-[#0A2540]">
+                                    {{ $st->location->name }}: {{ rtrim(rtrim(number_format($st->quantity, 2, '.', ''), '0'), '.') }}
+                                </span>
+                            @endforeach
+                        </div>
+                    @endif
                     <div class="flex items-center justify-between pt-1.5 border-t border-slate-100 text-xs">
                         <div class="space-x-2">
                             @if($product->hasRetail())<span class="font-bold text-[#00A651]">R: Rs. {{ number_format($product->retailPrice(), 0) }} Cotton</span>@endif
@@ -95,7 +105,8 @@
                         @forelse($products as $product)
                         @php
                             $totalStock = (float) $product->stocks->sum('quantity');
-                                @endphp
+                            $activeStocks = $product->stocks->filter(fn ($s) => (float) $s->quantity > 0 && $s->location);
+                        @endphp
                         <tr class="odd:bg-white even:bg-[#eef6f3] hover:bg-slate-100 transition-colors">
                             <td class="px-3 py-1.5 text-[13px] font-black text-[#0A2540] tabular-nums">
                                 {{ $products->firstItem() + $loop->index }}
@@ -113,6 +124,13 @@
                                 <span class="inline-flex items-center gap-1 text-xs font-black px-2 py-0.5 rounded-full tabular-nums {{ $totalStock > 10 ? 'bg-green-50 text-[#00A651] border border-green-200' : ($totalStock > 0 ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-red-50 text-[#E11D2E] border border-red-200') }}">
                                     {{ $product->formatBaseQuantity($totalStock) }}
                                 </span>
+                                @if($activeStocks->isNotEmpty())
+                                    <div class="text-[10px] text-slate-500 leading-tight">
+                                        @foreach($activeStocks as $st)
+                                            <span class="whitespace-nowrap">{{ $st->location->name }}: <strong>{{ rtrim(rtrim(number_format($st->quantity, 2, '.', ''), '0'), '.') }}</strong></span>
+                                        @endforeach
+                                    </div>
+                                @endif
                             </td>
                             <td class="px-3 py-1.5 align-middle">
                                 @if($product->cost_price !== null)

@@ -9,7 +9,6 @@
                     <th class="px-6 py-4 text-left text-[11px] font-black uppercase tracking-widest">Code / Key</th>
                     <th class="px-6 py-4 text-center text-[11px] font-black uppercase tracking-widest">Applies To</th>
                     <th class="px-6 py-4 text-center text-[11px] font-black uppercase tracking-widest">Status</th>
-                    <th class="px-6 py-4 text-right text-[11px] font-black uppercase tracking-widest">Actions</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -52,20 +51,10 @@
                             </span>
                         @endif
                     </td>
-                    <td class="px-6 py-4">
-                        <div class="flex items-center justify-end gap-1.5">
-                            <a href="{{ route('units.edit', $unit) }}" class="px-3 py-1.5 rounded-lg bg-blue-50 text-[#0A2540] border border-slate-200 font-black text-xs" title="Edit Unit">Edit</a>
-                            <form method="POST" action="{{ route('units.destroy', $unit) }}" onsubmit="return confirm('Ye unit delete kar dein?');" class="inline-block">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 border border-red-200 font-black text-xs" title="Delete Unit">Delete</button>
-                            </form>
-                        </div>
-                    </td>
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="6" class="px-6 py-16 text-center">
+                    <td colspan="5" class="px-6 py-16 text-center">
                         <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-slate-100 flex items-center justify-center">
                             <span class="text-3xl">⚖️</span>
                         </div>

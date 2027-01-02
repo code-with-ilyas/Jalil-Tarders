@@ -39,7 +39,7 @@ class FinalNineUnitsCleanTest extends TestCase
         $this->assertSame('Cotton', $p->unitLabel());
     }
 
-    public function test_duplicate_cotton_dropdown_once_and_units_can_be_created(): void
+    public function test_duplicate_cotton_dropdown_once_and_units_locked(): void
     {
         Unit::create(['tenant_id' => $this->tenant->id, 'name' => 'Cotton', 'code' => 'cotton', 'applies_to' => 'wholesale', 'is_active' => true]);
         Unit::create(['tenant_id' => $this->tenant->id, 'name' => 'Cotton', 'code' => 'cotton', 'applies_to' => 'wholesale', 'is_active' => true]);
@@ -49,7 +49,7 @@ class FinalNineUnitsCleanTest extends TestCase
         $this->actingAs($this->admin)->post(route('units.store'), [
             'name' => 'Bag', 'code' => 'bag', 'applies_to' => 'both',
         ])->assertRedirect(route('units.index'));
-        $this->assertDatabaseHas('units', ['code' => 'bag']);
+        $this->assertDatabaseMissing('units', ['code' => 'bag']);
     }
 
     public function test_stock_assignment_sno_header_and_product_index_no_double(): void
