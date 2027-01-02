@@ -30,8 +30,13 @@ class UnitController extends Controller
         $search     = trim((string) $request->get('search', ''));
         $typeFilter = $request->get('type', 'all');
 
-        // Sirf Cotton/Liters/Pieces — extra units yahan bhi nahi dikhengi (delete nahi hoti)
-        $query = Unit::whereIn('code', Unit::ALLOWED_CODES)->whereIn('id', Unit::whereIn('code', Unit::ALLOWED_CODES)->selectRaw('MIN(id)')->groupBy('code'));
+        // Sirf Cotton/Liters/Pieces — extra units yahan bhi nahi dikhengi (delete nahi hoti).
+        // Cotton Wholesale aur Cotton Retail dono entries dikhengi; sirf ek hi
+        // code+type ki duplicate rows ek dafa ayengi.
+        $visibleUnitIds = Unit::whereIn('code', Unit::ALLOWED_CODES)
+            ->selectRaw('MIN(id)')
+            ->groupBy('code', 'applies_to');
+        $query = Unit::whereIn('code', Unit::ALLOWED_CODES)->whereIn('id', $visibleUnitIds);
 
         if ($search !== '') {
             $query->where(function ($q) use ($search) {
@@ -55,10 +60,11 @@ class UnitController extends Controller
                 ->header('Cache-Control', 'no-cache, no-store, must-revalidate');
         }
 
-        $totalUnits     = Unit::whereIn('code', Unit::ALLOWED_CODES)->count();
-        $retailCount    = Unit::whereIn('code', Unit::ALLOWED_CODES)->where('applies_to', 'retail')->count();
-        $wholesaleCount = Unit::whereIn('code', Unit::ALLOWED_CODES)->where('applies_to', 'wholesale')->count();
-        $bothCount      = Unit::whereIn('code', Unit::ALLOWED_CODES)->where('applies_to', 'both')->count();
+        $visibleUnits = fn () => Unit::whereIn('code', Unit::ALLOWED_CODES)->whereIn('id', $visibleUnitIds);
+        $totalUnits     = $visibleUnits()->count();
+        $retailCount    = $visibleUnits()->where('applies_to', 'retail')->count();
+        $wholesaleCount = $visibleUnits()->where('applies_to', 'wholesale')->count();
+        $bothCount      = $visibleUnits()->where('applies_to', 'both')->count();
 
         return view('units.index', [
             'units'          => $units,
