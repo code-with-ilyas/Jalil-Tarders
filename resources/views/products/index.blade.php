@@ -5,11 +5,19 @@
                 <h2 class="font-black text-xl leading-tight text-[#0A2540] tracking-tight">Products</h2>
                 <p class="text-xs text-slate-500">Manage your inventory products and pricing</p>
             </div>
-            <a href="{{ route('products.create') }}"
-               class="inline-flex items-center gap-2 bg-[#E11D2E] hover:bg-[#B80A1A] text-white px-5 py-2.5 rounded-xl font-black text-sm transition shadow-lg shadow-red-200 hover:-translate-y-0.5">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path></svg>
-                Add Product
-            </a>
+            <div class="flex items-center gap-2 shrink-0">
+                {{-- Sidebar nahi hai is page par, wapas janay ke liye Dashboard link --}}
+                <a href="{{ route('dashboard') }}"
+                   class="inline-flex items-center gap-2 bg-white hover:bg-slate-50 text-[#0A2540] border border-slate-200 px-5 py-2.5 rounded-xl font-black text-sm transition shadow-sm">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"></path></svg>
+                    Dashboard
+                </a>
+                <a href="{{ route('products.create') }}"
+                   class="inline-flex items-center gap-2 bg-[#E11D2E] hover:bg-[#B80A1A] text-white px-5 py-2.5 rounded-xl font-black text-sm transition shadow-lg shadow-red-200 hover:-translate-y-0.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path></svg>
+                    Add Product
+                </a>
+            </div>
         </div>
     </x-slot>
 
