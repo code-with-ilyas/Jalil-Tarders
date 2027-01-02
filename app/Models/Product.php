@@ -107,8 +107,13 @@ class Product extends Model
     public function hasWholesale(): bool { return $this->wholesalePrice() > 0; }
     public function hasRetail(): bool
     {
+        // Retail Cotton + Wholesale Cotton: retail price set hai to retail bhi hai,
+        // chahe conversion na ho. Wholesale-only Cotton par retail price nahi hoti.
         return $this->retailPrice() > 0
-            && ($this->hasConversion() || $this->displayUnit() !== 'Cotton' || !$this->hasWholesale());
+            && ($this->hasConversion()
+                || $this->displayUnit() !== 'Cotton'
+                || !$this->hasWholesale()
+                || $this->displayWholesaleUnit() === $this->displayUnit());
     }
     /** Ek hi unit label: conversion hai to Cotton / Pieces, warna sirf ek unit (double nahi). */
     public function unitLabel(): string

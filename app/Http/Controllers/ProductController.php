@@ -34,6 +34,23 @@ class ProductController extends Controller
         return [$retail, $wholesale, $factor];
     }
 
+    /**
+     * Retail price kab save hogi: sirf retail ho, conversion factor ho,
+     * ya Retail aur Wholesale dono Cotton hon (ek hi unit, conversion nahi).
+     * Cotton wholesale + Pieces/Liters retail aur factor khali ho to purana
+     * rule waisa hi hai — retail save nahi hogi.
+     */
+    private function retailApplies($request): bool
+    {
+        $retail = trim((string) ($request->unit ?? ''));
+        $wholesale = trim((string) ($request->wholesale_unit ?? ''));
+
+        return $retail !== ''
+            && ($wholesale === ''
+                || (float) ($request->unit_size ?? 0) > 0
+                || Product::cleanUnitLabel($retail) === Product::cleanUnitLabel($wholesale));
+    }
+
     private function productRules(bool $update = false): array
     {
         return [
@@ -90,9 +107,9 @@ class ProductController extends Controller
                 'is_active' => true,
             ]);
 
-            // Dono units lekin factor khali: retail save nahi hogi, item Cotton hi rahega
-            $retailApplies = trim((string) $request->unit) !== ''
-                && (trim((string) $request->wholesale_unit) === '' || (float) ($request->unit_size ?? 0) > 0);
+            // Dono alag units lekin factor khali: retail save nahi hogi.
+            // Dono Cotton hon to retail price bhi save hogi.
+            $retailApplies = $this->retailApplies($request);
             if ($retailApplies) {
                 $product->prices()->create(['type' => 'retail', 'price' => $request->retail_price ?? 0]);
             }
@@ -146,8 +163,7 @@ class ProductController extends Controller
                 'is_active' => $request->has('is_active'),
             ]);
 
-            $retailApplies = trim((string) $request->unit) !== ''
-                && (trim((string) $request->wholesale_unit) === '' || (float) ($request->unit_size ?? 0) > 0);
+            $retailApplies = $this->retailApplies($request);
             if ($retailApplies) {
                 $product->prices()->updateOrCreate(['type' => 'retail'], ['price' => $request->retail_price ?? 0]);
             } else {

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Schema;
 
 class Unit extends Model
@@ -40,13 +41,14 @@ class Unit extends Model
         return $query->whereIn('applies_to', ['wholesale', 'both']);
     }
 
-    /** Sirf ye 3 units istemal hongi — Cotton, Liters, Pieces. Extra units (Bag/KG/Box) nahi. */
+    /** Sirf ye unit names istemal hongi — Cotton, Liters, Pieces. Extra units (Bag/KG/Box) nahi. */
     public const ALLOWED_CODES = ['cotton', 'liter', 'pcs'];
 
     public static function defaultSeedRows(): array
     {
         return [
             ['name' => 'Cotton',  'code' => 'cotton', 'applies_to' => 'wholesale', 'is_active' => true],
+            ['name' => 'Cotton',  'code' => 'cotton', 'applies_to' => 'retail',    'is_active' => true],
             ['name' => 'Liters',  'code' => 'liter',  'applies_to' => 'retail',    'is_active' => true],
             ['name' => 'Pieces',  'code' => 'pcs',    'applies_to' => 'retail',    'is_active' => true],
         ];
@@ -62,7 +64,17 @@ class Unit extends Model
         }
 
         foreach (static::defaultSeedRows() as $row) {
-            static::firstOrCreate(['code' => $row['code']], $row);
+            // Cotton Wholesale aur Cotton Retail alag entries hain, is liye
+            // code ke saath applies_to bhi match hoga — dobara duplicate nahi banega.
+            try {
+                static::firstOrCreate(
+                    ['code' => $row['code'], 'applies_to' => $row['applies_to']],
+                    $row
+                );
+            } catch (QueryException $e) {
+                // Purani database par migrate se pehle page 500 na ho.
+                // php artisan migrate ke baad Cotton Retail entry ban jayegi.
+            }
         }
     }
 
@@ -75,20 +87,20 @@ class Unit extends Model
             static::ensureDefaultsExist();
 
             // Sirf Cotton/Liters/Pieces — purani extra units dropdown mein nahi ayengi
-            // (data delete nahi hota). Cotton retail/base mein bhi hai taake
-            // conversion factor ke baghair cheez Cotton mein hi rahe.
-            // Duplicate rows (masalan Cotton do dafa) dropdown mein ek hi dafa ayengi
+            // (data delete nahi hota). Cotton Retail Only entry ki wajah se
+            // Retail dropdown mein bhi Cotton ayega, Wholesale mein Wholesale Cotton.
+            // Ek hi type ki duplicate rows dropdown mein ek hi dafa ayengi.
             return [
-                'retail'    => static::active()->whereIn('code', ['liter', 'pcs'])->orderBy('name')->get()->unique('code')->values(),
-                'wholesale' => static::active()->where('code', 'cotton')->orderBy('name')->get()->unique('code')->values(),
+                'retail'    => static::active()->forRetail()->whereIn('code', ['cotton', 'liter', 'pcs'])->orderBy('name')->get()->unique('code')->values(),
+                'wholesale' => static::active()->forWholesale()->where('code', 'cotton')->orderBy('name')->get()->unique('code')->values(),
             ];
         }
 
         $defaults = Collection::make(static::defaultSeedRows())->map(fn ($r) => (object) $r);
 
         return [
-            'retail'    => $defaults->whereIn('code', ['liter', 'pcs'])->values(),
-            'wholesale' => $defaults->where('code', 'cotton')->values(),
+            'retail'    => $defaults->whereIn('applies_to', ['retail', 'both'])->values(),
+            'wholesale' => $defaults->whereIn('applies_to', ['wholesale', 'both'])->values(),
         ];
     }
 }
