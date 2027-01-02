@@ -40,19 +40,12 @@ class Product extends Model
     public static function cleanUnitLabel(?string $unit): string
     {
         $u = mb_strtolower(trim((string) $unit));
-        if ($u === '') return '';
-        if (in_array($u, ['pcs','pc','piece','pieces'], true)) return 'Pieces';
-        if (in_array($u, ['liter','liters','litre','litres','l'], true)) return 'Liters';
-        if ($u === 'cotton') return 'Cotton';
-        // User ki banayi hui unit hai to usi ka naam, warna purana naam Cotton.
-        try {
-            if (\Illuminate\Support\Facades\Schema::hasTable('units')) {
-                $name = Unit::where('code', $u)->value('name');
-                if ($name) return $name;
-            }
-        } catch (\Throwable $e) {
-        }
-        return 'Cotton';
+        return match (true) {
+            $u === '' => '',
+            in_array($u, ['pcs','pc','piece','pieces'], true) => 'Pieces',
+            in_array($u, ['liter','liters','litre','litres','l'], true) => 'Liters',
+            default => 'Cotton',
+        };
     }
 
     public function displayUnit(): string { return static::cleanUnitLabel($this->unit); }
@@ -99,10 +92,6 @@ class Product extends Model
         }
         $factor = $this->unitFactor();
         $full = (int) floor($baseQty / $factor);
-        // 99 Pieces (0 Cotton + 99 Pieces) duplicate hai — sirf simple quantity.
-        if ($full === 0) {
-            return $base;
-        }
         $rest = round($baseQty - $full * $factor, 2);
         $whole = $full . ' ' . $this->displayWholesaleUnit() . ($rest > 0 ? ' + ' . $fmt($rest) . ' ' . $this->displayUnit() : '');
         return $base . ' (' . $whole . ')';

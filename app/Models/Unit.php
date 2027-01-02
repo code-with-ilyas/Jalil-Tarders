@@ -61,13 +61,8 @@ class Unit extends Model
             return;
         }
 
-        // Sirf khali table par defaults banein — user ki delete ki hui
-        // default unit dobara khud na ban jaye.
-        if (static::query()->exists()) {
-            return;
-        }
         foreach (static::defaultSeedRows() as $row) {
-            static::create($row);
+            static::firstOrCreate(['code' => $row['code']], $row);
         }
     }
 
@@ -79,11 +74,13 @@ class Unit extends Model
         if (Schema::hasTable('units')) {
             static::ensureDefaultsExist();
 
-            // Default + user ki banayi hui units, applies_to ke hisab se.
-            // Duplicate rows (masalan Cotton do dafa) dropdown mein ek hi dafa ayengi.
+            // Sirf Cotton/Liters/Pieces — purani extra units dropdown mein nahi ayengi
+            // (data delete nahi hota). Cotton retail/base mein bhi hai taake
+            // conversion factor ke baghair cheez Cotton mein hi rahe.
+            // Duplicate rows (masalan Cotton do dafa) dropdown mein ek hi dafa ayengi
             return [
-                'retail'    => static::active()->forRetail()->orderBy('name')->get()->unique('code')->values(),
-                'wholesale' => static::active()->forWholesale()->orderBy('name')->get()->unique('code')->values(),
+                'retail'    => static::active()->whereIn('code', ['liter', 'pcs'])->orderBy('name')->get()->unique('code')->values(),
+                'wholesale' => static::active()->where('code', 'cotton')->orderBy('name')->get()->unique('code')->values(),
             ];
         }
 

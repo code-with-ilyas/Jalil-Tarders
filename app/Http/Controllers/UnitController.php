@@ -2,10 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Product;
 use App\Models\Unit;
-use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Schema;
@@ -33,9 +30,8 @@ class UnitController extends Controller
         $search     = trim((string) $request->get('search', ''));
         $typeFilter = $request->get('type', 'all');
 
-        // Saari units dikhengi (default Cotton/Liters/Pieces + user ki banayi hui),
-        // lekin ek code ki duplicate rows sirf ek dafa.
-        $query = Unit::whereIn('id', Unit::selectRaw('MIN(id)')->groupBy('code'));
+        // Sirf Cotton/Liters/Pieces — extra units yahan bhi nahi dikhengi (delete nahi hoti)
+        $query = Unit::whereIn('code', Unit::ALLOWED_CODES)->whereIn('id', Unit::whereIn('code', Unit::ALLOWED_CODES)->selectRaw('MIN(id)')->groupBy('code'));
 
         if ($search !== '') {
             $query->where(function ($q) use ($search) {
@@ -59,10 +55,10 @@ class UnitController extends Controller
                 ->header('Cache-Control', 'no-cache, no-store, must-revalidate');
         }
 
-        $totalUnits     = Unit::count();
-        $retailCount    = Unit::where('applies_to', 'retail')->count();
-        $wholesaleCount = Unit::where('applies_to', 'wholesale')->count();
-        $bothCount      = Unit::where('applies_to', 'both')->count();
+        $totalUnits     = Unit::whereIn('code', Unit::ALLOWED_CODES)->count();
+        $retailCount    = Unit::whereIn('code', Unit::ALLOWED_CODES)->where('applies_to', 'retail')->count();
+        $wholesaleCount = Unit::whereIn('code', Unit::ALLOWED_CODES)->where('applies_to', 'wholesale')->count();
+        $bothCount      = Unit::whereIn('code', Unit::ALLOWED_CODES)->where('applies_to', 'both')->count();
 
         return view('units.index', [
             'units'          => $units,
@@ -76,78 +72,30 @@ class UnitController extends Controller
         ]);
     }
 
+    // Sirf 3 units band hain: Cotton, Liters, Pieces — naya unit add/edit/delete nahi hoga,
+    // taake duplicate Cotton dobara na bane.
     public function create()
     {
-        return view('units.create');
+        return redirect()->route('units.index')->with('error', 'Sirf Cotton, Liters aur Pieces units hain.');
     }
 
     public function store(Request $request)
     {
-        $data = $this->validatedUnit($request);
-        Unit::create($data);
-
-        return redirect()->route('units.index')->with('success', 'Unit ban gaya hai.');
+        return redirect()->route('units.index')->with('error', 'Sirf Cotton, Liters aur Pieces units hain.');
     }
 
     public function edit(Unit $unit)
     {
-        return view('units.edit', compact('unit'));
+        return redirect()->route('units.index')->with('error', 'Sirf Cotton, Liters aur Pieces units hain.');
     }
 
     public function update(Request $request, Unit $unit)
     {
-        $data = $this->validatedUnit($request, $unit);
-        $unit->update($data);
-
-        return redirect()->route('units.index')->with('success', 'Unit update ho gaya hai.');
+        return redirect()->route('units.index')->with('error', 'Sirf Cotton, Liters aur Pieces units hain.');
     }
 
     public function destroy(Unit $unit)
     {
-        $used = Product::where('unit', $unit->code)
-            ->orWhere('wholesale_unit', $unit->code)
-            ->orWhere('unit', $unit->name)
-            ->orWhere('wholesale_unit', $unit->name)
-            ->exists();
-
-        if ($used) {
-            return redirect()->route('units.index')
-                ->with('error', 'Ye unit kisi product mein use ho raha hai, is liye delete nahi ho sakta.');
-        }
-
-        $unit->delete();
-
-        return redirect()->route('units.index')->with('success', 'Unit delete ho gaya hai.');
-    }
-
-    private function validatedUnit(Request $request, ?Unit $unit = null): array
-    {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:100'],
-            'code' => ['nullable', 'string', 'max:50'],
-            'applies_to' => ['required', Rule::in(['retail', 'wholesale', 'both'])],
-            'is_active' => ['nullable', 'boolean'],
-        ]);
-
-        $code = Str::slug(trim((string) ($data['code'] ?? '')), '_');
-        if ($code === '') {
-            $code = Str::slug($data['name'], '_');
-        }
-        // Duplicate code na bane: doosri unit ka code dobara use nahi hoga.
-        $duplicate = Unit::where('code', $code)
-            ->when($unit, fn ($q) => $q->whereKeyNot($unit->getKey()))
-            ->exists();
-        if ($duplicate) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'code' => 'Ye unit code pehle se mojood hai.',
-            ]);
-        }
-
-        return [
-            'name' => trim($data['name']),
-            'code' => $code,
-            'applies_to' => $data['applies_to'],
-            'is_active' => $request->boolean('is_active'),
-        ];
+        return redirect()->route('units.index')->with('error', 'Sirf Cotton, Liters aur Pieces units hain.');
     }
 }

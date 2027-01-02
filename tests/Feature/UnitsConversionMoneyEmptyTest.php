@@ -32,12 +32,12 @@ class UnitsConversionMoneyEmptyTest extends TestCase
         $this->main = Location::create(['tenant_id' => $this->tenant->id, 'name' => 'Main Warehouse', 'type' => 'warehouse', 'is_active' => true]);
     }
 
-    public function test_default_and_created_units_in_dropdowns(): void
+    public function test_only_three_units_in_dropdowns(): void
     {
         Unit::create(['tenant_id' => $this->tenant->id, 'name' => 'Bag', 'code' => 'bag', 'applies_to' => 'wholesale', 'is_active' => true]);
         $units = Unit::forProductDropdown();
         $this->assertSame(['liter', 'pcs'], $units['retail']->pluck('code')->sort()->values()->all());
-        $this->assertSame(['bag', 'cotton'], $units['wholesale']->pluck('code')->sort()->values()->all());
+        $this->assertSame(['cotton'], $units['wholesale']->pluck('code')->all());
     }
 
     public function test_factor_empty_cotton_stays_cotton_purchase_sale(): void

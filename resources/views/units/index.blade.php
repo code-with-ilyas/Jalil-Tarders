@@ -5,9 +5,6 @@
                 <h2 class="font-black text-2xl text-[#0A2540] tracking-tight">Units Management</h2>
                 <p class="text-sm text-slate-500 mt-1">Manage Retail &amp; Wholesale product units from one place</p>
             </div>
-            <a href="{{ route('units.create') }}" class="inline-flex items-center gap-2 bg-[#E11D2E] hover:bg-[#B80A1A] text-white px-5 py-2.5 rounded-xl font-black text-sm transition shadow-lg shadow-red-200">
-                + Add Unit
-            </a>
         </div>
     </x-slot>
 
