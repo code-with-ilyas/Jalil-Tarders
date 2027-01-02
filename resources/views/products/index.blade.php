@@ -1,6 +1,10 @@
 <x-app-layout>
-    <x-slot name="header">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+
+    {{-- Sara page aik hi table card mein: heading, buttons, Live search aur table sab andar --}}
+    <div class="bg-[#F1F5F9] -m-4 sm:-m-6 p-3 sm:p-4">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-lg overflow-hidden">
+            <div class="px-3 sm:px-4 py-3">
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
                 <h2 class="font-black text-xl leading-tight text-[#0A2540] tracking-tight">Products</h2>
                 <p class="text-xs text-slate-500">Manage your inventory products and pricing</p>
@@ -19,13 +23,15 @@
                 </a>
             </div>
         </div>
-    </x-slot>
-
-    <div class="space-y-3 bg-[#F1F5F9] -m-4 sm:-m-6 p-3 sm:p-4 rounded-xl">
+            </div>
+            <div class="px-3 sm:px-4 pb-3">
+                <input type="text" name="search" data-live-search placeholder="Live search..."
+                       class="w-full max-w-md px-4 py-2.5 rounded-xl border-2 border-slate-200 focus:border-[#E11D2E] outline-none bg-white text-sm font-medium">
+            </div>
 
         {{-- Success Alert --}}
         @if(session('success'))
-            <div class="bg-green-50 border-l-4 border-[#00A651] text-green-800 px-3 py-2 rounded-xl font-semibold text-sm flex items-start gap-2.5 shadow-sm">
+            <div class="mx-3 sm:mx-4 mb-3 bg-green-50 border-l-4 border-[#00A651] text-green-800 px-3 py-2 rounded-xl font-semibold text-sm flex items-start gap-2.5">
                 <svg class="w-5 h-5 shrink-0 text-[#00A651]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                 </svg>
@@ -34,7 +40,7 @@
         @endif
 
         {{-- Mobile Product Cards (< 1024px) --}}
-        <div class="lg:hidden space-y-2">
+        <div class="lg:hidden space-y-2 px-3 pb-3">
             @forelse($products as $product)
                 @php
                     $totalStock = (float) $product->stocks->sum('quantity');
@@ -63,8 +69,8 @@
                     @endif
                     <div class="flex items-center justify-between pt-1.5 border-t border-slate-100 text-xs">
                         <div class="space-x-2">
-                            @if($product->hasRetail())<span class="font-bold text-[#00A651]">R: Rs. {{ number_format($product->retailPrice(), 0) }}</span>@endif
-                            @if($product->hasWholesale())<span class="font-bold text-[#0A2540]">W: Rs. {{ number_format($product->wholesalePrice(), 0) }}</span>@endif
+                            @if($product->hasRetail())<span class="font-bold text-[#00A651]">R: Rs. {{ number_format($product->retailPrice(), 0) }} Cotton</span>@endif
+                            @if($product->hasWholesale())<span class="font-bold text-[#0A2540]">W: Rs. {{ number_format($product->wholesalePrice(), 0) }} Cotton</span>@endif
                         </div>
                         <a href="{{ route('products.show', $product) }}" class="px-3 py-1 rounded-lg bg-blue-50 text-[#0A2540] border border-slate-200 font-black text-xs">View</a>
                         <a href="{{ route('products.edit', $product) }}" class="px-3 py-1 rounded-lg bg-[#0A2540] text-white font-black text-xs">Edit</a>
@@ -79,7 +85,7 @@
         </div>
 
         {{-- Desktop Table Card (>= 1024px) --}}
-        <div class="hidden lg:block bg-white rounded-xl border border-slate-200 shadow-lg overflow-hidden">
+        <div class="hidden lg:block">
             <div class="overflow-x-auto">
                 <table class="w-full text-[13px] leading-tight">
                     <thead>
@@ -136,10 +142,10 @@
                                 @endif
                             </td>
                             <td class="px-3 py-1.5 align-middle">
-                                @if($product->hasRetail())<span class="inline-flex items-center gap-1 bg-green-50 text-[#00A651] text-[13px] font-black px-1.5 py-0.5 rounded-md whitespace-nowrap border border-green-200 tabular-nums">Rs. {{ number_format($product->retailPrice(), 2) }}</span>@else<span class="text-xs font-bold text-gray-400">—</span>@endif
+                                @if($product->hasRetail())<span class="inline-flex items-center gap-1 bg-green-50 text-[#00A651] text-[13px] font-black px-1.5 py-0.5 rounded-md whitespace-nowrap border border-green-200 tabular-nums">Rs. {{ number_format($product->retailPrice(), 2) }} <span class="text-[11px]">Cotton</span></span>@else<span class="text-xs font-bold text-gray-400">—</span>@endif
                             </td>
                             <td class="px-3 py-1.5 align-middle">
-                                @if($product->hasWholesale())<span class="inline-flex items-center gap-1 bg-blue-50 text-[#0A2540] text-[13px] font-black px-1.5 py-0.5 rounded-md whitespace-nowrap border border-slate-200 tabular-nums">Rs. {{ number_format($product->wholesalePrice(), 2) }}</span>@else<span class="text-xs font-bold text-gray-400">—</span>@endif
+                                @if($product->hasWholesale())<span class="inline-flex items-center gap-1 bg-blue-50 text-[#0A2540] text-[13px] font-black px-1.5 py-0.5 rounded-md whitespace-nowrap border border-slate-200 tabular-nums">Rs. {{ number_format($product->wholesalePrice(), 2) }} <span class="text-[11px]">Cotton</span></span>@else<span class="text-xs font-bold text-gray-400">—</span>@endif
                             </td>
                             <td class="px-3 py-1.5 align-middle">
                                 @if($product->is_active)
@@ -206,6 +212,6 @@
             </div>
             @endif
         </div>
-
+        </div>
     </div>
 </x-app-layout>
